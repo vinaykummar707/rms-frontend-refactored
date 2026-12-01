@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Wifi, Radio, RefreshCw } from "lucide-react";
+import { Wifi, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { useWifiTransferStore } from "../stores/useWifiTransferStore";

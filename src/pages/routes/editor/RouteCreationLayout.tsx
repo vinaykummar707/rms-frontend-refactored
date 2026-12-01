@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Play,
   Pause,
-  Repeat,
   Layers,
   Columns,
   Plus,
@@ -25,8 +24,6 @@ import {
   AlignCenter,
   AlignRight,
   GripVertical,
-  ArrowUp,
-  ArrowDown,
   Pencil,
   Check,
   ListFilter,
@@ -79,9 +76,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -1046,32 +1041,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       [viaStops, setValue]
     );
 
-    const handleMoveViaUp = useCallback(
-      (index: number) => {
-        if (index === 0) return;
-        const updated = [...viaStops];
-        const temp = updated[index - 1];
-        updated[index - 1] = updated[index];
-        updated[index] = temp;
-        setViaStops(updated);
-        setValue("via", updated.map((v) => v.name).join(" - "), { shouldDirty: true });
-      },
-      [viaStops, setValue]
-    );
-
-    const handleMoveViaDown = useCallback(
-      (index: number) => {
-        if (index >= viaStops.length - 1) return;
-        const updated = [...viaStops];
-        const temp = updated[index + 1];
-        updated[index + 1] = updated[index];
-        updated[index] = temp;
-        setViaStops(updated);
-        setValue("via", updated.map((v) => v.name).join(" - "), { shouldDirty: true });
-      },
-      [viaStops, setValue]
-    );
-
     const handleViaDragStart = (index: number) => {
       setDraggedViaIdx(index);
     };
@@ -1173,14 +1142,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
     }, [isReturn]);
-
-    const handleSwapEndpoints = () => {
-      const src = getValues("source");
-      const dest = getValues("destination");
-      setValue("source", dest, { shouldDirty: true });
-      setValue("destination", src, { shouldDirty: true });
-      notify.info("Swapped Source and Destination (trip direction unchanged)");
-    };
 
     const handleReturnRoute = () => {
       const src = getValues("source");
@@ -1999,20 +1960,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       notify.success(`Copied all ${currentSims.length} slides to ${getBoardLabel(destBoard)} signboard!`);
     };
 
-    const handleCopySlideToBoard = (destBoard: string) => {
-      if (!isBoardSlidesTab(selectedTab)) return;
-      if (!currentSimulation || destBoard === selectedTab) return;
-      const destSims: Simulation[] = getValues(destBoard as any) || [];
-      let cloned: Simulation = JSON.parse(JSON.stringify(currentSimulation));
-      const destDims = destSims[0];
-      if (destDims?.width && destDims?.height) {
-        if (cloned.height !== destDims.height) cloned = fitSimulationToHeight(cloned, destDims.height);
-        cloned = { ...cloned, width: destDims.width };
-      }
-      setValue(destBoard as any, [...destSims, cloned], { shouldDirty: true });
-      notify.success(`Slide #${selectedSimulationIndex + 1} copied to ${getBoardLabel(destBoard)} signboard!`);
-    };
-
     const handleToggleFullscreen = () => {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});
@@ -2243,12 +2190,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const currentBoardItem = BOARD_ITEMS.find((b) => b.id === selectedTab) || BOARD_ITEMS[0];
-    const formatLabel =
-      currentFormat === "two"
-        ? "Two Line"
-        : currentFormat === "three"
-        ? "Three Line"
-        : "Single Line";
 
     return (
       <TooltipProvider>

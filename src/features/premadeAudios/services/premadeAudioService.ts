@@ -1,10 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import { STORAGE_BUCKETS } from "@/integrations/supabase/storage";
 import {
-  synthesizeEdgeTts,
+  synthesizeNamedTtsFile,
   type SynthesizeOptions,
   resolveVoice,
 } from "@/features/stops/services/edgeTtsService";
+import { slugifyAudioText } from "@/shared/utils/ttsOptions";
 import type {
   IPremadeAudio,
   IPremadeAudioCreate,
@@ -14,16 +15,7 @@ import type {
 /**
  * Creates a URL/filesystem safe slug for storage filenames
  */
-export function slugifyText(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-}
+export const slugifyText = slugifyAudioText;
 
 /**
  * Checks if a premade audio record with the same reference_text already exists.
@@ -158,14 +150,8 @@ export async function generatePremadeAudioFile(
     throw new Error("Reference text is required.");
   }
 
-  // Synthesize speech directly using the spoken announcement text
-  const { blob } = await synthesizeEdgeTts(trimmedAnnouncement, options);
-
-  // Strictly use Reference Title / Name text value as file prefix (never announcement text)
-  const slug = slugifyText(trimmedReference) || "premade-audio";
-  const fileName = `${slug}-${Date.now()}.mp3`;
-
-  return new File([blob], fileName, { type: "audio/mpeg" });
+  // Synthesize speech directly using the spoken announcement text and prefix file with Reference Title
+  return synthesizeNamedTtsFile(trimmedAnnouncement, trimmedReference || "premade-audio", options);
 }
 
 /**

@@ -31,6 +31,10 @@ import {
   slugifyText,
 } from "@/features/premadeAudios/services/premadeAudioService";
 import { notify } from "@/core/notifications/notificationService";
+import {
+  EDGE_TTS_LANGUAGE_OPTIONS,
+  EDGE_TTS_SPEED_OPTIONS,
+} from "@/shared/utils/ttsOptions";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import {
   Volume2,
@@ -178,22 +182,10 @@ export function PremadeAudioStudioDialog({
     }
   }, [referenceText]);
 
-  const languageItems = useMemo(
-    () =>
-      INDIAN_LANGUAGES.map((l) => ({
-        value: l.code,
-        label: `${l.name} (${l.nativeName})`,
-      })),
-    []
-  );
+  const languageItems = EDGE_TTS_LANGUAGE_OPTIONS;
 
   const speedItems = useMemo(
-    () => [
-      { value: "-8%", label: "0.90x (Clear)" },
-      { value: "-4%", label: "0.95x (Transit)" },
-      { value: "+0%", label: "1.00x (Normal)" },
-      { value: "+5%", label: "1.05x (Fast)" },
-    ],
+    () => EDGE_TTS_SPEED_OPTIONS.map((item) => ({ ...item })),
     []
   );
 

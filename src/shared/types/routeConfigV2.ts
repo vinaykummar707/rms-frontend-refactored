@@ -106,6 +106,8 @@ export interface Simulation {
   longitude?: number;
   audioFileUrl?: string | null;
   audioFileName?: string | null;
+  audioStoragePath?: string | null;
+  audioSource?: "premade" | "on_demand" | null;
   stopType?: StopState;
   stopTypeAudioFileUrl?: string | null;
   stopTypeAudioFileName?: string | null;

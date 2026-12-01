@@ -18,7 +18,6 @@ import {
   Trash2,
   RefreshCw,
   Cpu,
-  FolderTree,
   FileCode,
   FileText,
   FileArchive,
@@ -39,8 +38,6 @@ function formatBytes(bytes?: number): string {
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
 }
-
-type FileFilterTab = "all" | "pending" | "transferring" | "saved" | "failed";
 
 export const WifiTransferDialog: React.FC = () => {
   const {
@@ -78,7 +75,6 @@ export const WifiTransferDialog: React.FC = () => {
   const [inputIp, setInputIp] = useState<string>(hardwareIp);
   const [prevHardwareIp, setPrevHardwareIp] = useState<string>(hardwareIp);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [filterTab, setFilterTab] = useState<FileFilterTab>("all");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync inputIp when hardwareIp changes from store
@@ -139,18 +135,18 @@ export const WifiTransferDialog: React.FC = () => {
     };
   }, [extractedFiles]);
 
-  // Filtered files list
-  const filteredFiles = useMemo(() => {
-    let list = extractedFiles;
-    if (filterTab !== "all") {
-      list = list.filter((f) => f.status === filterTab);
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter((f) => f.path.toLowerCase().includes(q));
-    }
-    return list;
-  }, [extractedFiles, filterTab, searchQuery]);
+  // Failed files list (plus any file currently retrying so its progress stays visible until saved)
+  const failedFiles = useMemo(() => {
+    return extractedFiles.filter(
+      (f) => f.status === "failed" || f.path === retryingFilePath
+    );
+  }, [extractedFiles, retryingFilePath]);
+
+  const filteredFailedFiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return failedFiles;
+    return failedFiles.filter((f) => f.path.toLowerCase().includes(q));
+  }, [failedFiles, searchQuery]);
 
   const totalExtractedBytes = useMemo(() => {
     return extractedFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
@@ -316,17 +312,25 @@ export const WifiTransferDialog: React.FC = () => {
                   : "border-border bg-card"
               )}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <UploadCloud
                     className={cn(
-                      "h-4 w-4",
+                      "h-4 w-4 shrink-0",
                       isUploading ? "animate-bounce text-primary" : uploadSuccess ? "text-emerald-600" : "text-muted-foreground"
                     )}
                   />
                   <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                     Overall Transfer Progress
                   </span>
+                  {pendingPackage?.filename && (
+                    <span
+                      className="hidden sm:inline-block truncate max-w-[240px] px-2 py-0.5 rounded bg-muted/60 border border-border/50 font-mono text-[10px] text-muted-foreground"
+                      title={pendingPackage.filename}
+                    >
+                      {pendingPackage.filename}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -419,11 +423,10 @@ export const WifiTransferDialog: React.FC = () => {
             <div className="flex items-center gap-2 flex-wrap">
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="h-8 text-xs px-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="h-8 text-xs font-semibold px-3 bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer"
                 title="Select a different export ZIP archive"
               >
                 <FileUp className="h-3.5 w-3.5 mr-1.5" /> Choose ZIP
@@ -433,25 +436,24 @@ export const WifiTransferDialog: React.FC = () => {
                 <>
                   <Button
                     type="button"
-                    variant="ghost"
                     size="sm"
                     onClick={handleDownloadBackup}
                     disabled={isUploading}
-                    className="h-8 text-xs px-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="h-8 text-xs font-semibold px-3 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
                     title="Save a backup copy to your computer"
                   >
-                    <Download className="h-3.5 w-3.5 mr-1.5" /> Backup PC
+                    <Download className="h-3.5 w-3.5 mr-1.5" /> Download ZIP
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive"
                     size="sm"
                     onClick={discardPackage}
                     disabled={isUploading}
-                    className="h-8 text-xs px-2.5 text-destructive hover:text-destructive cursor-pointer"
+                    className="h-8 text-xs font-semibold px-3 bg-destructive hover:bg-destructive/90 text-white shadow-xs cursor-pointer"
                     title="Clear this package from offline storage"
                   >
-                    <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Discard
+                    <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Discard ZIP
                   </Button>
                 </>
               )}
@@ -501,117 +503,26 @@ export const WifiTransferDialog: React.FC = () => {
             </div>
           </div>
 
-          {/* Section 3: SCROLLABLE LIST OF ALL FILES AS INDIVIDUAL CARDS */}
-          {hasFilesOrPackage ? (
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-              {/* Header with Title and Search/Filters */}
-              <div className="flex  flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <FolderTree className="h-4 w-4 text-primary" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Extracted Files ({extractedFiles.length})
-                  </span>
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    • {formatBytes(totalExtractedBytes)}
-                  </span>
-                </div>
-
-                {/* Filter Tabs & Search Bar */}
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                  <div className="relative flex-1 sm:w-44">
-                    <Search className="h-3 w-3 absolute left-2 top-2.5 text-muted-foreground pointer-events-none" />
-                    <Input
-                      placeholder="Search paths..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="h-7 text-xs pl-7 pr-2"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-lg text-[10px] font-medium shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setFilterTab("all")}
-                      className={cn(
-                        "px-2 py-1 rounded transition-colors cursor-pointer",
-                        filterTab === "all" ? "bg-background text-foreground shadow-2xs font-semibold" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      All ({counts.all})
-                    </button>
-                    {counts.transferring > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setFilterTab("transferring")}
-                        className={cn(
-                          "px-2 py-1 rounded transition-colors cursor-pointer text-primary",
-                          filterTab === "transferring" ? "bg-background shadow-2xs font-semibold" : "hover:text-primary"
-                        )}
-                      >
-                        Active ({counts.transferring})
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setFilterTab("saved")}
-                      className={cn(
-                        "px-2 py-1 rounded transition-colors cursor-pointer",
-                        filterTab === "saved" ? "bg-background text-emerald-600 shadow-2xs font-semibold" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      Saved ({counts.saved})
-                    </button>
-                    {counts.failed > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setFilterTab("failed")}
-                        className={cn(
-                          "px-2 py-1 rounded transition-colors cursor-pointer text-destructive",
-                          filterTab === "failed" ? "bg-background shadow-2xs font-semibold" : "hover:text-destructive"
-                        )}
-                      >
-                        Failed ({counts.failed})
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Extraction State */}
-              {isExtracting ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-                  <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-                  <span>Extracting ZIP archive in browser and preparing chunk streams...</span>
-                </div>
-              ) : extractionError ? (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">Extraction Failed</span>
-                    <span>{extractionError}</span>
-                  </div>
-                </div>
-              ) : filteredFiles.length === 0 ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  No files match the current filter or search query.
-                </div>
-              ) : (
-                /* Scrollable List of Individual File Cards */
-                <div className="max-h-[380px] overflow-y-auto space-y-2.5 pr-1.5">
-                  {filteredFiles.map((file) => (
-                    <FileCard
-                      key={file.path}
-                      file={file}
-                      isUploading={isUploading}
-                      isRetrying={retryingFilePath === file.path}
-                      onRetry={() => retrySingleFile(file.path)}
-                      onCancel={() => cancelTransfer()}
-                    />
-                  ))}
-                </div>
-              )}
+          {/* Extraction State / Extraction Error Banner */}
+          {isExtracting && (
+            <div className="rounded-xl border border-border bg-card flex items-center justify-center gap-2 py-6 px-4 text-xs text-muted-foreground">
+              <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+              <span>Extracting ZIP archive in browser and preparing chunk streams...</span>
             </div>
-          ) : (
+          )}
+
+          {!isExtracting && extractionError && (
+            <div className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold block">Extraction Failed</span>
+                <span>{extractionError}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Section 3: FAILED FILES LIST (Shown only when one or more files fail to upload) */}
+          {!hasFilesOrPackage && !isExtracting && !extractionError ? (
             /* Empty State when no package is loaded */
             <div className="py-8 text-center space-y-3 border border-dashed border-border rounded-xl bg-muted/20 p-6">
               <FileArchive className="h-9 w-9 text-muted-foreground mx-auto" />
@@ -633,6 +544,51 @@ export const WifiTransferDialog: React.FC = () => {
                 <FileUp className="h-3.5 w-3.5" /> Select Route ZIP Archive
               </Button>
             </div>
+          ) : (
+            failedFiles.length > 0 && (
+              <div className="rounded-xl border border-destructive/30 bg-card p-4 space-y-3">
+                {/* Header with Failed Count & Search */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-destructive">
+                      Failed Files ({failedFiles.length})
+                    </span>
+                  </div>
+
+                  {failedFiles.length > 1 && (
+                    <div className="relative sm:w-52">
+                      <Search className="h-3 w-3 absolute left-2 top-2 text-muted-foreground pointer-events-none" />
+                      <Input
+                        placeholder="Search failed paths..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="h-7 text-xs pl-7 pr-2"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {filteredFailedFiles.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    No failed files match the search query.
+                  </div>
+                ) : (
+                  <div className="max-h-[380px] overflow-y-auto space-y-2.5 pr-1.5">
+                    {filteredFailedFiles.map((file) => (
+                      <FileCard
+                        key={file.path}
+                        file={file}
+                        isUploading={isUploading}
+                        isRetrying={retryingFilePath === file.path}
+                        onRetry={() => retrySingleFile(file.path)}
+                        onCancel={() => cancelTransfer()}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
           )}
         </div>
       </DialogContent>

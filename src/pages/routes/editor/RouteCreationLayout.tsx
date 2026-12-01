@@ -37,6 +37,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Square,
+  FileAudio,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,6 +86,9 @@ import { IMEInput } from "@/components/common/IMEInput";
 import { AutoTextGenerator } from "@/components/common/AutoTextGenerator";
 import { MaterialSymbolPicker } from "@/components/common/MaterialSymbolPicker";
 import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
+import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
+import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
+import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
 import { useTabsStore, Tab, type TabType } from "@/features/stores/useTabsStore";
 import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
@@ -99,6 +103,7 @@ import type { IRoute } from "@/shared/types/route";
 import { routeCrud } from "@/features/routes/api/routeCrud";
 import { stopCrud } from "@/features/stops/api/stopCrud";
 import { stageAudioCrud } from "@/features/stageAudios/api/stageAudioCrud";
+import { premadeAudioCrud } from "@/features/premadeAudios/api/premadeAudioCrud";
 import {
   computeSyncAnnouncementText,
   getTransliteratedAnnouncementText,
@@ -107,6 +112,7 @@ import {
 } from "@/features/routes/utils/routeAnnouncementTransliteration";
 import type { IRouteStopRecord, IRouteStageAudioRecord } from "@/shared/types/routeConfigV2";
 import type { IStageAudio, StageType } from "@/shared/types/stageAudio";
+import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import { checkActiveDuplicate } from "@/shared/hooks/useCrud";
 import { notify } from "@/core/notifications/notificationService";
 import { AVAILABLE_LANGUAGES } from "@/config/constants/languages";
@@ -400,6 +406,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const [stopsBoardWidth, setStopsBoardWidth] = useState<(typeof WIDTH_OPTIONS)[number]>(160);
     const [simAnnouncementText, setSimAnnouncementText] = useState<string>("");
     const [playbackPhase, setPlaybackPhase] = useState<"idle" | "playing_stage" | "playing_stop">("idle");
+    const [playingSlideAudioUrl, setPlayingSlideAudioUrl] = useState<string | null>(null);
+    const [isPremadePickerOpen, setIsPremadePickerOpen] = useState(false);
     const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
     // Language management helpers
@@ -748,6 +756,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       orderBy: { column: "created_at", ascending: true },
     });
     const stageAudios = (stageAudiosResponse?.data as IStageAudio[]) || [];
+
+    const { data: premadeAudiosResponse, isLoading: isLoadingPremadeAudios } =
+      premadeAudioCrud.useList({
+        orderBy: { column: "created_at", ascending: false },
+        skip: selectedTab !== Tab.INTERNAL && !isPremadePickerOpen,
+      });
+    const premadeAudios = (premadeAudiosResponse?.data as IPremadeAudio[]) || [];
 
     // Initialize viaStops from form on load
     useEffect(() => {
@@ -1275,7 +1290,40 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         audioPlayerRef.current.currentTime = 0;
       }
       setPlaybackPhase("idle");
+      setPlayingSlideAudioUrl(null);
     }, []);
+
+    const toggleSlideAudio = useCallback(
+      (url?: string | null) => {
+        if (!url) return;
+        if (!audioPlayerRef.current) {
+          audioPlayerRef.current = new Audio();
+        }
+        const audio = audioPlayerRef.current;
+
+        if (playingSlideAudioUrl === url) {
+          audio.pause();
+          audio.currentTime = 0;
+          setPlayingSlideAudioUrl(null);
+          return;
+        }
+
+        audio.pause();
+        audio.currentTime = 0;
+        setPlaybackPhase("idle");
+        audio.src = url;
+        audio.onended = () => setPlayingSlideAudioUrl(null);
+        audio.onerror = () => setPlayingSlideAudioUrl(null);
+        audio
+          .play()
+          .then(() => setPlayingSlideAudioUrl(url))
+          .catch((err) => {
+            console.warn("Slide audio play error:", err);
+            setPlayingSlideAudioUrl(null);
+          });
+      },
+      [playingSlideAudioUrl]
+    );
 
     const playChainedAudio = useCallback(
       (stageUrl: string | null, stopUrl: string | null) => {
@@ -1285,6 +1333,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         const audio = audioPlayerRef.current;
         audio.pause();
         audio.currentTime = 0;
+        setPlayingSlideAudioUrl(null);
 
         if (stageUrl && stopUrl) {
           setPlaybackPhase("playing_stage");
@@ -1335,11 +1384,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     }, []);
 
     useEffect(() => {
-      if (selectedTab !== Tab.STOPS && audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-        setPlaybackPhase("idle");
-      }
-    }, [selectedTab]);
+      stopChainedAudio();
+    }, [selectedTab, stopChainedAudio]);
 
     const syncStopAnnouncementSimulation = useCallback(
       (
@@ -1713,6 +1759,42 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       setSelectedSimulationIndex(updatedList.length - 1);
     };
 
+    const handleAddPremadeSlide = useCallback(
+      async (audio: IPremadeAudio) => {
+        if (selectedTab !== Tab.INTERNAL) return;
+        const curList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+        const boardRef = currentSimulation || curList[0];
+        const { slide, bitmapFailed } = await createInternalSlideFromPremadeAudio(audio, {
+          height: boardRef?.height ?? 16,
+          width: boardRef?.width ?? 160,
+          getDefaultFontHeightForLanguage,
+          getFontFileByLanguage,
+        });
+        const fitted = fitSimulationToHeight(slide, slide.height);
+        const latestList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+        const updatedList = [...latestList, fitted];
+        setValue(Tab.INTERNAL as any, updatedList, { shouldDirty: true });
+        setSelectedSimulationIndex(updatedList.length - 1);
+
+        if (bitmapFailed) {
+          notify.warning(
+            `Added "${audio.reference_text}", but LED bitmap generation failed cleanly and will retry in preview.`
+          );
+        } else {
+          notify.success(`Added premade audio slide "${audio.reference_text}" to IN BUS board`);
+        }
+      },
+      [
+        selectedTab,
+        currentSimulation,
+        getValues,
+        getDefaultFontHeightForLanguage,
+        getFontFileByLanguage,
+        setValue,
+        setSelectedSimulationIndex,
+      ]
+    );
+
     const handleDuplicateSlide = (indexToDup?: number) => {
       if (selectedTab === Tab.STOPS) return;
       const idx = typeof indexToDup === "number" ? indexToDup : selectedSimulationIndex;
@@ -1740,6 +1822,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const handleRemoveSlide = (idx: number) => {
       if (selectedTab === Tab.STOPS) return;
       const list = [...(getValues(selectedTab as any) || [])];
+      const removed = list[idx] as Simulation | undefined;
+      if (removed?.audioFileUrl && removed.audioFileUrl === playingSlideAudioUrl) {
+        stopChainedAudio();
+      }
       list.splice(idx, 1);
       setValue(selectedTab as any, list, { shouldDirty: true });
       setSelectedSimulationIndex(list.length > 0 ? Math.min(idx, list.length - 1) : -1);
@@ -1750,6 +1836,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       if (
         window.confirm(`Are you sure you want to delete all slides on ${getBoardLabel(selectedTab)} display?`)
       ) {
+        if (playingSlideAudioUrl) {
+          stopChainedAudio();
+        }
         setValue(selectedTab as any, [], { shouldDirty: true });
         setSelectedSimulationIndex(-1);
       }
@@ -2306,7 +2395,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </div>
 
               {/* Stage Bottom Toolbar */}
-              <div className="flex items-center justify-between w-full pt-2 text-xs text-muted-foreground border-t border-border/60">
+              <div className="flex items-center justify-between w-full pt-2 text-xs text-muted-foreground border-t border-border/60 gap-2 flex-wrap">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <span className="font-semibold text-foreground">{currentBoardItem.label} Signboard</span>
                   <span>•</span>
@@ -2318,6 +2407,30 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   <span>•</span>
                   <span className="font-medium">{formatLabel}</span>
                 </div>
+
+                {selectedTab === Tab.INTERNAL && currentSimulation?.audioFileUrl && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={playingSlideAudioUrl === currentSimulation.audioFileUrl ? "default" : "outline"}
+                      className="h-7 text-xs font-semibold px-2.5 gap-1.5 cursor-pointer"
+                      onClick={() => toggleSlideAudio(currentSimulation.audioFileUrl)}
+                    >
+                      {playingSlideAudioUrl === currentSimulation.audioFileUrl ? (
+                        <>
+                          <Square className="h-3 w-3 fill-current" />
+                          <span>Stop Audio</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3 w-3 fill-current" />
+                          <span>Play Audio</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3595,6 +3708,141 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         </SettingRow>
                       </div>
                     </details>
+
+                    {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL) */}
+                    {selectedTab === Tab.INTERNAL && currentSimulation?.type === "slogan" && (
+                      <SloganAudioStudioPanel
+                        key={`slogan-audio-${safeSimulationIndex}`}
+                        slideText={currentText}
+                        slideLanguage={currentLanguage}
+                        audioFileUrl={currentSimulation.audioFileUrl}
+                        audioFileName={currentSimulation.audioFileName}
+                        audioStoragePath={currentSimulation.audioStoragePath}
+                        audioSource={currentSimulation.audioSource}
+                        isPlayingAudio={Boolean(
+                          currentSimulation.audioFileUrl &&
+                            playingSlideAudioUrl === currentSimulation.audioFileUrl
+                        )}
+                        onTogglePlay={toggleSlideAudio}
+                        onStopPlay={stopChainedAudio}
+                        onAudioAttached={({ fileUrl, fileName, storagePath, source }) => {
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, fileUrl, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, fileName, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, storagePath, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, source, {
+                            shouldDirty: true,
+                          });
+                        }}
+                        onAudioDeleted={() => {
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, null, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, null, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, null, {
+                            shouldDirty: true,
+                          });
+                          setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, null, {
+                            shouldDirty: true,
+                          });
+                        }}
+                        onOpenPremadePicker={() => setIsPremadePickerOpen(true)}
+                      />
+                    )}
+
+                    {/* ATTACHED PREMADE AUDIO (Tab.INTERNAL non-slogan slides) */}
+                    {selectedTab === Tab.INTERNAL && currentSimulation?.type !== "slogan" && (
+                      <div className="space-y-2 pt-2 border-t border-border/60">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <Volume2 className="h-3.5 w-3.5 text-primary" />
+                            <span>Slide Announcement Audio</span>
+                          </span>
+                          {currentSimulation?.audioFileUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (currentSimulation.audioFileUrl === playingSlideAudioUrl) {
+                                  stopChainedAudio();
+                                }
+                                setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, null, {
+                                  shouldDirty: true,
+                                });
+                                setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, null, {
+                                  shouldDirty: true,
+                                });
+                                setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, null, {
+                                  shouldDirty: true,
+                                });
+                                setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, null, {
+                                  shouldDirty: true,
+                                });
+                              }}
+                              className="text-[11px] font-medium text-destructive hover:underline cursor-pointer"
+                            >
+                              Remove Audio
+                            </button>
+                          )}
+                        </div>
+
+                        {currentSimulation?.audioFileUrl ? (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2">
+                            <span
+                              className="text-[11px] font-mono text-amber-700 dark:text-amber-300 truncate"
+                              title={currentSimulation.audioFileName || "premade-audio.mp3"}
+                            >
+                              {currentSimulation.audioFileName || "premade-audio.mp3"}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                playingSlideAudioUrl === currentSimulation.audioFileUrl
+                                  ? "default"
+                                  : "outline"
+                              }
+                              className="h-7 text-xs px-2.5 gap-1 shrink-0 cursor-pointer"
+                              onClick={() => toggleSlideAudio(currentSimulation.audioFileUrl)}
+                            >
+                              {playingSlideAudioUrl === currentSimulation.audioFileUrl ? (
+                                <>
+                                  <Square className="h-3 w-3 fill-current" />
+                                  <span>Stop</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="h-3 w-3 fill-current" />
+                                  <span>Play</span>
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-2.5 py-2">
+                            <span className="text-[11px] text-muted-foreground">
+                              No audio attached to this slide.
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs px-2.5 gap-1 shrink-0 cursor-pointer"
+                              onClick={() => setIsPremadePickerOpen(true)}
+                            >
+                              <FileAudio className="h-3 w-3" />
+                              <span>Pick Premade</span>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -3976,6 +4224,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <Mic className="h-3.5 w-3.5 text-amber-500 mr-2" />
                           <span>Add Special Message</span>
                         </DropdownMenuItem>
+                        {selectedTab === Tab.INTERNAL && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
+                              <FileAudio className="h-3.5 w-3.5 text-primary mr-2" />
+                              <span>Add from Premade Audios</span>
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -4131,6 +4388,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <p className="text-xs text-muted-foreground mb-4 max-w-xs">
                       Add your first destination slide to start the signboard playback loop.
                     </p>
+                    {selectedTab === Tab.INTERNAL && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
+                        onClick={() => setIsPremadePickerOpen(true)}
+                      >
+                        <FileAudio className="h-3.5 w-3.5 text-primary" />
+                        <span>Add from Premade Audios</span>
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   simulations.map((sim, index) => {
@@ -4335,11 +4604,42 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               </div>
                             ) : (
                               sim.audioFileUrl && (
-                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-mono">
-                                  <Volume2 className="h-3 w-3 text-amber-500 flex-none" />
-                                  <span className="truncate">
-                                    TTS: {texts.text?.text} ({sim.audioFileName || "audio.mp3"})
-                                  </span>
+                                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-mono">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <Volume2
+                                      className={cn(
+                                        "h-3 w-3 shrink-0",
+                                        playingSlideAudioUrl === sim.audioFileUrl
+                                          ? "text-primary animate-pulse"
+                                          : "text-amber-500"
+                                      )}
+                                    />
+                                    <span className="truncate">
+                                      PAS: {texts.text?.text} ({sim.audioFileName || "audio.mp3"})
+                                    </span>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={playingSlideAudioUrl === sim.audioFileUrl ? "default" : "outline"}
+                                    className="h-6 text-[11px] font-sans font-semibold px-2 gap-1 shrink-0 cursor-pointer"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleSlideAudio(sim.audioFileUrl);
+                                    }}
+                                  >
+                                    {playingSlideAudioUrl === sim.audioFileUrl ? (
+                                      <>
+                                        <Square className="h-2.5 w-2.5 fill-current" />
+                                        <span>Stop</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Play className="h-2.5 w-2.5 fill-current" />
+                                        <span>Play</span>
+                                      </>
+                                    )}
+                                  </Button>
                                 </div>
                               )
                             )}
@@ -4379,6 +4679,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </div>
             </div>
           </div>
+
+          {/* Premade Audios Picker Modal (Tab.INTERNAL) */}
+          <PremadeAudioPickerDialog
+            open={isPremadePickerOpen}
+            onOpenChange={setIsPremadePickerOpen}
+            audios={premadeAudios}
+            isLoading={isLoadingPremadeAudios}
+            existingAudioUrls={(simulations || [])
+              .map((s) => s.audioFileUrl)
+              .filter((u): u is string => Boolean(u))}
+            onAddPremadeAudio={handleAddPremadeSlide}
+          />
 
           {/* Confirmation Dialog on Unsaved Exit */}
           <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>

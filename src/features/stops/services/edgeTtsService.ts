@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { uploadStopAudioFile } from "@/integrations/supabase/storage";
+import { slugifyAudioText } from "@/shared/utils/ttsOptions";
 import {
   INDIAN_LANGUAGES,
   DEFAULT_LANGUAGE,
@@ -108,21 +109,29 @@ export async function synthesizeEdgeTts(
 }
 
 /**
+ * Synthesizes speech using Microsoft Edge-TTS and wraps the result in a named File.
+ * Reusable across Premade Audios, Stops, and Route Slogan on-demand generation.
+ */
+export async function synthesizeNamedTtsFile(
+  spokenText: string,
+  fileNamePrefix: string,
+  options: SynthesizeOptions = {}
+): Promise<File> {
+  const { blob } = await synthesizeEdgeTts(spokenText, options);
+  const slug = slugifyAudioText(fileNamePrefix) || "tts-audio";
+  const fileName = `${slug}-${Date.now()}.mp3`;
+
+  return new File([blob], fileName, { type: "audio/mpeg" });
+}
+
+/**
  * Synthesizes speech and returns a File object suitable for uploading to Supabase
  */
 export async function generateStopAudioFile(
   stopName: string,
   options: SynthesizeOptions = {}
 ): Promise<File> {
-  const { blob } = await synthesizeEdgeTts(stopName, options);
-  const cleanName = stopName
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  const fileName = `tts-${cleanName || "stop"}-${Date.now()}.mp3`;
-
-  return new File([blob], fileName, { type: "audio/mpeg" });
+  return synthesizeNamedTtsFile(stopName, `tts-${stopName || "stop"}`, options);
 }
 
 /**

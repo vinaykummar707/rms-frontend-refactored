@@ -2,13 +2,14 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import path from "path";
 import fs from "fs";
-import os from "os";
+import { fileURLToPath } from "url";
 
 const app = express();
 const PORT = Number(process.env.SIGNBOARD_PORT || process.env.PORT || 8266);
-// Store outside the workspace to prevent Vite file watcher from triggering full page reloads
+const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
+// Default to the project's mock_sd_card directory (ignored by Vite watcher in vite.config.ts)
 const MOCK_SD_DIR =
-  process.env.MOCK_SD_DIR || path.join(os.tmpdir(), "navitronix_mock_sd_card");
+  process.env.MOCK_SD_DIR || path.resolve(SERVER_DIR, "..", "mock_sd_card");
 
 // Ensure mock SD directory exists
 if (!fs.existsSync(MOCK_SD_DIR)) {
@@ -290,6 +291,14 @@ app.post("/api/transfer/file/chunk", async (req: Request, res: Response) => {
 app.post("/api/transfer/file/end", async (req: Request, res: Response) => {
   const { path: filePath, expected_size_bytes = 0 } = req.body || {};
 
+  if (!filePath || typeof filePath !== "string") {
+    return res.status(400).json({
+      success: false,
+      error: "invalid_path",
+      message: "path is required",
+    });
+  }
+
   if (mockConfig.delayMs > 0) {
     await sleep(mockConfig.delayMs);
   }
@@ -306,6 +315,7 @@ app.post("/api/transfer/file/end", async (req: Request, res: Response) => {
 
   // Persist to mock SD directory
   const targetFullPath = path.join(MOCK_SD_DIR, filePath);
+  fs.mkdirSync(path.dirname(targetFullPath), { recursive: true });
   fs.writeFileSync(targetFullPath, currentFileBuffer);
 
   activeTransfer.filesSaved++;

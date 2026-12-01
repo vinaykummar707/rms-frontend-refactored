@@ -1,4 +1,7 @@
 import { useLanguageConfigs } from "@/features/fontSettings/context/LanguageConfigContext";
+import { normalizeLang } from "@/shared/utils/normalizeLang";
+
+export { normalizeLang };
 
 const SCRIPT_FALLBACKS: Record<string, string> = {
   hi: "Noto Sans Devanagari",
@@ -50,22 +53,6 @@ const getFontFamilyByHeight = (
     : configForSection.fontFamily32 || configForSection.fontFamily16 || fallbackFont;
 
   return fontFamily && fontFamily !== "Arial" ? fontFamily : fallbackFont;
-};
-
-const normalizeLang = (l?: string): string => {
-  if (!l) return "en";
-  const lower = l.toLowerCase().trim();
-  const base = lower.replace(/\d+$/, "");
-  if (base === "english" || base === "en") return "en";
-  if (base === "hindi" || base === "hi") return "hi";
-  if (base === "telugu" || base === "te") return "te";
-  if (base === "kannada" || base === "kn") return "kn";
-  if (base === "tamil" || base === "ta") return "ta";
-  if (base === "marathi" || base === "mr") return "mr";
-  if (base === "malayalam" || base === "ml") return "ml";
-  if (base === "bengali" || base === "bn") return "bn";
-  if (base === "gujarati" || base === "gu") return "gu";
-  return base;
 };
 
 export function useFontFileByLanguage() {

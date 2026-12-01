@@ -63,10 +63,11 @@ function getRouteNumberTokens(route: any): string[] {
 async function transliterateComboPreservingNumbers(
   combo: string,
   targetLang: string,
-  routeNumberTokens: string[]
+  routeNumberTokens: string[],
+  transliterate: (word: string, langCode: string) => Promise<string[]> = fetchTransliteration
 ): Promise<string> {
   if (routeNumberTokens.length === 0) {
-    const [result] = await fetchTransliteration(combo, targetLang);
+    const [result] = await transliterate(combo, targetLang);
     return result || combo;
   }
 
@@ -77,7 +78,7 @@ async function transliterateComboPreservingNumbers(
   const translatedParts = await Promise.all(
     parts.map(async (part) => {
       if (!part || routeNumberTokens.includes(part)) return part;
-      const [result] = await fetchTransliteration(part, targetLang);
+      const [result] = await transliterate(part, targetLang);
       return result || part;
     })
   );
@@ -85,7 +86,7 @@ async function transliterateComboPreservingNumbers(
   return translatedParts.join("");
 }
 
-function generateCombinations(
+export function generateCombinations(
   route: any,
   isRouteNumber: boolean = false,
   fieldKey?: string,
@@ -136,6 +137,16 @@ function generateCombinations(
     ? routeNumber1 && routeNumber2 ? `${routeNumber1}/${routeNumber2}` : routeNumber1 || routeNumber2
     : routeNumber;
 
+  if (splitRoute) {
+    if (routeNumber1 && routeNumber2) {
+      combos.push({ value: `${routeNumber1}/${routeNumber2}`, category: "Route Number" });
+    }
+    if (routeNumber1) combos.push({ value: routeNumber1, category: "Route Number" });
+    if (routeNumber2) combos.push({ value: routeNumber2, category: "Route Number" });
+  } else if (routeNumber) {
+    combos.push({ value: routeNumber, category: "Route Number" });
+  }
+
   if (source && destination) {
     combos.push({ value: `${source} ${sep} ${destination}`, category: "Source ⇄ Destination" });
     combos.push({ value: `${destination} ${sep} ${source}`, category: "Source ⇄ Destination" });
@@ -153,6 +164,11 @@ function generateCombinations(
   if (primaryNumber && source && destination) {
     combos.push({ value: `${primaryNumber} ${sep} ${source} ${sep} ${destination}`, category: "Combined Format" });
     combos.push({ value: `${primaryNumber} ${source} ${sep} ${destination}`, category: "Combined Format" });
+    if (via) {
+      const viaText = /^via\b/i.test(via) ? via : `VIA ${via}`;
+      combos.push({ value: `${primaryNumber} ${sep} ${source} ${sep} ${destination} ${viaText}`, category: "Combined Format" });
+      combos.push({ value: `${primaryNumber} ${source} ${sep} ${destination} ${viaText}`, category: "Combined Format" });
+    }
   }
 
   if (destination) combos.push({ value: destination, category: "Route + Destination" });
@@ -171,6 +187,53 @@ function generateCombinations(
   }
 
   return dedupeCombos(combos);
+}
+
+export async function buildSuggestionsForLanguage(
+  englishCombos: RouteCombo[],
+  route: any,
+  targetLang: string,
+  transliterate: (word: string, langCode: string) => Promise<string[]> = fetchTransliteration
+): Promise<RouteCombo[]> {
+  if (!englishCombos.length) return [];
+
+  const normalizedLang = (targetLang || "en").toLowerCase().replace(/\d+$/, "");
+  if (normalizedLang === "en" || normalizedLang === "english") {
+    return englishCombos;
+  }
+
+  const routeNumberTokens = getRouteNumberTokens(route);
+
+  const translatedGroups = await Promise.all(
+    englishCombos.map(async (combo): Promise<RouteCombo[]> => {
+      if (combo.category === "Route Number") {
+        try {
+          const [translatedValue] = await transliterate(combo.value, normalizedLang);
+          if (translatedValue && translatedValue !== combo.value) {
+            return [combo, { ...combo, value: translatedValue }];
+          }
+        } catch (err) {
+          console.error("Transliteration failed for:", combo.value, err);
+        }
+        return [combo];
+      }
+
+      try {
+        const translatedValue = await transliterateComboPreservingNumbers(
+          combo.value,
+          normalizedLang,
+          routeNumberTokens,
+          transliterate
+        );
+        return [{ ...combo, value: translatedValue }];
+      } catch (err) {
+        console.error("Transliteration failed for:", combo.value, err);
+        return [combo];
+      }
+    })
+  );
+
+  return dedupeCombos(translatedGroups.flat());
 }
 
 export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
@@ -206,28 +269,9 @@ export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
     }
 
     setLoading(true);
-    const routeNumberTokens = getRouteNumberTokens(route);
-
-    Promise.all(
-      englishCombos.map(async (combo) => {
-        if (combo.category === "Route Number") {
-          return combo;
-        }
-        try {
-          const translatedValue = await transliterateComboPreservingNumbers(
-            combo.value,
-            normalizedLang,
-            routeNumberTokens
-          );
-          return { ...combo, value: translatedValue };
-        } catch (err) {
-          console.error("Transliteration failed for:", combo.value, err);
-          return combo;
-        }
-      })
-    ).then((translatedCombos) => {
+    buildSuggestionsForLanguage(englishCombos, route, targetLang).then((translatedCombos) => {
       if (isMounted) {
-        setSuggestions(dedupeCombos(translatedCombos));
+        setSuggestions(translatedCombos);
         setLoading(false);
       }
     });

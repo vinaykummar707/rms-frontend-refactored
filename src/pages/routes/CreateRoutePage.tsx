@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuthStore } from "@/core/auth/authStore";
 import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useTabsStore, Tab } from "@/features/stores/useTabsStore";
+import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
 import { defaultDisplayConfigPostRequest } from "@/config/constants/defaultRouteValues";
 import type { DisplayConfigPostRequest } from "@/shared/types/routeConfigV2";
 import type { IRoute } from "@/shared/types/route";
@@ -108,11 +109,13 @@ export const CreateRoutePage: React.FC = () => {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [methods.formState.isDirty]);
 
-  // Reset global simulation store and tab store state on unmount
+  // Reset global simulation, tab, and route-scoped language stores on mount/unmount
   useEffect(() => {
-    setSelectedTab(Tab.FRONT);
+    setSelectedTab(Tab.ROUTE_INFO);
+    useRouteLanguagesStore.getState().initDefault();
     return () => {
       useSimulationStore.getState().reset();
+      useRouteLanguagesStore.getState().clear();
     };
   }, [setSelectedTab]);
 

@@ -181,13 +181,13 @@ export async function checkHardwareStatus(
 
     if (errObj?.code === "ECONNABORTED") {
       throw new Error(
-        `Connection to ${baseUrl} timed out. Verify your Wi-Fi is connected to the Signboard.`,
+        `Connection to ${baseUrl} timed out. Verify your Wi-Fi is connected to the Device.`,
         { cause: error }
       );
     }
     if (errObj?.message?.includes("Network Error")) {
       throw new Error(
-        `Cannot reach ${baseUrl}. Please ensure you are connected to the Signboard's Wi-Fi hotspot.`,
+        `Cannot reach ${baseUrl}. Please ensure you are connected Device's Wi-Fi hotspot.`,
         { cause: error }
       );
     }

@@ -56,8 +56,8 @@ export const WifiTransferStatusBadge: React.FC<{ className?: string }> = ({
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
           </span>
-          <Radio className="h-3.5 w-3.5" />
-          <span>Signboard Ready ({formatBytes(pendingPackage?.sizeBytes || 0)})</span>
+          <Wifi className="h-3.5 w-3.5" />
+          <span>WIFI Transfer ({formatBytes(pendingPackage?.sizeBytes || 0)})</span>
         </>
       ) : (
         <>

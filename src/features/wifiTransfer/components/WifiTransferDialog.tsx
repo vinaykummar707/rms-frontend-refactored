@@ -185,15 +185,11 @@ export const WifiTransferDialog: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <DialogTitle className="text-base font-bold">
-                    Signboard Wi-Fi Transfer
+                    Wi-Fi Transfer
                   </DialogTitle>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-                    USART3 FatFs v1.0
-                  </span>
+                
                 </div>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  Stream extracted route files sequentially to STM32 SD card with per-file progress & backpressure.
-                </DialogDescription>
+             
               </div>
             </div>
           </div>
@@ -206,7 +202,7 @@ export const WifiTransferDialog: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Cpu className="h-4 w-4 text-primary" />
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Signboard Hardware Connection
+                  Bus Wifi Hotspot Address
                 </span>
               </div>
               {hardwareStatus ? (
@@ -215,11 +211,11 @@ export const WifiTransferDialog: React.FC = () => {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                   </span>
-                  Signboard Connected ({hardwareStatus.device_id})
+                  Online ({hardwareStatus.device_id})
                 </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  Not Connected
+                  Offline
                 </span>
               )}
             </div>
@@ -247,7 +243,7 @@ export const WifiTransferDialog: React.FC = () => {
                 <RefreshCw
                   className={cn("h-3.5 w-3.5 mr-1.5", isCheckingStatus && "animate-spin")}
                 />
-                Test Connection
+               Connect
               </Button>
             </div>
 
@@ -289,9 +285,9 @@ export const WifiTransferDialog: React.FC = () => {
               <div className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <span className="font-semibold block">Hardware unreachable ({statusError})</span>
+                  <span className="font-semibold block">Device unreachable ({statusError})</span>
                   <p className="text-[11px] text-muted-foreground">
-                    Connect your PC/device to the Signboard's Wi-Fi hotspot in network settings, then test connection.
+                    Connect your PC/device to the Device's Wi-Fi hotspot in network settings, then test connection.
                   </p>
                 </div>
               </div>
@@ -487,7 +483,7 @@ export const WifiTransferDialog: React.FC = () => {
                     ? `Streaming (${uploadProgress}%)`
                     : counts.failed > 0
                     ? "Restart Transfer"
-                    : "Upload to Signboard"}
+                    : "Upload to Device"}
                 </Button>
               ) : (
                 <Button
@@ -531,7 +527,7 @@ export const WifiTransferDialog: React.FC = () => {
                   No Route Package Queued
                 </span>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Export routes from the Routes page or choose an exported ZIP archive from your computer to stream to the Signboard.
+                  Export routes from the Routes page or choose an exported ZIP archive from your computer to stream to the Device.
                 </p>
               </div>
               <Button

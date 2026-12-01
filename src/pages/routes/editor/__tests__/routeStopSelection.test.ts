@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { parseViaNames } from "@/shared/utils/simulationUtils";
 
 interface Stop {
   id: string;
@@ -343,6 +344,27 @@ describe("Route Stop Selection & Mutual Exclusion", () => {
       removeLanguage("kn");
       expect(desiredLanguages).toEqual([]);
       expect(desiredLanguages.length).toBe(0);
+    });
+  });
+
+  describe("parseViaNames", () => {
+    it("splits space-hyphen-space serialized via stops back into individual stops", () => {
+      expect(parseViaNames("Majestic - Domlur - Marathahalli")).toEqual([
+        "Majestic",
+        "Domlur",
+        "Marathahalli",
+      ]);
+    });
+
+    it("supports comma, semicolon, and arrow delimiters while preserving hyphenated stop names", () => {
+      expect(parseViaNames("Sector-1, HSR-2; Silk Board -> Electronic City")).toEqual([
+        "Sector-1",
+        "HSR-2",
+        "Silk Board",
+        "Electronic City",
+      ]);
+      expect(parseViaNames("")).toEqual([]);
+      expect(parseViaNames(null)).toEqual([]);
     });
   });
 });

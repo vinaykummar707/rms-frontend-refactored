@@ -14,6 +14,16 @@ export interface RouteFieldValues {
 export const ROUTE_SEPARATOR_OPTIONS = ["-", "TO", "↔"] as const;
 
 /**
+ * Splits a serialized via string into individual waypoint names while preserving
+ * unspaced hyphens inside stop names (e.g. "Sector-1").
+ */
+export const parseViaNames = (rawVia?: string | null): string[] =>
+  (rawVia || "")
+    .split(/[,;]|\s+-\s+|\s*->\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
  * Returns summary text based on the simulation format for cards/previews.
  */
 export const getSimulationCardText = (simulation: Simulation): string => {

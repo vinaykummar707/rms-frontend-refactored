@@ -33,11 +33,9 @@ import {
   MapPin,
   GitBranch,
   VolumeX,
-  Radio,
-  CheckCircle2,
-  AlertCircle,
   Square,
   FileAudio,
+  Languages,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +77,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { DisplayEditor } from "@/features/simulation/components/DisplayEditor";
@@ -91,6 +107,7 @@ import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
 import { useTabsStore, Tab, type TabType } from "@/features/stores/useTabsStore";
 import { useSimulationStore } from "@/features/stores/useSimulationStore";
+import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { useAuthStore } from "@/core/auth/authStore";
@@ -140,6 +157,7 @@ import {
   isAutoRouteZoneText,
   joinSourceDestination,
   migrateSlidesOnSplitRouteToggle,
+  parseViaNames,
   ROUTE_SEPARATOR_OPTIONS,
   type RouteFieldValues,
   sanitizeRouteBoards,
@@ -183,13 +201,36 @@ const fitSimulationToHeight = (s: Simulation, newHeight: number): Simulation => 
 
 const FONT_HEIGHT_GRID = [7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
 
+const SORTED_AVAILABLE_LANGUAGES = [...AVAILABLE_LANGUAGES].sort((a, b) =>
+  a.label.localeCompare(b.label)
+);
+
 const BOARD_ITEMS = [
+  { id: Tab.ROUTE_INFO, letter: "RI", label: "ROUTE INFO" },
   { id: Tab.FRONT, letter: "F", label: "FRONT" },
-  { id: Tab.SIDE, letter: "S", label: "SIDE" },
   { id: Tab.REAR, letter: "R", label: "REAR" },
+  { id: Tab.SIDE, letter: "S", label: "SIDE" },
   { id: Tab.INTERNAL, letter: "I", label: "IN BUS" },
-  { id: Tab.STOPS, letter: "ST", label: "STOPS & AUDIO" },
 ] as const;
+
+type InternalSubTab = "route" | "stops" | "announcements" | "special_messages";
+
+const INTERNAL_SUB_TABS: ReadonlyArray<{ id: InternalSubTab; label: string }> = [
+  { id: "route", label: "Route Info" },
+  { id: "stops", label: "Stops" },
+  { id: "announcements", label: "Announcements" },
+  { id: "special_messages", label: "Special Messages" },
+];
+
+const matchesInternalSubTab = (sim: Simulation, subTab: InternalSubTab): boolean => {
+  const t = sim.type || "route";
+  if (subTab === "route") return t === "route";
+  if (subTab === "announcements") return t === "slogan";
+  if (subTab === "special_messages") return t === "special message";
+  return false;
+};
+
+const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
 
 const getBoardLabel = (board: string) =>
   BOARD_ITEMS.find((b) => b.id === board)?.label ?? board.toUpperCase();
@@ -344,7 +385,19 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const handleTabChange = useCallback(
       (newTab: TabType) => {
         if (newTab === selectedTab) return;
+        if (newTab === Tab.ROUTE_INFO) {
+          setSelectedSimulationIndex(-1);
+          setSelectedTab(newTab);
+          return;
+        }
         const newTabSims: Simulation[] = getValues(newTab as any) || [];
+        if (newTab === Tab.INTERNAL) {
+          setInternalSubTab("route");
+          const firstRouteIdx = newTabSims.findIndex((s) => matchesInternalSubTab(s, "route"));
+          setSelectedSimulationIndex(firstRouteIdx);
+          setSelectedTab(newTab);
+          return;
+        }
         const nextIndex = newTabSims.length > 0 ? 0 : -1;
         setSelectedSimulationIndex(nextIndex);
         setSelectedTab(newTab);
@@ -396,56 +449,45 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       return () => observer.disconnect();
     }, [ledStageEl, ledMatrixEl]);
 
-    // Stop Announcement Simulator State (for Tab.STOPS)
+    // IN BUS Sub-Tabs & Stop Announcement Simulator State
+    const [internalSubTab, setInternalSubTab] = useState<InternalSubTab>("route");
+    const isInternalStopsMode = selectedTab === Tab.INTERNAL && internalSubTab === "stops";
     const [simStopId, setSimStopId] = useState<string>("");
-    const [simStage, setSimStage] = useState<"current" | "next" | "arriving">("current");
+    const [simStage, setSimStage] = useState<"none" | "current" | "next" | "arriving">("none");
     const [simLanguage, setSimLanguage] = useState<string>("");
-    const [desiredLanguages, setDesiredLanguages] = useState<string[]>([]);
+    const {
+      selectedLanguages: desiredLanguages,
+      addLanguage: addDesiredLanguage,
+      removeLanguage: removeDesiredLanguage,
+      setLanguages: setDesiredLanguages,
+      clear: clearDesiredLanguages,
+    } = useRouteLanguagesStore();
     const [simAnnouncementSlide, setSimAnnouncementSlide] = useState<Simulation | null>(null);
     const [stopsBoardHeight, setStopsBoardHeight] = useState<(typeof HEIGHT_OPTIONS)[number]>(16);
     const [stopsBoardWidth, setStopsBoardWidth] = useState<(typeof WIDTH_OPTIONS)[number]>(160);
-    const [simAnnouncementText, setSimAnnouncementText] = useState<string>("");
     const [playbackPhase, setPlaybackPhase] = useState<"idle" | "playing_stage" | "playing_stop">("idle");
     const [playingSlideAudioUrl, setPlayingSlideAudioUrl] = useState<string | null>(null);
     const [isPremadePickerOpen, setIsPremadePickerOpen] = useState(false);
     const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-    // Language management helpers
-    const removeDesiredLanguage = useCallback((code: string) => {
-      setDesiredLanguages((prev) => prev.filter((c) => c !== code));
-    }, []);
-
-    const addDesiredLanguage = useCallback((code: string) => {
-      setDesiredLanguages((prev) => {
-        if (prev.includes(code)) return prev;
-        return [...prev, code];
-      });
-    }, []);
-
-    const availableLanguageSelectItems = useMemo(() => {
-      const current = new Set(desiredLanguages);
-      return AVAILABLE_LANGUAGES.filter((l) => !current.has(l.code)).map((l) => ({
-        value: l.code,
-        label: l.label,
-      }));
-    }, [desiredLanguages]);
-
-    // Keep active simulator language aligned with selected desired languages
+    // Keep active simulator language aligned with globally selected route languages
     useEffect(() => {
       if (desiredLanguages.length > 0) {
-        if (!simLanguage || !desiredLanguages.includes(simLanguage)) {
+        if (
+          !simLanguage ||
+          !desiredLanguages.some((d) => d.toLowerCase() === simLanguage.toLowerCase())
+        ) {
           setSimLanguage(desiredLanguages[0]);
         }
       } else {
         if (simLanguage) {
           setSimLanguage("");
           setSimAnnouncementSlide(null);
-          setSimAnnouncementText("");
         }
       }
     }, [desiredLanguages, simLanguage]);
 
-    const filteredSimLanguageItems = useMemo(() => {
+    const selectedLanguageItems = useMemo(() => {
       const avail = new Set(desiredLanguages.map((d) => d.toLowerCase()));
       return AVAILABLE_LANGUAGES.filter((l) => avail.has(l.code.toLowerCase())).map((l) => ({
         value: l.code,
@@ -478,15 +520,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const [editingViaIdx, setEditingViaIdx] = useState<number | null>(null);
     const [editingViaName, setEditingViaName] = useState<string>("");
     const hasInitializedVia = useRef(false);
-
-    const languageItems = useMemo(
-      () =>
-        AVAILABLE_LANGUAGES.map((l) => ({
-          value: l.code,
-          label: l.label,
-        })),
-      []
-    );
 
     const separatorItems = useMemo(() => {
       const opts = Array.from(
@@ -543,26 +576,57 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     }, [watch, getValues, setValue]);
 
     // Active board simulations with safe index boundary
-    const activeBoardVal = watch(selectedTab as any);
+    const activeBoardVal = isBoardSlidesTab(selectedTab) ? watch(selectedTab as any) : undefined;
     const simulations: Simulation[] = useMemo(() => {
-      if (selectedTab === Tab.STOPS) {
+      if (selectedTab === Tab.ROUTE_INFO) return [];
+      if (isInternalStopsMode) {
         return simAnnouncementSlide ? [simAnnouncementSlide] : [];
       }
       return Array.isArray(activeBoardVal) ? activeBoardVal : [];
-    }, [selectedTab, simAnnouncementSlide, activeBoardVal]);
-    const safeSimulationIndex =
-      simulations.length > 0
-        ? Math.min(Math.max(0, selectedSimulationIndex), simulations.length - 1)
-        : -1;
+    }, [selectedTab, isInternalStopsMode, simAnnouncementSlide, activeBoardVal]);
+
+    const visibleSimulations = useMemo(() => {
+      if (selectedTab === Tab.ROUTE_INFO || isInternalStopsMode) {
+        return [] as Array<{ sim: Simulation; index: number }>;
+      }
+      const mapped = simulations.map((sim, index) => ({ sim, index }));
+      if (selectedTab === Tab.INTERNAL) {
+        return mapped.filter(({ sim }) => matchesInternalSubTab(sim, internalSubTab));
+      }
+      return mapped;
+    }, [selectedTab, isInternalStopsMode, simulations, internalSubTab]);
+
+    const safeSimulationIndex = useMemo(() => {
+      if (isInternalStopsMode) {
+        return simulations.length > 0 ? 0 : -1;
+      }
+      if (visibleSimulations.length === 0) return -1;
+      if (visibleSimulations.some((item) => item.index === selectedSimulationIndex)) {
+        return selectedSimulationIndex;
+      }
+      return visibleSimulations[0].index;
+    }, [isInternalStopsMode, simulations.length, visibleSimulations, selectedSimulationIndex]);
+
     const currentSimulation = safeSimulationIndex >= 0 ? simulations[safeSimulationIndex] : null;
 
     useEffect(() => {
-      if (!simulations || simulations.length === 0) {
-        if (selectedSimulationIndex !== -1) setSelectedSimulationIndex(-1);
-      } else if (selectedSimulationIndex >= simulations.length || selectedSimulationIndex < 0) {
-        setSelectedSimulationIndex(0);
+      if (isInternalStopsMode) {
+        const target = simulations.length > 0 ? 0 : -1;
+        if (selectedSimulationIndex !== target) setSelectedSimulationIndex(target);
+        return;
       }
-    }, [simulations.length, selectedSimulationIndex, setSelectedSimulationIndex]);
+      if (visibleSimulations.length === 0) {
+        if (selectedSimulationIndex !== -1) setSelectedSimulationIndex(-1);
+      } else if (!visibleSimulations.some((item) => item.index === selectedSimulationIndex)) {
+        setSelectedSimulationIndex(visibleSimulations[0].index);
+      }
+    }, [
+      isInternalStopsMode,
+      simulations.length,
+      visibleSimulations,
+      selectedSimulationIndex,
+      setSelectedSimulationIndex,
+    ]);
 
     const [optimisticFormat, setOptimisticFormat] = useState<"single" | "two" | "three" | null>(null);
 
@@ -627,7 +691,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     // Ensure active zone has text configuration initialized
     useEffect(() => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
       if (!currentSimulation || safeSimulationIndex < 0 || !activeTextZoneKey) return;
       const texts = currentSimulation.texts || {};
       const currentZoneConfig = (texts as any)[activeTextZoneKey];
@@ -644,7 +708,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           `${selectedTab}.${safeSimulationIndex}.texts.${activeTextZoneKey}` as any,
           {
             text: fallbackText,
-            language: "en",
+            language: desiredLanguages[0] || "en",
             fontHeight:
               currentFormat === "three" &&
               (activeTextZoneKey === "upperHalfText" || activeTextZoneKey === "lowerHalfText")
@@ -699,14 +763,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       : "Fixed";
     const currentSpeed = pathBase ? Number(watch(`${pathBase}.scrollSpeed` as any)) || 4 : 4;
 
-    const activeWidth =
-      selectedTab === Tab.STOPS
-        ? stopsBoardWidth
-        : currentSimulation?.width || 160;
-    const activeHeight =
-      selectedTab === Tab.STOPS
-        ? stopsBoardHeight
-        : currentSimulation?.height || 16;
+    const activeWidth = isInternalStopsMode
+      ? stopsBoardWidth
+      : currentSimulation?.width || 160;
+    const activeHeight = isInternalStopsMode
+      ? stopsBoardHeight
+      : currentSimulation?.height || 16;
 
     const currentIcon = pathBase ? (watch(`${pathBase}.icon` as any) as string) || "" : "";
     const iconsAllowed = !isSplitRouteNumberZone(activeTextZoneKey);
@@ -767,7 +829,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     // Initialize viaStops from form on load
     useEffect(() => {
       if (!hasInitializedVia.current && rawViaFormVal && viaStops.length === 0) {
-        const parts = rawViaFormVal.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+        const parts = parseViaNames(rawViaFormVal);
         if (parts.length > 0) {
           const initialItems: ViaStopItem[] = parts.map((part, idx) => {
             const matched = depotStops.find(
@@ -808,13 +870,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
     }, [depotStops]);
 
-    // Restore desiredLanguages from existing stops in route if present
-    const hasInitializedStopsLang = useRef(false);
+    // Restore global route languages from existing route stops & board slides in edit mode
+    const hasInitializedRouteLangs = useRef(false);
     useEffect(() => {
-      if (!hasInitializedStopsLang.current) {
+      if (!hasInitializedRouteLangs.current) {
+        hasInitializedRouteLangs.current = true;
+        const extractedLangs = new Set<string>();
         const rawStops = getValues("stops" as any);
-        if (Array.isArray(rawStops) && rawStops.length > 0) {
-          const extractedLangs = new Set<string>();
+        if (Array.isArray(rawStops)) {
           rawStops.forEach((st: any) => {
             if (Array.isArray(st?.languages)) {
               st.languages.forEach((l: any) => {
@@ -824,13 +887,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               extractedLangs.add(st.language);
             }
           });
-          if (extractedLangs.size > 0) {
-            setDesiredLanguages(Array.from(extractedLangs));
-            hasInitializedStopsLang.current = true;
-          }
+        }
+        SLIDE_BOARDS.forEach((board) => {
+          const slides = getValues(board) as Simulation[] | undefined;
+          if (!Array.isArray(slides)) return;
+          slides.forEach((slide) => {
+            const texts = (slide?.texts || {}) as Record<string, TextConfig | undefined>;
+            Object.values(texts).forEach((zone) => {
+              if (zone?.language) extractedLangs.add(zone.language);
+            });
+          });
+        });
+        if (extractedLangs.size > 0) {
+          setDesiredLanguages(Array.from(extractedLangs));
         }
       }
-    }, [getValues]);
+    }, [getValues, setDesiredLanguages]);
 
     // Mutual Exclusion Filtering
     const sourceVal = (source || "").trim();
@@ -924,6 +996,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           isCustom: false,
         };
         const updated = [...viaStops, newVia];
+        hasInitializedVia.current = true;
         setViaStops(updated);
         setValue("via", updated.map((v) => v.name).join(" - "), { shouldDirty: true });
         setSelectedViaPickerId("");
@@ -934,7 +1007,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const handleAddCustomVia = useCallback(() => {
       const trimmed = customViaInput.trim();
       if (!trimmed) return;
-      const parts = trimmed.split(/[,;]|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+      const parts = parseViaNames(trimmed);
       const newItems: ViaStopItem[] = [];
       for (const part of parts) {
         const pNorm = part.toLowerCase();
@@ -957,6 +1030,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
       if (newItems.length > 0) {
         const updated = [...viaStops, ...newItems];
+        hasInitializedVia.current = true;
         setViaStops(updated);
         setValue("via", updated.map((v) => v.name).join(" - "), { shouldDirty: true });
         setCustomViaInput("");
@@ -1050,9 +1124,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     // Auto-preview loop timer matching slide display duration / timing
     useEffect(() => {
-      if (!isCycling || simulations.length <= 1) return;
+      if (!isCycling || visibleSimulations.length <= 1) return;
 
-      const currentSlide = simulations[selectedSimulationIndex];
+      const currentPos = visibleSimulations.findIndex((item) => item.index === safeSimulationIndex);
+      const activePos = currentPos >= 0 ? currentPos : 0;
+      const currentSlide = visibleSimulations[activePos]?.sim;
       let slideDuration = 3500;
       if (currentSlide) {
         const customDuration =
@@ -1072,11 +1148,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
 
       const timer = setTimeout(() => {
-        setSelectedSimulationIndex((prev) => (prev + 1) % simulations.length);
+        const nextPos = (activePos + 1) % visibleSimulations.length;
+        setSelectedSimulationIndex(visibleSimulations[nextPos].index);
       }, slideDuration);
 
       return () => clearTimeout(timer);
-    }, [isCycling, simulations, selectedSimulationIndex, setSelectedSimulationIndex]);
+    }, [isCycling, visibleSimulations, safeSimulationIndex, setSelectedSimulationIndex]);
 
     // Keyboard shortcut 'r' for return route toggle
     useEffect(() => {
@@ -1115,7 +1192,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         setViaStops(reversed);
         setValue("via", reversed.map((v) => v.name).join(" - "), { shouldDirty: true });
       } else {
-        const rawViaList = (getValues("via") || "").split(/[,;]|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+        const rawViaList = parseViaNames(getValues("via"));
         if (rawViaList.length > 1) {
           setValue("via", rawViaList.reverse().join(" - "), { shouldDirty: true });
         }
@@ -1125,7 +1202,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     // =========================================================================
-    // STOP ANNOUNCEMENT SIMULATOR ENGINE (Tab.STOPS)
+    // STOP ANNOUNCEMENT SIMULATOR ENGINE (IN BUS -> Stops)
     // =========================================================================
     interface RouteSimStopOption {
       id: string;
@@ -1197,39 +1274,50 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       return options;
     }, [viaStops, sourceVal, sourceNorm, destVal, destNorm, depotStops]);
 
-    const effectiveSimStops = useMemo<RouteSimStopOption[]>(() => {
-      return simulationRouteStops;
-    }, [simulationRouteStops]);
-
-    const simStopSelectItems = useMemo(
+    const watchedStops = watch("stops" as any);
+    const stopsRecords: IRouteStopRecord[] = useMemo(
       () =>
-        effectiveSimStops.map((s) => ({
-          value: s.id,
-          label: `${s.label}${s.name_kn ? ` (${s.name_kn})` : ""}`,
-        })),
-      [effectiveSimStops]
+        Array.isArray(watchedStops)
+          ? watchedStops.filter((s: any): s is IRouteStopRecord => Boolean(s && s.stopId))
+          : [],
+      [watchedStops]
     );
 
     useEffect(() => {
-      if (selectedTab === Tab.STOPS) {
-        if (effectiveSimStops.length > 0) {
-          if (!simStopId || !effectiveSimStops.some((s) => s.id === simStopId)) {
-            setSimStopId(effectiveSimStops[0].id);
+      if (isInternalStopsMode) {
+        if (stopsRecords.length > 0) {
+          const activeStop = stopsRecords.find((s) => s.stopId === simStopId) || stopsRecords[0];
+          if (activeStop.stopId !== simStopId) {
+            setSimStopId(activeStop.stopId);
+          }
+          const hasLang = activeStop.languages.some(
+            (l) => l.language.toLowerCase() === simLanguage.toLowerCase()
+          );
+          if (!hasLang && activeStop.languages.length > 0) {
+            setSimLanguage(activeStop.languages[0].language);
           }
         } else {
-          if (simStopId) {
-            setSimStopId("");
-            setSimAnnouncementSlide(null);
-            setSimAnnouncementText("");
-          }
+          if (simStopId) setSimStopId("");
+          setSimAnnouncementSlide(null);
         }
       }
-    }, [selectedTab, effectiveSimStops, simStopId]);
+    }, [isInternalStopsMode, stopsRecords, simStopId, simLanguage]);
 
-    const selectedSimStop = useMemo(() => {
-      if (effectiveSimStops.length === 0) return null;
-      return effectiveSimStops.find((s) => s.id === simStopId) || effectiveSimStops[0] || null;
-    }, [effectiveSimStops, simStopId]);
+    const selectedStopRecord = useMemo(() => {
+      if (stopsRecords.length === 0) return null;
+      return stopsRecords.find((s) => s.stopId === simStopId) || stopsRecords[0] || null;
+    }, [stopsRecords, simStopId]);
+
+    const selectedStopLangRecord = useMemo(() => {
+      if (!selectedStopRecord || selectedStopRecord.languages.length === 0) return null;
+      return (
+        selectedStopRecord.languages.find(
+          (l) => l.language.toLowerCase() === simLanguage.toLowerCase()
+        ) ||
+        selectedStopRecord.languages[0] ||
+        null
+      );
+    }, [selectedStopRecord, simLanguage]);
 
     const stageTypeMap: Record<string, StageType> = {
       current: "current_stop",
@@ -1237,51 +1325,27 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       arriving: "arriving_stop",
     };
 
-    const targetStageType = stageTypeMap[simStage] || "current_stop";
-
-    const matchedStageAudio = useMemo(() => {
-      const langLower = simLanguage.toLowerCase();
-      return stageAudios.find((a) => {
-        if (a.stage_type !== targetStageType) return false;
-        const aLang = (a.language || "").toLowerCase();
-        return (
-          aLang === langLower ||
-          aLang.startsWith(langLower + "-") ||
-          langLower.startsWith(aLang + "-")
-        );
-      });
-    }, [stageAudios, targetStageType, simLanguage]);
-
-    const staticLangPreset = useMemo(() => {
-      return AVAILABLE_LANGUAGES.find((l) => l.code.toLowerCase() === simLanguage.toLowerCase());
-    }, [simLanguage]);
-
-    const stageAudioUrl = useMemo(() => {
-      if (matchedStageAudio?.url) return matchedStageAudio.url;
-      if (simStage === "current") return staticLangPreset?.current || null;
-      if (simStage === "next") return staticLangPreset?.next || null;
-      return staticLangPreset?.coming || null;
-    }, [matchedStageAudio, staticLangPreset, simStage]);
-
-    const stopAudioUrl = useMemo(() => {
-      if (!selectedSimStop) return null;
-      if (selectedSimStop.stopAudioUrl) return selectedSimStop.stopAudioUrl;
-      const matched = depotStops.find(
-        (s) =>
-          s.id === selectedSimStop.id ||
-          (s.name && s.name.toLowerCase().trim() === selectedSimStop.name.toLowerCase().trim())
-      );
-      const audioRec = Array.isArray(matched?.stop_audios)
-        ? matched?.stop_audios[0]
-        : matched?.stop_audios;
-      return audioRec?.url || null;
-    }, [selectedSimStop, depotStops]);
-
-    const computeAnnouncementText = useCallback(
-      (stop: RouteSimStopOption, stage: "current" | "next" | "arriving", lang: string) => {
-        return computeSyncAnnouncementText(stop, stage, lang);
+    const resolveStageAudioUrl = useCallback(
+      (stage: "none" | "current" | "next" | "arriving", lang: string): string | null => {
+        if (stage === "none" || !lang) return null;
+        const targetType = stageTypeMap[stage];
+        const langLower = lang.toLowerCase();
+        const dbMatch = stageAudios.find((a) => {
+          if (a.stage_type !== targetType) return false;
+          const aLang = (a.language || "").toLowerCase();
+          return (
+            aLang === langLower ||
+            aLang.startsWith(langLower + "-") ||
+            langLower.startsWith(aLang + "-")
+          );
+        });
+        if (dbMatch?.url) return dbMatch.url;
+        const preset = AVAILABLE_LANGUAGES.find((l) => l.code.toLowerCase() === langLower);
+        if (stage === "current") return preset?.current || null;
+        if (stage === "next") return preset?.next || null;
+        return preset?.coming || null;
       },
-      []
+      [stageAudios]
     );
 
     const stopChainedAudio = useCallback(() => {
@@ -1385,12 +1449,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     useEffect(() => {
       stopChainedAudio();
-    }, [selectedTab, stopChainedAudio]);
+    }, [selectedTab, internalSubTab, stopChainedAudio]);
 
     const syncStopAnnouncementSimulation = useCallback(
       (
         text: string,
-        stage: "current" | "next" | "arriving",
+        stage: "none" | "current" | "next" | "arriving",
         lang: string,
         stageAudio: string | null,
         stopAudio: string | null,
@@ -1418,7 +1482,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           height: stopsBoardHeight,
           width: stopsBoardWidth,
           type: "stop",
-          stopType: stage as any,
+          stopType: (stage === "none" ? "current" : stage) as any,
           audioFileUrl: stopAudio,
           stopTypeAudioFileUrl: stageAudio,
         };
@@ -1432,12 +1496,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     const prevSimTriggerRef = useRef<string>("");
     useEffect(() => {
-      if (selectedTab !== Tab.STOPS || !selectedSimStop || !simLanguage) {
+      if (!isInternalStopsMode || !selectedStopRecord || !selectedStopLangRecord) {
         prevSimTriggerRef.current = "";
         return;
       }
 
-      const triggerKey = `${selectedSimStop.id}_${simStage}_${simLanguage}_${stopsBoardHeight}_${stopsBoardWidth}`;
+      const activeLang = selectedStopLangRecord.language;
+      const stageAudio = resolveStageAudioUrl(simStage, activeLang);
+      const stopAudio = selectedStopRecord.audioFileUrl || null;
+      const triggerKey = `${selectedStopRecord.stopId}_${simStage}_${activeLang}_${stopsBoardHeight}_${stopsBoardWidth}_${selectedStopLangRecord.bitmap?.length || 0}`;
       if (prevSimTriggerRef.current === triggerKey) {
         return;
       }
@@ -1445,9 +1512,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
       const fetchBitmapForText = async (textToRender: string) => {
         try {
-          const fontFamily = getFontFileByLanguage(simLanguage, "text", stopsBoardHeight);
+          const fontFamily = getFontFileByLanguage(activeLang, "text", stopsBoardHeight);
           const params = buildZoneBitmapParams(
-            { text: textToRender, fontHeight: stopsBoardHeight, fontWeight: "Bold", language: simLanguage },
+            { text: textToRender, fontHeight: stopsBoardHeight, fontWeight: "Bold", language: activeLang },
             { rows: stopsBoardHeight, fontFamily, isRouteNumber: false }
           );
           return await fetchBitmapMatrix(params);
@@ -1457,17 +1524,35 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         }
       };
 
-      // 1. Immediate sync computation so the preview and slide are never blank
-      const initialText = computeSyncAnnouncementText(selectedSimStop, simStage, simLanguage);
-      setSimAnnouncementText(initialText);
+      if (simStage === "none") {
+        const directText = selectedStopLangRecord.translitaratedtext || selectedStopRecord.stopName;
+        const directBmp = selectedStopLangRecord.bitmap || "";
+        syncStopAnnouncementSimulation(directText, "none", activeLang, null, stopAudio, directBmp);
+        let isCancelled = false;
+        if (!directBmp && directText) {
+          fetchBitmapForText(directText).then((bmp) => {
+            if (!isCancelled && bmp) {
+              syncStopAnnouncementSimulation(directText, "none", activeLang, null, stopAudio, bmp);
+            }
+          });
+        }
+        return () => {
+          isCancelled = true;
+        };
+      }
 
-      syncStopAnnouncementSimulation(
-        initialText,
-        simStage,
-        simLanguage,
-        stageAudioUrl,
-        stopAudioUrl
-      );
+      const stopOpt = simulationRouteStops.find((s) => s.id === selectedStopRecord.stopId) || {
+        id: selectedStopRecord.stopId,
+        name: selectedStopRecord.stopName,
+        name_kn:
+          selectedStopRecord.languages.find((l) => l.language.toLowerCase() === "kn")
+            ?.translitaratedtext || undefined,
+        group: "via" as const,
+        label: selectedStopRecord.stopName,
+      };
+
+      const initialText = computeSyncAnnouncementText(stopOpt, simStage, activeLang);
+      syncStopAnnouncementSimulation(initialText, simStage, activeLang, stageAudio, stopAudio);
 
       let isCancelled = false;
       fetchBitmapForText(initialText).then((initialBmp) => {
@@ -1475,29 +1560,25 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           syncStopAnnouncementSimulation(
             initialText,
             simStage,
-            simLanguage,
-            stageAudioUrl,
-            stopAudioUrl,
+            activeLang,
+            stageAudio,
+            stopAudio,
             initialBmp
           );
         }
       });
 
-      playChainedAudio(stageAudioUrl, stopAudioUrl);
-
-      // 2. Asynchronously resolve transliterated text if needed
-      getTransliteratedAnnouncementText(selectedSimStop, simStage, simLanguage)
+      getTransliteratedAnnouncementText(stopOpt, simStage, activeLang)
         .then(async (resolvedText) => {
           if (!isCancelled && resolvedText) {
-            setSimAnnouncementText(resolvedText);
             const resolvedBmp = await fetchBitmapForText(resolvedText);
             if (!isCancelled) {
               syncStopAnnouncementSimulation(
                 resolvedText,
                 simStage,
-                simLanguage,
-                stageAudioUrl,
-                stopAudioUrl,
+                activeLang,
+                stageAudio,
+                stopAudio,
                 resolvedBmp
               );
             }
@@ -1511,18 +1592,38 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         isCancelled = true;
       };
     }, [
-      selectedTab,
-      selectedSimStop,
+      isInternalStopsMode,
+      selectedStopRecord,
+      selectedStopLangRecord,
       simStage,
-      simLanguage,
       stopsBoardHeight,
       stopsBoardWidth,
-      stageAudioUrl,
-      stopAudioUrl,
+      resolveStageAudioUrl,
+      simulationRouteStops,
       syncStopAnnouncementSimulation,
-      playChainedAudio,
       getFontFileByLanguage,
     ]);
+
+    const handlePreviewStopLanguage = useCallback(
+      (stop: IRouteStopRecord, langCode: string) => {
+        setSimStopId(stop.stopId);
+        setSimLanguage(langCode);
+        const stageAudio = resolveStageAudioUrl(simStage, langCode);
+        const stopAudio = stop.audioFileUrl || null;
+        if (simStage === "none") {
+          if (stopAudio) {
+            playChainedAudio(null, stopAudio);
+          } else {
+            stopChainedAudio();
+          }
+        } else if (stageAudio || stopAudio) {
+          playChainedAudio(stageAudio, stopAudio);
+        } else {
+          stopChainedAudio();
+        }
+      },
+      [simStage, resolveStageAudioUrl, playChainedAudio, stopChainedAudio]
+    );
 
     // Background generator: Syncs clean IRouteStopRecord[] for all stops with desired languages & bitmaps
     useEffect(() => {
@@ -1572,7 +1673,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleFormatChange = (newFormat: "single" | "two" | "three") => {
-      if (selectedTab === Tab.STOPS || !currentSimulation || currentFormat === newFormat) return;
+      if (!isBoardSlidesTab(selectedTab) || !currentSimulation || currentFormat === newFormat) return;
       setOptimisticFormat(newFormat);
 
       const w = currentSimulation.width;
@@ -1666,7 +1767,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleHeightChange = (newHeight: 16 | 32) => {
-      if (selectedTab === Tab.STOPS) {
+      if (selectedTab === Tab.ROUTE_INFO) return;
+      if (isInternalStopsMode) {
         setStopsBoardHeight(newHeight);
         setSimAnnouncementSlide((prev) => {
           if (!prev) return null;
@@ -1692,7 +1794,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleWidthChange = (newWidth: (typeof WIDTH_OPTIONS)[number]) => {
-      if (selectedTab === Tab.STOPS) {
+      if (selectedTab === Tab.ROUTE_INFO) return;
+      if (isInternalStopsMode) {
         setStopsBoardWidth(newWidth);
         setSimAnnouncementSlide((prev) => (prev ? { ...prev, width: newWidth } : null));
         return;
@@ -1705,7 +1808,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     // Slide Operations
     const handleAddSlide = (format: "single" | "two" | "three", type: SimulationType = "route") => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
       let newSim: Simulation;
       const routeNum = isSplitRoute
         ? `${getValues("route_number_1") || ""}/${getValues("route_number_2") || ""}`
@@ -1751,6 +1854,20 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         newSim.height = currentSimulation.height;
         newSim.width = currentSimulation.width;
       }
+      const defaultSlideLang = desiredLanguages[0] || "en";
+      if (newSim.texts && defaultSlideLang !== "en") {
+        const updatedTexts: Record<string, any> = { ...newSim.texts };
+        Object.keys(updatedTexts).forEach((k) => {
+          if (updatedTexts[k]) {
+            updatedTexts[k] = {
+              ...updatedTexts[k],
+              language: defaultSlideLang,
+              fontHeight: getDefaultFontHeightForLanguage(defaultSlideLang, k),
+            };
+          }
+        });
+        newSim = { ...newSim, texts: updatedTexts as Simulation["texts"] };
+      }
       newSim = fitSimulationToHeight(newSim, newSim.height);
 
       const curList: Simulation[] = getValues(selectedTab as any) || [];
@@ -1774,6 +1891,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         const latestList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
         const updatedList = [...latestList, fitted];
         setValue(Tab.INTERNAL as any, updatedList, { shouldDirty: true });
+        setInternalSubTab("special_messages");
         setSelectedSimulationIndex(updatedList.length - 1);
 
         if (bitmapFailed) {
@@ -1796,7 +1914,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
 
     const handleDuplicateSlide = (indexToDup?: number) => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab)) return;
       const idx = typeof indexToDup === "number" ? indexToDup : selectedSimulationIndex;
       const list = getValues(selectedTab as any) || [];
       const target = list[idx];
@@ -1810,8 +1928,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleMoveSlide = (idx: number, direction: "up" | "down") => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
       const list = [...(getValues(selectedTab as any) || [])];
+      if (selectedTab === Tab.INTERNAL) {
+        const visibleIndices = list
+          .map((sim, i) => ({ sim, i }))
+          .filter(({ sim }) => matchesInternalSubTab(sim, internalSubTab))
+          .map(({ i }) => i);
+        const pos = visibleIndices.indexOf(idx);
+        const targetPos = direction === "up" ? pos - 1 : pos + 1;
+        if (pos < 0 || targetPos < 0 || targetPos >= visibleIndices.length) return;
+        const swapIdx = visibleIndices[targetPos];
+        [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+        setValue(selectedTab as any, list, { shouldDirty: true });
+        setSelectedSimulationIndex(swapIdx);
+        return;
+      }
       const targetIdx = direction === "up" ? idx - 1 : idx + 1;
       if (targetIdx < 0 || targetIdx >= list.length) return;
       [list[idx], list[targetIdx]] = [list[targetIdx], list[idx]];
@@ -1820,7 +1952,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleRemoveSlide = (idx: number) => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
       const list = [...(getValues(selectedTab as any) || [])];
       const removed = list[idx] as Simulation | undefined;
       if (removed?.audioFileUrl && removed.audioFileUrl === playingSlideAudioUrl) {
@@ -1828,24 +1960,38 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
       list.splice(idx, 1);
       setValue(selectedTab as any, list, { shouldDirty: true });
-      setSelectedSimulationIndex(list.length > 0 ? Math.min(idx, list.length - 1) : -1);
+      if (selectedTab === Tab.INTERNAL) {
+        const nextMatchIdx = list.findIndex((s) => matchesInternalSubTab(s, internalSubTab));
+        setSelectedSimulationIndex(nextMatchIdx);
+      } else {
+        setSelectedSimulationIndex(list.length > 0 ? Math.min(idx, list.length - 1) : -1);
+      }
     };
 
     const handleClearAllSlides = () => {
-      if (selectedTab === Tab.STOPS) return;
-      if (
-        window.confirm(`Are you sure you want to delete all slides on ${getBoardLabel(selectedTab)} display?`)
-      ) {
+      if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
+      const label =
+        selectedTab === Tab.INTERNAL
+          ? `${INTERNAL_SUB_TABS.find((t) => t.id === internalSubTab)?.label || "IN BUS"} simulations`
+          : `all slides on ${getBoardLabel(selectedTab)} display`;
+      if (window.confirm(`Are you sure you want to delete ${label}?`)) {
         if (playingSlideAudioUrl) {
           stopChainedAudio();
         }
-        setValue(selectedTab as any, [], { shouldDirty: true });
-        setSelectedSimulationIndex(-1);
+        if (selectedTab === Tab.INTERNAL) {
+          const list: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+          const remaining = list.filter((s) => !matchesInternalSubTab(s, internalSubTab));
+          setValue(Tab.INTERNAL as any, remaining, { shouldDirty: true });
+          setSelectedSimulationIndex(-1);
+        } else {
+          setValue(selectedTab as any, [], { shouldDirty: true });
+          setSelectedSimulationIndex(-1);
+        }
       }
     };
 
     const handleCopyAllToBoard = (destBoard: string) => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab)) return;
       const currentSims = getValues(selectedTab as any) || [];
       if (currentSims.length === 0 || !destBoard || destBoard === selectedTab) return;
       const cloned = JSON.parse(JSON.stringify(currentSims));
@@ -1854,7 +2000,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     };
 
     const handleCopySlideToBoard = (destBoard: string) => {
-      if (selectedTab === Tab.STOPS) return;
+      if (!isBoardSlidesTab(selectedTab)) return;
       if (!currentSimulation || destBoard === selectedTab) return;
       const destSims: Simulation[] = getValues(destBoard as any) || [];
       let cloned: Simulation = JSON.parse(JSON.stringify(currentSimulation));
@@ -1895,11 +2041,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             setError("route_number", {
               message: "Both Route #1 and Route #2 are required for Split Route",
             });
+            setSelectedSimulationIndex(-1);
+            setSelectedTab(Tab.ROUTE_INFO);
             notify.error("Both Route #1 and Route #2 are required for Split Route");
             return;
           }
         } else if (!trimmedRouteNum) {
           setError("route_number", { message: "Route number is required" });
+          setSelectedSimulationIndex(-1);
+          setSelectedTab(Tab.ROUTE_INFO);
           notify.error("Route number is required");
           return;
         }
@@ -1933,7 +2083,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         // Auto-sync via stops to depot
         if (data.via && data.depot_id) {
           try {
-            const rawViaList = data.via.split(/[,;]/).map((s: string) => s.trim()).filter(Boolean);
+            const rawViaList = parseViaNames(data.via);
             if (rawViaList.length > 0) {
               const { data: existingStops } = await supabase
                 .from("stops")
@@ -2046,6 +2196,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               onSuccess: () => {
                 notify.success("Route updated successfully");
                 setHasBeenSaved(true);
+                clearDesiredLanguages();
                 navigate(-1);
               },
               onError: (err: any) => {
@@ -2063,6 +2214,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             onSuccess: () => {
               notify.success("Route created successfully");
               setHasBeenSaved(true);
+              clearDesiredLanguages();
               navigate(-1);
             },
             onError: (err: any) => {
@@ -2085,6 +2237,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       if (!hasBeenSaved && formState.isDirty) {
         setShowConfirmDialog(true);
       } else {
+        clearDesiredLanguages();
         navigate(-1);
       }
     };
@@ -2186,51 +2339,55 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
             {/* Right: Consolidated Studio Actions */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Amber / Red Color Toggle */}
-              <ToggleGroup
-                size="sm"
-                variant="outline"
-                spacing={1}
-                value={[ledColor]}
-                onValueChange={(val) => {
-                  if (val.length > 0) setLedColor(val[0] as "#ffbf00" | "#ff2222");
-                }}
-              >
-                <ActionTooltip content="Set signboard LED color to Amber" side="bottom">
-                  <ToggleGroupItem
-                    value="#ffbf00"
-                    aria-label="Set signboard LED color to Amber"
-                    className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-amber-500/20 data-[pressed]:text-amber-700 dark:data-[pressed]:text-amber-300 data-[pressed]:border-amber-500/40"
+              {selectedTab !== Tab.ROUTE_INFO && (
+                <>
+                  {/* Amber / Red Color Toggle */}
+                  <ToggleGroup
+                    size="sm"
+                    variant="outline"
+                    spacing={1}
+                    value={[ledColor]}
+                    onValueChange={(val) => {
+                      if (val.length > 0) setLedColor(val[0] as "#ffbf00" | "#ff2222");
+                    }}
                   >
-                    Amber
-                  </ToggleGroupItem>
-                </ActionTooltip>
-                <ActionTooltip content="Set signboard LED color to Red" side="bottom">
-                  <ToggleGroupItem
-                    value="#ff2222"
-                    aria-label="Set signboard LED color to Red"
-                    className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-red-500/20 data-[pressed]:text-red-700 dark:data-[pressed]:text-red-300 data-[pressed]:border-red-500/40"
-                  >
-                    Red
-                  </ToggleGroupItem>
-                </ActionTooltip>
-              </ToggleGroup>
+                    <ActionTooltip content="Set signboard LED color to Amber" side="bottom">
+                      <ToggleGroupItem
+                        value="#ffbf00"
+                        aria-label="Set signboard LED color to Amber"
+                        className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-amber-500/20 data-[pressed]:text-amber-700 dark:data-[pressed]:text-amber-300 data-[pressed]:border-amber-500/40"
+                      >
+                        Amber
+                      </ToggleGroupItem>
+                    </ActionTooltip>
+                    <ActionTooltip content="Set signboard LED color to Red" side="bottom">
+                      <ToggleGroupItem
+                        value="#ff2222"
+                        aria-label="Set signboard LED color to Red"
+                        className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-red-500/20 data-[pressed]:text-red-700 dark:data-[pressed]:text-red-300 data-[pressed]:border-red-500/40"
+                      >
+                        Red
+                      </ToggleGroupItem>
+                    </ActionTooltip>
+                  </ToggleGroup>
 
-              {/* Pause / Play */}
-              <ActionTooltip
-                content={isPaused ? "Resume LED scroll simulation" : "Pause LED scroll simulation"}
-                side="bottom"
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs font-medium px-2.5"
-                  onClick={() => setIsPaused(!isPaused)}
-                >
-                  {isPaused ? <Play className="h-3.5 w-3.5 mr-1" /> : <Pause className="h-3.5 w-3.5 mr-1" />}
-                  {isPaused ? "Play" : "Pause"}
-                </Button>
-              </ActionTooltip>
+                  {/* Pause / Play */}
+                  <ActionTooltip
+                    content={isPaused ? "Resume LED scroll simulation" : "Pause LED scroll simulation"}
+                    side="bottom"
+                  >
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs font-medium px-2.5"
+                      onClick={() => setIsPaused(!isPaused)}
+                    >
+                      {isPaused ? <Play className="h-3.5 w-3.5 mr-1" /> : <Pause className="h-3.5 w-3.5 mr-1" />}
+                      {isPaused ? "Play" : "Pause"}
+                    </Button>
+                  </ActionTooltip>
+                </>
+              )}
 
               {/* JSON Modal */}
               {isMasterUser && (
@@ -2357,16 +2514,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       >
                         <DisplayEditor
                           key={
-                            selectedTab === Tab.STOPS
-                              ? `stops-${simStage}-${simLanguage}-${selectedSimStop?.id || ""}-${activeHeight}x${activeWidth}`
+                            isInternalStopsMode
+                              ? `stops-${simStage}-${selectedStopLangRecord?.language || simLanguage}-${selectedStopRecord?.stopId || ""}-${activeHeight}x${activeWidth}`
                               : selectedTab
                           }
                           listIndex={safeSimulationIndex}
                           stopScroll={isPaused}
                           ledColor={ledColor}
-                          simulation={selectedTab === Tab.STOPS ? (simAnnouncementSlide || undefined) : undefined}
+                          simulation={isInternalStopsMode ? (simAnnouncementSlide || undefined) : undefined}
                           onBitmapChange={
-                            selectedTab === Tab.STOPS
+                            isInternalStopsMode
                               ? (bitmap) => {
                                   setSimAnnouncementSlide((prev) => {
                                     const currentText = (prev?.texts as any)?.text;
@@ -2395,7 +2552,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </div>
 
               {/* Stage Bottom Toolbar */}
-              <div className="flex items-center justify-between w-full pt-2 text-xs text-muted-foreground border-t border-border/60 gap-2 flex-wrap">
+              {/* <div className="flex items-center justify-between w-full pt-2 text-xs text-muted-foreground border-t border-border/60 gap-2 flex-wrap">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <span className="font-semibold text-foreground">{currentBoardItem.label} Signboard</span>
                   <span>•</span>
@@ -2431,19 +2588,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </Button>
                   </div>
                 )}
-              </div>
+              </div> */}
             </div>
           )}
 
-          {/* Empty state banner when no slides added to current board */}
-          {simulations.length === 0 && (
+          {/* Empty state banner when no slides added to current board/sub-tab */}
+          {selectedTab !== Tab.ROUTE_INFO && !isInternalStopsMode && visibleSimulations.length === 0 && (
             <div className="flex flex-none items-center justify-center p-6 bg-card/40 border-b border-border text-xs">
               <div className="flex flex-col items-center gap-1 text-center">
                 <span className="font-semibold text-foreground text-sm">
-                  No Slides Added to {currentBoardItem.label} Board
+                  No Simulations Added to{" "}
+                  {selectedTab === Tab.INTERNAL
+                    ? `${currentBoardItem.label} (${INTERNAL_SUB_TABS.find((t) => t.id === internalSubTab)?.label})`
+                    : `${currentBoardItem.label} Board`}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Click "+ Add Slide" in the loop panel below to create your first display slide.
+                  Click "+ Add Simulation" in the panel below to create your simulation.
                 </span>
               </div>
             </div>
@@ -2463,10 +2623,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 </span>
                 {BOARD_ITEMS.map((item) => {
                   const isActive = selectedTab === item.id;
+                  const tooltipContent =
+                    item.id === Tab.ROUTE_INFO
+                      ? "Configure Route Info (RI)"
+                      : `Switch to ${item.label} Signboard (${item.letter})`;
                   return (
                     <ActionTooltip
                       key={item.id}
-                      content={`Switch to ${item.label} Signboard (${item.letter})`}
+                      content={tooltipContent}
                       side="right"
                     >
                       <button
@@ -2480,7 +2644,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         )}
                       >
                         <span className="text-sm font-bold leading-none">{item.letter}</span>
-                        <span className="text-[9px] font-bold tracking-tight uppercase mt-1 leading-none">
+                        <span className="text-[9px] font-bold tracking-tight uppercase mt-1 leading-tight text-center px-0.5">
                           {item.label}
                         </span>
                       </button>
@@ -2494,569 +2658,641 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </div>
             </div>
 
-            {selectedTab !== Tab.STOPS ? (
-              <>
-                {/* ------------------------------------------------------- */}
-                {/* COLUMN 1: ROUTE SETUP                                   */}
-                {/* ------------------------------------------------------- */}
-            <div className="flex flex-col flex-none w-[280px] lg:w-[310px] border-r border-border bg-card overflow-hidden">
-              {/* Header */}
-              <div className="flex h-11 flex-none items-center justify-between border-b border-border px-4 bg-card">
-                <span className="text-sm font-bold text-foreground">Route Setup</span>
-                <ActionTooltip
-                  content="Correct a data-entry mix-up: swaps the Source and Destination text only. Via order and trip direction are unchanged."
-                  side="bottom"
-                >
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs font-medium px-2.5"
-                    onClick={handleSwapEndpoints}
-                  >
-                    <Repeat className="h-3.5 w-3.5 mr-1" />
-                    Swap
-                  </Button>
-                </ActionTooltip>
-              </div>
+            {selectedTab === Tab.ROUTE_INFO ? (
+              /* ------------------------------------------------------- */
+              /* ROUTE INFO VIEW (Tab.ROUTE_INFO)                        */
+              /* ------------------------------------------------------- */
+              <div className="flex flex-col flex-1 min-w-0 min-h-0 bg-background overflow-hidden">
+                {/* 3 Full-Height Equal-Width Panels */}
+                <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4 lg:p-5">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:h-full min-h-0">
+                    {/* PANEL 1: ROUTE INFO */}
+                    <Card className="flex flex-col lg:h-full min-h-0">
+                      <CardHeader className="border-b">
+                        <CardTitle className="text-sm font-bold">Route Info</CardTitle>
+                       
+                       
+                      </CardHeader>
 
-              {/* Form Fields */}
-              <div className="flex-1 overflow-y-auto p-4 pb-12 space-y-3">
-                {/* Split Route Switch */}
-                <div className="flex items-center justify-between pt-0.5 pb-0.5">
-                  <label
-                    htmlFor="split-route-switch"
-                    className="text-xs font-semibold text-foreground cursor-pointer select-none"
-                  >
-                    Split Route (e.g. 101/102)
-                  </label>
-                  <Switch
-                    id="split-route-switch"
-                    size="sm"
-                    checked={Boolean(isSplitRoute)}
-                    onCheckedChange={handleToggleSplitRoute}
-                  />
-                </div>
-
-                {/* Route Number */}
-                {!isSplitRoute ? (
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-foreground">
-                      Route No <span className="text-destructive">*</span>
-                    </label>
-                    <Input
-                      placeholder="e.g. 335-E"
-                      className="h-8 text-xs font-medium"
-                      {...register("route_number", {
-                        onChange: () => formState.errors.route_number && clearErrors("route_number"),
-                      })}
-                    />
-                    {formState.errors.route_number && (
-                      <span className="text-[11px] text-destructive">
-                        {formState.errors.route_number.message as string}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">
-                        Route #1 <span className="text-destructive">*</span>
-                      </label>
-                      <Input
-                        placeholder="e.g. 101"
-                        className="h-8 text-xs font-medium"
-                        {...register("route_number_1", {
-                          onChange: () =>
-                            formState.errors.route_number && clearErrors("route_number"),
-                        })}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">
-                        Route #2 <span className="text-destructive">*</span>
-                      </label>
-                      <Input
-                        placeholder="e.g. 102"
-                        className="h-8 text-xs font-medium"
-                        {...register("route_number_2", {
-                          onChange: () =>
-                            formState.errors.route_number && clearErrors("route_number"),
-                        })}
-                      />
-                    </div>
-                    {formState.errors.route_number && (
-                      <span className="col-span-2 text-[11px] text-destructive">
-                        {formState.errors.route_number.message as string}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Source Stop Picker */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                      Source (Origin)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      {sourceVal && (
-                        <button
-                          type="button"
-                          onClick={() => setValue("source", "", { shouldDirty: true })}
-                          className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
-                          title="Clear stop selection"
-                        >
-                          <X className="h-2.5 w-2.5" /> Clear
-                        </button>
-                      )}
-                      {canSelectStops && depotStops.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSourceInputMode((prev) => (prev === "select" ? "manual" : "select"))
-                          }
-                          className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          {sourceInputMode === "select" ? (
-                            <>
-                              <Pencil className="h-2.5 w-2.5" /> Custom
-                            </>
-                          ) : (
-                            <>
-                              <ListFilter className="h-2.5 w-2.5" /> Catalog
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {sourceInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
-                    <Select
-                      value={sourceVal ? sourceVal : null}
-                      onValueChange={(val) => {
-                        setValue("source", val || "", { shouldDirty: true });
-                      }}
-                      items={sourceSelectItems}
-                    >
-                      <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
-                        <SelectValue placeholder="Select origin stop..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sourceSelectItems.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      placeholder="e.g. KEMPEGOWDA BS"
-                      className="h-8 text-xs font-medium"
-                      {...register("source")}
-                    />
-                  )}
-                </div>
-
-                {/* Destination Stop Picker */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
-                      Destination (Terminus)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      {destVal && (
-                        <button
-                          type="button"
-                          onClick={() => setValue("destination", "", { shouldDirty: true })}
-                          className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
-                          title="Clear stop selection"
-                        >
-                          <X className="h-2.5 w-2.5" /> Clear
-                        </button>
-                      )}
-                      {canSelectStops && depotStops.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDestInputMode((prev) => (prev === "select" ? "manual" : "select"))
-                          }
-                          className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          {destInputMode === "select" ? (
-                            <>
-                              <Pencil className="h-2.5 w-2.5" /> Custom
-                            </>
-                          ) : (
-                            <>
-                              <ListFilter className="h-2.5 w-2.5" /> Catalog
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {destInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
-                    <Select
-                      value={destVal ? destVal : null}
-                      onValueChange={(val) => {
-                        setValue("destination", val || "", { shouldDirty: true });
-                      }}
-                      items={destSelectItems}
-                    >
-                      <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
-                        <SelectValue placeholder="Select terminus stop..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {destSelectItems.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      placeholder="e.g. KADUGODI BS"
-                      className="h-8 text-xs font-medium"
-                      {...register("destination")}
-                    />
-                  )}
-                </div>
-
-                {/* Via (Waypoints) Section */}
-                <div className="space-y-2 pt-1 border-t border-border/60">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <MapPin className="h-3 w-3 text-primary" />
-                      Via (Waypoints)
-                      {viaStops.length > 0 && (
-                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-primary/10 text-primary">
-                          {viaStops.length}
-                        </span>
-                      )}
-                    </label>
-                    {canSelectStops && depotStops.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setViaInputMode((prev) => (prev === "select" ? "manual" : "select"))
-                        }
-                        className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
-                      >
-                        {viaInputMode === "select" ? (
-                          <>
-                            <Pencil className="h-2.5 w-2.5" /> Custom
-                          </>
-                        ) : (
-                          <>
-                            <ListFilter className="h-2.5 w-2.5" /> Catalog
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Via Adder: Dropdown or Manual */}
-                  {viaInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
-                    <div className="flex items-center gap-1.5">
-                      <Select
-                        value={selectedViaPickerId}
-                        onValueChange={(val) => {
-                          if (val) handleAddViaFromSelect(val);
-                        }}
-                        items={viaSelectItems}
-                      >
-                        <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
-                          <SelectValue
-                            placeholder={
-                              availableViaStops.length > 0
-                                ? "+ Add via from catalog..."
-                                : "All catalog stops selected"
-                            }
+                      <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
+                        {/* Split Route Switch */}
+                        <div className="flex items-center justify-between pb-3 border-b border-border/60">
+                          <div>
+                            <label
+                              htmlFor="split-route-switch"
+                              className="text-xs font-semibold text-foreground cursor-pointer select-none block"
+                            >
+                              Split Route (e.g. 101/102)
+                            </label>
+                            
+                          </div>
+                          <Switch
+                            id="split-route-switch"
+                            size="sm"
+                            checked={Boolean(isSplitRoute)}
+                            onCheckedChange={handleToggleSplitRoute}
                           />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {viaSelectItems.length === 0 ? (
-                            <div className="p-2 text-center text-xs text-muted-foreground">
-                              No remaining catalog stops
-                            </div>
-                          ) : (
-                            viaSelectItems.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                {opt.label}
-                              </SelectItem>
-                            ))
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <Input
-                        placeholder="Type via stop name..."
-                        value={customViaInput}
-                        onChange={(e) => setCustomViaInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddCustomVia();
-                          }
-                        }}
-                        className="h-8 text-xs font-medium flex-1"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        className="h-8 px-2.5 text-xs font-medium shrink-0"
-                        onClick={handleAddCustomVia}
-                        disabled={!customViaInput.trim() || isPISOnly}
-                        title={isPISOnly ? "Stop/Via creation is disabled for PIS-only profiles" : undefined}
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" /> Add
-                      </Button>
-                    </div>
-                  )}
+                        </div>
 
-                  {/* Reorderable Via List */}
-                  <div className="space-y-1 max-h-48 overflow-y-auto pr-0.5">
-                    {viaStops.length === 0 ? (
-                      <div className="rounded-md border border-dashed border-border/70 py-2 text-center text-[11px] text-muted-foreground">
-                        Direct route (no intermediate via stops)
-                      </div>
-                    ) : (
-                      viaStops.map((via, idx) => {
-                        const isDragged = draggedViaIdx === idx;
-                        const isDragOver = dragOverViaIdx === idx;
-                        return (
-                          <div
-                            key={via.id || idx}
-                            draggable={editingViaIdx === null}
-                            onDragStart={() => handleViaDragStart(idx)}
-                            onDragOver={(e) => handleViaDragOver(e, idx)}
-                            onDrop={() => handleViaDrop(idx)}
-                            className={cn(
-                              "flex items-center justify-between gap-1.5 p-1.5 px-2 rounded-md border text-xs transition-colors",
-                              isDragOver
-                                ? "border-primary bg-primary/10"
-                                : isDragged
-                                ? "opacity-40 border-dashed border-muted-foreground bg-muted"
-                                : "border-border bg-muted/40 hover:bg-muted/80"
-                            )}
-                          >
-                            {editingViaIdx === idx ? (
-                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
-                                  {idx + 1}
-                                </span>
+                        {/* Route Number + Separator Row */}
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                          <div className="sm:col-span-8">
+                            {!isSplitRoute ? (
+                              <div className="flex flex-col gap-1">
+                                <label className="text-xs font-semibold text-foreground">
+                                  Route No <span className="text-destructive">*</span>
+                                </label>
                                 <Input
-                                  value={editingViaName}
-                                  onChange={(e) => setEditingViaName(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      handleSaveEditVia(idx);
-                                    } else if (e.key === "Escape") {
-                                      handleCancelEditVia();
-                                    }
-                                  }}
-                                  autoFocus
-                                  className="h-6 text-xs px-1.5 py-0.5 flex-1"
-                                  placeholder="Edit waypoint name..."
+                                  placeholder="e.g. 335-E"
+                                  className="h-9 text-xs font-medium"
+                                  {...register("route_number", {
+                                    onChange: () => formState.errors.route_number && clearErrors("route_number"),
+                                  })}
                                 />
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveEditVia(idx)}
-                                  className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-emerald-500/10 text-emerald-600 cursor-pointer"
-                                  title="Save changes"
-                                >
-                                  <Check className="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={handleCancelEditVia}
-                                  className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground cursor-pointer"
-                                  title="Cancel edit"
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
+                                {formState.errors.route_number && (
+                                  <span className="text-[11px] text-destructive block">
+                                    {formState.errors.route_number.message as string}
+                                  </span>
+                                )}
                               </div>
                             ) : (
-                              <>
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 cursor-grab active:cursor-grabbing shrink-0" />
-                                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
-                                    {idx + 1}
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-xs font-semibold text-foreground">
+                                    Route #1 <span className="text-destructive">*</span>
+                                  </label>
+                                  <Input
+                                    placeholder="e.g. 101"
+                                    className="h-9 text-xs font-medium"
+                                    {...register("route_number_1", {
+                                      onChange: () =>
+                                        formState.errors.route_number && clearErrors("route_number"),
+                                    })}
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                  <label className="text-xs font-semibold text-foreground">
+                                    Route #2 <span className="text-destructive">*</span>
+                                  </label>
+                                  <Input
+                                    placeholder="e.g. 102"
+                                    className="h-9 text-xs font-medium"
+                                    {...register("route_number_2", {
+                                      onChange: () =>
+                                        formState.errors.route_number && clearErrors("route_number"),
+                                    })}
+                                  />
+                                </div>
+                                {formState.errors.route_number && (
+                                  <span className="col-span-2 text-[11px] text-destructive">
+                                    {formState.errors.route_number.message as string}
                                   </span>
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="font-medium text-foreground truncate text-xs">
-                                      {via.name}
-                                    </span>
-                                    {via.name_kn && (
-                                      <span className="text-[10px] text-muted-foreground truncate">
-                                        {via.name_kn}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-0.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleStartEditVia(idx, via.name)}
-                                    className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
-                                    title="Edit waypoint name"
-                                  >
-                                    <Pencil className="h-3 w-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={idx === 0}
-                                    onClick={() => handleMoveViaUp(idx)}
-                                    className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                                    title="Move waypoint up"
-                                  >
-                                    <ArrowUp className="h-3 w-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={idx === viaStops.length - 1}
-                                    onClick={() => handleMoveViaDown(idx)}
-                                    className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                                    title="Move waypoint down"
-                                  >
-                                    <ArrowDown className="h-3 w-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveVia(idx)}
-                                    className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
-                                    title="Remove waypoint"
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              </>
+                                )}
+                              </div>
                             )}
                           </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
 
-                {/* Route Separator */}
-                <div className="space-y-1 pt-1 border-t border-border/60">
-                  <label className="text-xs font-semibold text-foreground">Route Separator</label>
-                  <Select
-                    value={separation || "-"}
-                    onValueChange={(val) => {
-                      if (val) setValue("separation", val, { shouldDirty: true });
-                    }}
-                    items={separatorItems}
-                  >
-                    <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
-                      <SelectValue placeholder="Select separator..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {separatorItems.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Live Route Journey Sequence Overview */}
-                <div className="pt-2 border-t border-border/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <GitBranch className="h-3.5 w-3.5 text-primary" /> Journey Flow
-                    </span>
-                    <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                      {1 + viaStops.length + 1} Waypoints
-                    </span>
-                  </div>
-
-                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2.5 space-y-1">
-                    {/* Origin Stop */}
-                    <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-500/20" />
-                      <span className="text-xs font-semibold text-foreground truncate">
-                        {sourceVal || <span className="text-muted-foreground italic">Origin</span>}
-                      </span>
-                      <span className="ml-auto text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        Source
-                      </span>
-                    </div>
-
-                    {/* Vias Rail */}
-                    {viaStops.length > 0 ? (
-                      <div className="ml-1 pl-2.5 border-l-2 border-border/80 space-y-1.5 my-1">
-                        {viaStops.map((via, i) => (
-                          <div key={via.id || i} className="flex items-center gap-2 py-0.5">
-                            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary shrink-0">
-                              {i + 1}
-                            </span>
-                            <span className="text-xs text-foreground/90 truncate flex-1">
-                              {via.name}
-                            </span>
-                            <span className="text-[9px] font-mono text-muted-foreground shrink-0">
-                              Via #{i + 1}
-                            </span>
+                          {/* Route Separator */}
+                          <div className="sm:col-span-4 flex flex-col gap-1">
+                            <label className="text-xs font-semibold text-foreground">Separator</label>
+                            <Select
+                              value={separation || "-"}
+                              onValueChange={(val) => {
+                                if (val) setValue("separation", val, { shouldDirty: true });
+                              }}
+                              items={separatorItems}
+                            >
+                              <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                <SelectValue placeholder="Select separator..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {separatorItems.map((opt) => (
+                                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                    {opt.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="ml-1 pl-2.5 border-l-2 border-dashed border-border/60 py-1 my-0.5">
-                        <span className="text-[10px] italic text-muted-foreground/70">
-                          Non-stop direct trip
-                        </span>
-                      </div>
-                    )}
+                        </div>
 
-                    {/* Terminus Stop */}
-                    <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shrink-0 ring-2 ring-rose-500/20" />
-                      <span className="text-xs font-semibold text-foreground truncate">
-                        {destVal || <span className="text-muted-foreground italic">Terminus</span>}
-                      </span>
-                      <span className="ml-auto text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        Dest
-                      </span>
-                    </div>
+                        {/* Source & Destination Pickers */}
+                        <div className="flex flex-col gap-3 pt-2 border-t border-border/60">
+                          {/* Source Stop Picker */}
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                                Source 
+                              </label>
+                              <div className="flex items-center gap-2">
+                                {sourceVal && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setValue("source", "", { shouldDirty: true })}
+                                    className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
+                                    title="Clear stop selection"
+                                  >
+                                    <X className="size-2.5" /> Clear
+                                  </button>
+                                )}
+                                {canSelectStops && depotStops.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSourceInputMode((prev) => (prev === "select" ? "manual" : "select"))
+                                    }
+                                    className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                  >
+                                    {sourceInputMode === "select" ? (
+                                      <>
+                                        <Pencil className="size-2.5" /> Custom
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ListFilter className="size-2.5" /> Catalog
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {sourceInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
+                              <Select
+                                value={sourceVal ? sourceVal : null}
+                                onValueChange={(val) => {
+                                  setValue("source", val || "", { shouldDirty: true });
+                                }}
+                                items={sourceSelectItems}
+                              >
+                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                  <SelectValue placeholder="Select origin stop..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {sourceSelectItems.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                      {opt.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Input
+                                placeholder="e.g. KEMPEGOWDA BS"
+                                className="h-9 text-xs font-medium"
+                                {...register("source")}
+                              />
+                            )}
+                          </div>
+
+                          {/* Destination Stop Picker */}
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                <span className="size-2 rounded-full bg-rose-500 shrink-0" />
+                                Destination 
+                              </label>
+                              <div className="flex items-center gap-2">
+                                {destVal && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setValue("destination", "", { shouldDirty: true })}
+                                    className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
+                                    title="Clear stop selection"
+                                  >
+                                    <X className="size-2.5" /> Clear
+                                  </button>
+                                )}
+                                {canSelectStops && depotStops.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDestInputMode((prev) => (prev === "select" ? "manual" : "select"))
+                                    }
+                                    className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                  >
+                                    {destInputMode === "select" ? (
+                                      <>
+                                        <Pencil className="size-2.5" /> Custom
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ListFilter className="size-2.5" /> Catalog
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {destInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
+                              <Select
+                                value={destVal ? destVal : null}
+                                onValueChange={(val) => {
+                                  setValue("destination", val || "", { shouldDirty: true });
+                                }}
+                                items={destSelectItems}
+                              >
+                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                  <SelectValue placeholder="Select terminus stop..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {destSelectItems.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                      {opt.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Input
+                                placeholder="e.g. KADUGODI BS"
+                                className="h-9 text-xs font-medium"
+                                {...register("destination")}
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Via (Waypoints) Section */}
+                        <div className="flex flex-col gap-2.5 pt-2 border-t border-border/60">
+                          <div className="flex items-center justify-between">
+                            <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                              <MapPin className="size-3.5 text-primary" />
+                              Via 
+                              {viaStops.length > 0 && (
+                                <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0">
+                                  {viaStops.length}
+                                </Badge>
+                              )}
+                            </label>
+                            {canSelectStops && depotStops.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setViaInputMode((prev) => (prev === "select" ? "manual" : "select"))
+                                }
+                                className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                {viaInputMode === "select" ? (
+                                  <>
+                                    <Pencil className="size-2.5" /> Custom
+                                  </>
+                                ) : (
+                                  <>
+                                    <ListFilter className="size-2.5" /> Catalog
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Via Adder: Dropdown or Manual */}
+                          {viaInputMode === "select" && canSelectStops && depotStops.length > 0 ? (
+                            <div className="flex items-center gap-1.5">
+                              <Select
+                                value={selectedViaPickerId || null}
+                                onValueChange={(val) => {
+                                  if (val) handleAddViaFromSelect(val);
+                                }}
+                                items={viaSelectItems}
+                              >
+                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                  <SelectValue
+                                    placeholder={
+                                      availableViaStops.length > 0
+                                        ? "+ Add via from catalog..."
+                                        : "All catalog stops selected"
+                                    }
+                                  />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {viaSelectItems.length === 0 ? (
+                                    <div className="p-2 text-center text-xs text-muted-foreground">
+                                      No remaining catalog stops
+                                    </div>
+                                  ) : (
+                                    viaSelectItems.map((opt) => (
+                                      <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                        {opt.label}
+                                      </SelectItem>
+                                    ))
+                                  )}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                placeholder="Type via stop name..."
+                                value={customViaInput}
+                                onChange={(e) => setCustomViaInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddCustomVia();
+                                  }
+                                }}
+                                className="h-9 text-xs font-medium flex-1"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                className="h-9 px-3 text-xs font-medium shrink-0"
+                                onClick={handleAddCustomVia}
+                                disabled={!customViaInput.trim() || isPISOnly}
+                                title={isPISOnly ? "Stop/Via creation is disabled for PIS-only profiles" : undefined}
+                              >
+                                <Plus data-icon="inline-start" /> Add
+                              </Button>
+                            </div>
+                          )}
+
+                          {/* Reorderable Via List */}
+                          <div className="flex flex-col gap-1.5 pr-0.5">
+                            {viaStops.length === 0 ? (
+                              <div className="rounded-md border border-dashed border-border/70 py-3 text-center text-[11px] text-muted-foreground">
+                                Direct route (no intermediate via stops)
+                              </div>
+                            ) : (
+                              viaStops.map((via, idx) => {
+                                const isDragged = draggedViaIdx === idx;
+                                const isDragOver = dragOverViaIdx === idx;
+                                return (
+                                  <div
+                                    key={via.id || idx}
+                                    draggable={editingViaIdx === null}
+                                    onDragStart={() => handleViaDragStart(idx)}
+                                    onDragOver={(e) => handleViaDragOver(e, idx)}
+                                    onDrop={() => handleViaDrop(idx)}
+                                    className={cn(
+                                      "flex items-center justify-between gap-1.5 p-2 px-2.5 rounded-md border text-xs transition-colors",
+                                      isDragOver
+                                        ? "border-primary bg-primary/10"
+                                        : isDragged
+                                        ? "opacity-40 border-dashed border-muted-foreground bg-muted"
+                                        : "border-border bg-muted/40 hover:bg-muted/80"
+                                    )}
+                                  >
+                                    {editingViaIdx === idx ? (
+                                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                        <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                                          {idx + 1}
+                                        </span>
+                                        <Input
+                                          value={editingViaName}
+                                          onChange={(e) => setEditingViaName(e.target.value)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                              e.preventDefault();
+                                              handleSaveEditVia(idx);
+                                            } else if (e.key === "Escape") {
+                                              handleCancelEditVia();
+                                            }
+                                          }}
+                                          autoFocus
+                                          className="h-6 text-xs px-1.5 py-0.5 flex-1"
+                                          placeholder="Edit waypoint name..."
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSaveEditVia(idx)}
+                                          className="size-6 inline-flex items-center justify-center rounded hover:bg-emerald-500/10 text-emerald-600 cursor-pointer"
+                                          title="Save changes"
+                                        >
+                                          <Check className="size-3" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={handleCancelEditVia}
+                                          className="size-6 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground cursor-pointer"
+                                          title="Cancel edit"
+                                        >
+                                          <X className="size-3" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                          <GripVertical className="size-3.5 text-muted-foreground/60 cursor-grab active:cursor-grabbing shrink-0" />
+                                          <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                                            {idx + 1}
+                                          </span>
+                                          <div className="flex flex-col min-w-0">
+                                            <span className="font-medium text-foreground truncate text-xs">
+                                              {via.name}
+                                            </span>
+                                            {via.name_kn && (
+                                              <span className="text-[10px] text-muted-foreground truncate">
+                                                {via.name_kn}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-0.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleStartEditVia(idx, via.name)}
+                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
+                                            title="Edit waypoint name"
+                                          >
+                                            <Pencil className="size-3" />
+                                          </button>
+                                          {/* <button
+                                            type="button"
+                                            disabled={idx === 0}
+                                            onClick={() => handleMoveViaUp(idx)}
+                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                                            title="Move waypoint up"
+                                          >
+                                            <ArrowUp className="size-3" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={idx === viaStops.length - 1}
+                                            onClick={() => handleMoveViaDown(idx)}
+                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                                            title="Move waypoint down"
+                                          >
+                                            <ArrowDown className="size-3" />
+                                          </button> */}
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveVia(idx)}
+                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                                            title="Remove waypoint"
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </button>
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* PANEL 2: JOURNEY FLOW */}
+                    <Card className="flex flex-col lg:h-full min-h-0">
+                      <CardHeader className="border-b">
+                        <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+                          <GitBranch className="size-4 text-primary" />
+                          Journey Flow
+                        </CardTitle>
+                       
+                      </CardHeader>
+
+                      <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
+                        <div className="rounded-lg border border-border/70 bg-muted/20 p-4 flex flex-col gap-2">
+                          {/* Origin Stop */}
+                          <div className="flex items-center gap-2">
+                            <span className="size-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-500/20" />
+                            <span className="text-xs font-semibold text-foreground truncate">
+                              {sourceVal || <span className="text-muted-foreground italic">Origin</span>}
+                            </span>
+                            <Badge variant="secondary" className="ml-auto text-[9px] uppercase shrink-0">
+                              Source
+                            </Badge>
+                          </div>
+
+                          {/* Vias Rail */}
+                          {viaStops.length > 0 ? (
+                            <div className="ml-1 pl-3 border-l-2 border-border/80 flex flex-col gap-2 my-1">
+                              {viaStops.map((via, i) => (
+                                <div key={via.id || i} className="flex items-center gap-2 py-0.5">
+                                  <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary shrink-0">
+                                    {i + 1}
+                                  </span>
+                                  <span className="text-xs text-foreground/90 truncate flex-1">
+                                    {via.name}
+                                  </span>
+                                  <span className="text-[9px] font-mono text-muted-foreground shrink-0">
+                                    Via #{i + 1}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="ml-1 pl-3 border-l-2 border-dashed border-border/60 py-1.5 my-1">
+                              <span className="text-[11px] italic text-muted-foreground/70">
+                                Non-stop direct trip
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Terminus Stop */}
+                          <div className="flex items-center gap-2">
+                            <span className="size-2.5 rounded-full bg-rose-500 shrink-0 ring-2 ring-rose-500/20" />
+                            <span className="text-xs font-semibold text-foreground truncate">
+                              {destVal || <span className="text-muted-foreground italic">Terminus</span>}
+                            </span>
+                            <Badge variant="secondary" className="ml-auto text-[9px] uppercase shrink-0">
+                              Dest
+                            </Badge>
+                          </div>
+                        </div>
+                      </CardContent>
+
+                    
+                    </Card>
+
+                    {/* PANEL 3: LANGUAGE SELECTION (SHADCN CHECKBOX CARDS) */}
+                    <Card className="flex flex-col lg:h-full min-h-0">
+                      <CardHeader className="border-b">
+                        <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+                          <Languages className="size-4 text-primary" />
+                          Route Languages
+                        </CardTitle>
+                    
+                      </CardHeader>
+
+                      <CardContent className="flex-1 min-h-0 overflow-y-auto">
+                        <FieldGroup className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {SORTED_AVAILABLE_LANGUAGES.map((lang) => {
+                            const isChecked = desiredLanguages.some(
+                              (d) => d.toLowerCase() === lang.code.toLowerCase()
+                            );
+                            const inputId = `route-language-${lang.code}`;
+                            return (
+                              <FieldLabel
+                                key={lang.code}
+                                htmlFor={inputId}
+                                className="cursor-pointer"
+                              >
+                                <Field orientation="horizontal">
+                                  <Checkbox
+                                    id={inputId}
+                                    checked={isChecked}
+                                    onCheckedChange={(checked) => {
+                                      if (checked) {
+                                        addDesiredLanguage(lang.code);
+                                      } else {
+                                        removeDesiredLanguage(lang.code);
+                                      }
+                                    }}
+                                  />
+                                  <FieldContent>
+                                    <FieldTitle className="text-xs font-semibold">
+                                      {lang.label}
+                                    </FieldTitle>
+                                    <FieldDescription className="text-[10px] font-mono uppercase">
+                                      {lang.code}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                </Field>
+                              </FieldLabel>
+                            );
+                          })}
+                        </FieldGroup>
+                      </CardContent>
+
+                      <CardFooter className="justify-between gap-2 text-xs">
+                        {desiredLanguages.length === 0 ? (
+                          <span className="text-[11px] text-destructive font-medium">
+                            Select at least one language for slides and stop announcements.
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {desiredLanguages.map((code) => {
+                              const label =
+                                AVAILABLE_LANGUAGES.find(
+                                  (l) => l.code.toLowerCase() === code.toLowerCase()
+                                )?.label || code.toUpperCase();
+                              return (
+                                <Badge key={code} variant="secondary" className="text-[10px]">
+                                  {label}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </CardFooter>
+                    </Card>
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* ------------------------------------------------------- */}
-            {/* COLUMN 2: CONTENT & SETTINGS                            */}
-            {/* ------------------------------------------------------- */}
-            <div className="flex flex-col flex-none w-[380px] lg:w-[430px] border-r border-border bg-card overflow-hidden">
+            ) : (
+              <>
+                {!isInternalStopsMode && (
+                  /* ------------------------------------------------------- */
+                  /* COLUMN 2: CONTENT & SETTINGS                            */
+                  /* ------------------------------------------------------- */
+                  <div className="flex flex-col flex-none w-[380px] lg:w-[430px] border-r border-border bg-card overflow-hidden">
               {/* Header */}
               <div className="flex h-11 flex-none items-center justify-between border-b border-border px-4 bg-card">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm font-bold text-foreground">Content & Settings</span>
-                  <span className="text-xs font-mono font-semibold text-muted-foreground">
-                    Slide #{selectedSimulationIndex + 1}/{simulations.length || 1}
-                  </span>
+                 
                 </div>
               </div>
 
               {/* Content Body */}
               {!currentSimulation ? (
-                <div className="flex flex-col items-center justify-center flex-1 p-6 text-center text-muted-foreground">
-                  <Layers className="h-8 w-8 text-muted-foreground/40 mb-2" />
-                  <span className="text-xs font-semibold text-foreground">No Slide Selected</span>
-                  <span className="text-[11px] text-muted-foreground mt-1 max-w-[220px]">
-                    Add a slide to this signboard loop from the right panel to configure content and
-                    appearance.
-                  </span>
-                </div>
+               <></>
               ) : (
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Zone Sub-Tabs */}
@@ -3187,30 +3423,50 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       {/* Quick tools row (Language | Auto Text | Add Icon) */}
                       <div className="flex items-center gap-2 pt-0.5">
                         <div className="flex-1 min-w-0">
-                          <Select
-                            value={currentLanguage}
-                            onValueChange={(val) => {
-                              if (!val) return;
-                              const nextHeight = Math.min(
-                                getDefaultFontHeightForLanguage(val, activeTextZoneKey),
-                                maxAllowedFontHeight
-                              );
-                              setValue(`${pathBase}.fontHeight` as any, nextHeight, { shouldDirty: true });
-                              setValue(`${pathBase}.language` as any, val, { shouldDirty: true });
-                            }}
-                            items={languageItems}
-                          >
-                            <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
-                              <SelectValue placeholder="Select language..." />
-                            </SelectTrigger>
-                            <SelectContent className="max-h-60">
-                              {languageItems.map((l) => (
-                                <SelectItem key={l.value} value={l.value} className="text-xs">
-                                  {l.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          {(() => {
+                            const isCurrentLangInGlobal = selectedLanguageItems.some(
+                              (l) => l.value.toLowerCase() === currentLanguage.toLowerCase()
+                            );
+                            const currentLangLabel =
+                              AVAILABLE_LANGUAGES.find(
+                                (l) => l.code.toLowerCase() === currentLanguage.toLowerCase()
+                              )?.label || currentLanguage.toUpperCase();
+                            return (
+                              <Select
+                                value={isCurrentLangInGlobal ? currentLanguage : null}
+                                onValueChange={(val) => {
+                                  if (!val) return;
+                                  const nextHeight = Math.min(
+                                    getDefaultFontHeightForLanguage(val, activeTextZoneKey),
+                                    maxAllowedFontHeight
+                                  );
+                                  setValue(`${pathBase}.fontHeight` as any, nextHeight, { shouldDirty: true });
+                                  setValue(`${pathBase}.language` as any, val, { shouldDirty: true });
+                                }}
+                                items={selectedLanguageItems}
+                                disabled={selectedLanguageItems.length === 0}
+                              >
+                                <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
+                                  <SelectValue
+                                    placeholder={
+                                      selectedLanguageItems.length === 0
+                                        ? "Select languages in Route Info"
+                                        : !isCurrentLangInGlobal && currentLanguage
+                                        ? `${currentLangLabel} (not in Route Info)`
+                                        : "Select language..."
+                                    }
+                                  />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60">
+                                  {selectedLanguageItems.map((l) => (
+                                    <SelectItem key={l.value} value={l.value} className="text-xs">
+                                      {l.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            );
+                          })()}
                         </div>
 
                         <Popover open={showAutoText} onOpenChange={setShowAutoText}>
@@ -3224,11 +3480,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 "h-8 text-xs font-medium px-2.5 inline-flex items-center justify-center rounded-md border border-input transition-colors cursor-pointer",
                                 showAutoText
                                   ? "bg-primary text-primary-foreground"
-                                  : "bg-background text-foreground hover:bg-accent"
+                                  : "bg-secondary text-foreground hover:bg-accent"
                               )}
                             >
                               <Sparkles className="h-3.5 w-3.5 text-amber-500 mr-1" />
-                              Auto Text
+                              Auto Translate
                             </PopoverTrigger>
                           </ActionTooltip>
                           <PopoverContent
@@ -3318,7 +3574,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </div>
 
                     {currentIcon && iconsAllowed && (
-                      <div className="space-y-2">
+                      <div className="space-y-2 pt-2 border-t border-border/60">
                         <SettingRow label="Icon Position">
                           <ToggleGroup
                             size="sm"
@@ -3847,323 +4103,92 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 </div>
               )}
             </div>
-          </>
-        ) : (
-          /* ------------------------------------------------------- */
-          /* STOP ANNOUNCEMENT SIMULATOR PANEL (Tab.STOPS)           */
-          /* ------------------------------------------------------- */
-          <div className="flex flex-col flex-none w-[420px] lg:w-[420px] xl:w-[420px] border-r border-border bg-card overflow-hidden">
-            {/* Simulator Header */}
-            <div className="flex h-11 flex-none items-center justify-between border-b border-border px-4 bg-card">
-              <div className="flex items-center gap-2">
-                <Volume2 className="h-4 w-4 text-primary" />
-                <span className="text-sm font-bold text-foreground">
-                  Stop Announcement Simulator
-                </span>
-              </div>
-              {playbackPhase === "playing_stage" ? (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20 animate-pulse">
-                  <Radio className="h-3 w-3 animate-pulse" /> Playing Stage
-                </span>
-              ) : playbackPhase === "playing_stop" ? (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 animate-pulse">
-                  <Volume2 className="h-3 w-3 animate-pulse" /> Playing Stop
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-muted-foreground border border-border">
-                  Idle
-                </span>
-              )}
-            </div>
-
-            {/* Simulator Body (Compact, no-scroll arrangement) */}
-            <div className="flex-1 p-3.5 space-y-3 overflow-y-auto">
-              {/* Row 0: Desired Route Announcement Languages */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground">
-                    Route Languages ({desiredLanguages.length})
-                  </label>
-                  <Select
-                    value={null}
-                    onValueChange={(val) => {
-                      if (val) addDesiredLanguage(val);
-                    }}
-                    items={availableLanguageSelectItems}
-                    disabled={availableLanguageSelectItems.length === 0}
-                  >
-                    <SelectTrigger size="sm" className="w-36 text-xs">
-                      <SelectValue
-                        placeholder={
-                          availableLanguageSelectItems.length === 0
-                            ? "All Added"
-                            : "+ Add Language"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent align="end" className="max-h-56">
-                      {availableLanguageSelectItems.map((lang) => (
-                        <SelectItem key={lang.value} value={lang.value} className="text-xs">
-                          {lang.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Active Language Chips */}
-                <div className="flex flex-wrap gap-1.5 items-center">
-                  {desiredLanguages.length === 0 ? (
-                    <span className="text-[11px] text-muted-foreground italic">
-                      No languages selected. Add languages to generate stop announcements.
-                    </span>
-                  ) : (
-                    desiredLanguages.map((code) => {
-                      const langObj = AVAILABLE_LANGUAGES.find((l) => l.code === code);
-                      const label = langObj?.label || code.toUpperCase();
-                      return (
-                        <Badge key={code} variant="secondary">
-                          <span>{label}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeDesiredLanguage(code)}
-                            className="cursor-pointer opacity-70 hover:opacity-100 inline-flex items-center ml-0.5"
-                            title={`Remove ${label}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </Badge>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Row 1: Route Stop & Filtered Announcement Language */}
-              <div className="grid grid-cols-12 gap-2.5 items-end">
-                {/* 1. Stop Selector */}
-                <div className="col-span-12 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">
-                      Route Stop
-                    </label>
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      {effectiveSimStops.length} stops
-                    </span>
-                  </div>
-
-                  {effectiveSimStops.length === 0 ? (
-                    <div className="p-2 rounded-md border border-dashed border-border bg-muted/20 text-[11px] text-muted-foreground text-center">
-                      No route stops found
-                    </div>
-                  ) : (
-                    <Select
-                      value={simStopId}
-                      onValueChange={(val) => {
-                        if (val) setSimStopId(val);
-                      }}
-                      items={simStopSelectItems}
-                    >
-                      <SelectTrigger className="w-full h-8 px-2.5 text-xs bg-background">
-                        <SelectValue placeholder="Select a stop..." />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-56">
-                        {effectiveSimStops.map((stop) => {
-                          const hasAudio = !!stop.stopAudioUrl;
-                          return (
-                            <SelectItem key={stop.id} value={stop.id} className="text-xs py-1.5">
-                              <div className="flex items-center justify-between w-full gap-2">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
-                                  <span className="font-medium text-foreground truncate">{stop.label}</span>
-                                  {stop.name_kn && (
-                                    <span className="text-[10px] text-muted-foreground truncate">
-                                      ({stop.name_kn})
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="shrink-0 ml-auto">
-                                  {hasAudio ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1 py-0.5 rounded">
-                                      <Volume2 className="h-2.5 w-2.5" /> Audio
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-muted-foreground bg-muted border border-border px-1 py-0.5 rounded">
-                                      <VolumeX className="h-2.5 w-2.5" /> None
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </SelectItem>
-                          );
-                        })}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-
-                {/* 2. Language Selector (Filtered) */}
-                <div className="col-span-12 space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Language
-                  </label>
-                  {desiredLanguages.length === 0 ? (
-                    <div className="p-2 rounded-md border border-dashed border-border bg-muted/20 text-[11px] text-muted-foreground text-center">
-                      None
-                    </div>
-                  ) : (
-                    <Select
-                      value={simLanguage}
-                      onValueChange={(val) => {
-                        if (val) setSimLanguage(val);
-                      }}
-                      items={filteredSimLanguageItems}
-                    >
-                      <SelectTrigger className="w-full h-8 px-2.5 text-xs bg-background">
-                        <SelectValue placeholder="Language" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-56">
-                        {filteredSimLanguageItems.map((l) => (
-                          <SelectItem key={l.value} value={l.value} className="text-xs">
-                            {l.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 2: Announcement Stage Tabs */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Announcement Stage
-                </label>
-                <Tabs
-                  value={simStage}
-                  onValueChange={(val) => {
-                    if (val) setSimStage(val as "current" | "next" | "arriving");
-                  }}
-                  className="w-full"
-                >
-                  <TabsList className="w-full grid grid-cols-3">
-                    <TabsTrigger value="current" className="text-xs">
-                      Current Stop
-                    </TabsTrigger>
-                    <TabsTrigger value="next" className="text-xs">
-                      Next Stop
-                    </TabsTrigger>
-                    <TabsTrigger value="arriving" className="text-xs">
-                      Arriving Stop
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
-
-              {/* Row 3: Live Output Preview & Audio Controls */}
-              <div className="flex flex-col rounded-xl border border-border bg-card p-3 space-y-2.5">
-                {/* Audio Readiness Badges Header */}
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Live Announcement
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border",
-                        stageAudioUrl
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                      )}
-                    >
-                      {stageAudioUrl ? (
-                        <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
-                      ) : (
-                        <AlertCircle className="h-2.5 w-2.5 shrink-0" />
-                      )}
-                      Stage {stageAudioUrl ? "Audio Ready" : "Missing"}
-                    </span>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border",
-                        stopAudioUrl
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                      )}
-                    >
-                      {stopAudioUrl ? (
-                        <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
-                      ) : (
-                        <AlertCircle className="h-2.5 w-2.5 shrink-0" />
-                      )}
-                      Stop {stopAudioUrl ? "Audio Ready" : "Missing"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Announcement Display Preview Box */}
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/60 font-mono text-xs font-semibold text-foreground border border-border min-h-[34px]">
-                  <Volume2
-                    className={cn(
-                      "h-4 w-4 shrink-0",
-                      playbackPhase !== "idle" ? "text-primary animate-pulse" : "text-muted-foreground"
-                    )}
-                  />
-                  <span className="truncate flex-1 select-all">
-                    {selectedSimStop && simLanguage
-                      ? simAnnouncementText || computeAnnouncementText(selectedSimStop, simStage, simLanguage)
-                      : "—"}
-                  </span>
-                </div>
-
-                {/* Action Controls */}
-                <div className="flex items-center gap-2 pt-0.5">
-                  <Button
-                    type="button"
-                    variant="default"
-                    size="sm"
-                    className="flex-1 h-8 text-xs font-semibold cursor-pointer"
-                    onClick={() => playChainedAudio(stageAudioUrl, stopAudioUrl)}
-                    disabled={!selectedSimStop || !simLanguage || (!stageAudioUrl && !stopAudioUrl)}
-                  >
-                    <Play className="h-3.5 w-3.5 mr-1.5" /> Replay Announcement
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs font-medium px-4 cursor-pointer text-foreground"
-                    onClick={stopChainedAudio}
-                    disabled={playbackPhase === "idle"}
-                  >
-                    <Square className="h-3 w-3 mr-1.5" /> Stop
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+                )}
 
             {/* ------------------------------------------------------- */}
-            {/* COLUMN 3: SLIDES LOOP                                   */}
+            {/* COLUMN 3: SLIDES LOOP / IN BUS CONFIGURATION            */}
             {/* ------------------------------------------------------- */}
             <div className="flex flex-col flex-1 min-w-[340px] bg-background overflow-hidden">
+              {/* IN BUS Sub-Tabs Bar */}
+              {selectedTab === Tab.INTERNAL && (
+                <div className="flex flex-none items-center justify-between gap-3 border-b border-border bg-card px-3 py-2">
+                  <Tabs
+                    value={internalSubTab}
+                    onValueChange={(val) => {
+                      if (!val) return;
+                      const nextSub = val as InternalSubTab;
+                      setInternalSubTab(nextSub);
+                      setIsCycling(false);
+                      if (nextSub !== "stops") {
+                        const list: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+                        const firstMatch = list.findIndex((s) => matchesInternalSubTab(s, nextSub));
+                        setSelectedSimulationIndex(firstMatch);
+                      }
+                    }}
+                  >
+                    <TabsList>
+                      {INTERNAL_SUB_TABS.map((sub) => (
+                        <TabsTrigger key={sub.id} value={sub.id} className="text-xs px-3">
+                          {sub.label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                </div>
+              )}
+
               {/* Header */}
               <div className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border px-3 py-1.5 bg-card">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm font-bold text-foreground">
-                    {selectedTab === Tab.STOPS ? "Stop Announcement Simulation" : "Slides Loop"}
+                    {isInternalStopsMode ? "Stops & Announcements" : "Simulations"}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-muted text-foreground border border-border font-mono text-[11px] font-bold">
-                    {simulations.length}
+                    {isInternalStopsMode ? stopsRecords.length : visibleSimulations.length}
                   </span>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {selectedTab === Tab.STOPS ? (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 border border-primary/20 text-xs font-semibold text-primary">
-                      <Radio className="h-3 w-3 animate-pulse" /> Live Simulator
+                  {isInternalStopsMode ? (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] font-medium text-muted-foreground">Stage</span>
+                      <ToggleGroup
+                        size="sm"
+                        variant="outline"
+                        spacing={1}
+                        value={[simStage]}
+                        onValueChange={(val) => {
+                          if (val.length > 0) {
+                            setSimStage(val[0] as "none" | "current" | "next" | "arriving");
+                          }
+                        }}
+                      >
+                        <ToggleGroupItem value="none" className="h-7 text-xs px-2.5">
+                          None
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="current" className="h-7 text-xs px-2.5">
+                          Current
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="next" className="h-7 text-xs px-2.5">
+                          Next
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="arriving" className="h-7 text-xs px-2.5">
+                          Arriving
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+
+                      {(playbackPhase !== "idle" || playingSlideAudioUrl) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs font-medium px-2.5 cursor-pointer"
+                          onClick={stopChainedAudio}
+                        >
+                          <Square className="h-3 w-3 mr-1 fill-current" /> Stop Audio
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <ActionTooltip
@@ -4178,125 +4203,100 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         variant={isCycling ? "default" : "outline"}
                         size="sm"
                         className="h-7 text-xs font-medium px-2.5"
-                        disabled={!isCycling && simulations.length <= 1}
+                        disabled={!isCycling && visibleSimulations.length <= 1}
                         onClick={() => setIsCycling(!isCycling)}
                       >
                         {isCycling ? <Pause className="h-3 w-3 mr-1" /> : <Play className="h-3 w-3 mr-1" />}
-                        {isCycling ? "Stop Playing" : "Play Slides"}
+                        {isCycling ? "Stop" : "Auto Play"}
                       </Button>
                     </ActionTooltip>
                   )}
 
                   {/* Add Slide Dropdown */}
-                  {selectedTab !== Tab.STOPS && (
+                  {!isInternalStopsMode && (
                     <DropdownMenu>
                       <ActionTooltip content="Add a new slide to this signboard loop" side="bottom">
                         <DropdownMenuTrigger
                           type="button"
                           className="h-7 text-xs font-semibold px-2.5 inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
                         >
-                          <Plus className="h-3 w-3 mr-1" /> Add Slide
+                          <Plus className="h-3 w-3 mr-1" /> Add Simulation
                         </DropdownMenuTrigger>
                       </ActionTooltip>
                       <DropdownMenuContent align="end" className="min-w-[200px]">
-                        {selectedTab !== Tab.INTERNAL && (
+                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "route") && (
                           <>
-                            <DropdownMenuItem onClick={() => handleAddSlide("single")}>
+                            <DropdownMenuItem onClick={() => handleAddSlide("single", "route")}>
                               <Layers className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span>Add Single-Line Route</span>
+                              <span> Single-Line </span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAddSlide("two")}>
+                            <DropdownMenuItem onClick={() => handleAddSlide("two", "route")}>
                               <Columns className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span>Add Two-Line Route</span>
+                              <span> Two-Line </span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAddSlide("three")}>
+                            <DropdownMenuItem onClick={() => handleAddSlide("three", "route")}>
                               <Layers className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span>Add Three-Line Route</span>
+                              <span> Three-Line </span>
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
+                            {selectedTab !== Tab.INTERNAL && <DropdownMenuSeparator />}
                           </>
                         )}
-                        <DropdownMenuItem onClick={() => handleAddSlide("single", "slogan")}>
-                          <MessageSquare className="h-3.5 w-3.5 text-amber-500 mr-2" />
-                          <span>Add Slogan / Announcement</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleAddSlide("single", "special message")}>
-                          <Mic className="h-3.5 w-3.5 text-amber-500 mr-2" />
-                          <span>Add Special Message</span>
-                        </DropdownMenuItem>
-                        {selectedTab === Tab.INTERNAL && (
+                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "announcements") && (
+                          <DropdownMenuItem onClick={() => handleAddSlide("single", "slogan")}>
+                            <MessageSquare className="h-3.5 w-3.5 text-amber-500 mr-2" />
+                            <span> Slogan / Announcement</span>
+                          </DropdownMenuItem>
+                        )}
+                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "special_messages") && (
+                          <DropdownMenuItem onClick={() => handleAddSlide("single", "special message")}>
+                            <Mic className="h-3.5 w-3.5 text-amber-500 mr-2" />
+                            <span>Special Message</span>
+                          </DropdownMenuItem>
+                        )}
+                        {selectedTab === Tab.INTERNAL && internalSubTab === "special_messages" && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
                               <FileAudio className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span>Add from Premade Audios</span>
+                              <span> Premade Audios</span>
                             </DropdownMenuItem>
                           </>
                         )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-
-                  {/* Copy Slide Dropdown */}
-                  {selectedTab !== Tab.INTERNAL && selectedTab !== Tab.STOPS && simulations.length > 0 && currentSimulation && (
-                    <DropdownMenu>
-                      <ActionTooltip content="Copy the selected slide to another signboard" side="bottom">
-                        <DropdownMenuTrigger
-                          type="button"
-                          className="h-7 text-xs font-medium px-2.5 inline-flex items-center justify-center rounded-md border border-input bg-background hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                        >
-                          <Copy className="h-3 w-3 mr-1" /> Copy Slide
-                        </DropdownMenuTrigger>
-                      </ActionTooltip>
-                      <DropdownMenuContent align="end" className="min-w-[170px]">
-                        <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">
-                          Copy Slide #{safeSimulationIndex + 1} To:
-                        </DropdownMenuLabel>
-                        {BOARD_ITEMS.filter(
-                          (b) => b.id !== selectedTab && b.id !== Tab.STOPS && b.id !== Tab.INTERNAL
-                        ).map((b) => (
-                          <DropdownMenuItem key={b.id} onClick={() => handleCopySlideToBoard(b.id)}>
-                            <span className="w-4 text-center font-bold text-[11px] text-foreground mr-1.5">
-                              {b.letter}
-                            </span>
-                            <span>{b.label} Signboard</span>
-                          </DropdownMenuItem>
-                        ))}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
 
                   {/* Copy All Dropdown */}
-                  {selectedTab !== Tab.INTERNAL && selectedTab !== Tab.STOPS && simulations.length > 0 && (
+                  {selectedTab !== Tab.INTERNAL && visibleSimulations.length > 0 && (
                     <DropdownMenu>
                       <ActionTooltip content="Copy all slides to another signboard display" side="bottom">
                         <DropdownMenuTrigger
                           type="button"
                           className="h-7 text-xs font-medium px-2.5 inline-flex items-center justify-center rounded-md border border-input bg-background hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
                         >
-                          <Copy className="h-3 w-3 mr-1" /> Copy All
+                          <Copy className="h-3 w-3 mr-1" /> Copy To
                         </DropdownMenuTrigger>
                       </ActionTooltip>
                       <DropdownMenuContent align="end" className="min-w-[170px]">
                         <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">
-                          Copy All Slides To:
+                          Copy To:
                         </DropdownMenuLabel>
                         {BOARD_ITEMS.filter(
-                          (b) => b.id !== selectedTab && b.id !== Tab.STOPS && b.id !== Tab.INTERNAL
+                          (b) => isBoardSlidesTab(b.id) && b.id !== selectedTab
                         ).map((b) => (
                           <DropdownMenuItem key={b.id} onClick={() => handleCopyAllToBoard(b.id)}>
                             <span className="w-4 text-center font-bold text-[11px] text-foreground mr-1.5">
                               {b.letter}
                             </span>
-                            <span>{b.label} Display</span>
+                            <span>{b.label} DB</span>
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
 
-                  {selectedTab !== Tab.STOPS && (
-                    <ActionTooltip content="Delete all slides from current signboard loop" side="bottom">
+                  {!isInternalStopsMode && visibleSimulations.length > 0 && (
+                    <ActionTooltip content="Delete all slides from current view" side="bottom">
                       <Button
                         variant="destructive"
                         size="sm"
@@ -4304,7 +4304,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         onClick={handleClearAllSlides}
                       >
                         <Trash2 className="h-3 w-3 sm:mr-1" />
-                        <span className="hidden sm:inline">Clear All</span>
+                        <span className="hidden sm:inline">Delete All</span>
                       </Button>
                     </ActionTooltip>
                   )}
@@ -4329,14 +4329,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         if (val.length > 0)
                           handleHeightChange(Number(val[0]) as (typeof HEIGHT_OPTIONS)[number]);
                       }}
-                      disabled={selectedTab === Tab.STOPS ? false : simulations.length === 0}
+                      disabled={isInternalStopsMode ? false : simulations.length === 0}
                     >
                       {HEIGHT_OPTIONS.map((h) => (
                         <ActionTooltip key={h} content="Applies to all slides on this board" side="top">
                           <ToggleGroupItem
                             value={String(h)}
                             aria-label={`Height ${h}`}
-                            disabled={selectedTab === Tab.STOPS ? false : simulations.length === 0}
+                            disabled={isInternalStopsMode ? false : simulations.length === 0}
                             className="flex-1 text-xs"
                           >
                             {h}
@@ -4359,14 +4359,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         if (val.length > 0)
                           handleWidthChange(Number(val[0]) as (typeof WIDTH_OPTIONS)[number]);
                       }}
-                      disabled={selectedTab === Tab.STOPS ? false : simulations.length === 0}
+                      disabled={isInternalStopsMode ? false : simulations.length === 0}
                     >
                       {WIDTH_OPTIONS.map((w) => (
                         <ActionTooltip key={w} content="Applies to all slides on this board" side="top">
                           <ToggleGroupItem
                             value={String(w)}
                             aria-label={`Width ${w}`}
-                            disabled={selectedTab === Tab.STOPS ? false : simulations.length === 0}
+                            disabled={isInternalStopsMode ? false : simulations.length === 0}
                             className="flex-1 text-xs px-1"
                           >
                             {w}
@@ -4378,32 +4378,199 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 </div>
               </div>
 
-              {/* Slides Loop Card Stack */}
+              {/* List Area: Stops JSON List OR Filtered Slides Loop */}
               <div className="flex-1 overflow-y-auto p-4 pb-20 space-y-3">
-                {simulations.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border bg-card my-8">
-                    <span className="text-sm font-semibold text-foreground mb-1">
-                      No Slides in Loop Sequence
-                    </span>
-                    <p className="text-xs text-muted-foreground mb-4 max-w-xs">
-                      Add your first destination slide to start the signboard playback loop.
-                    </p>
-                    {selectedTab === Tab.INTERNAL && (
+                {isInternalStopsMode ? (
+                  stopsRecords.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card p-10 text-center gap-2">
+                      <MapPin className="size-7 text-muted-foreground/50" />
+                      <span className="text-sm font-semibold text-foreground">
+                        No Stops Generated Yet
+                      </span>
+                      <span className="text-xs text-muted-foreground max-w-sm">
+                        Select Source, Destination, or Via stops and at least one Route Language in Route Info to view stop languages, audio, and bitmaps.
+                      </span>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
-                        onClick={() => setIsPremadePickerOpen(true)}
+                        className="mt-1 text-xs"
+                        onClick={() => handleTabChange(Tab.ROUTE_INFO)}
                       >
-                        <FileAudio className="h-3.5 w-3.5 text-primary" />
-                        <span>Add from Premade Audios</span>
+                        Go to Route Info
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    stopsRecords.map((stop, stopIdx) => {
+                      const isActiveStop = selectedStopRecord?.stopId === stop.stopId;
+                      const isPlayingThisStop =
+                        Boolean(stop.audioFileUrl) && playingSlideAudioUrl === stop.audioFileUrl;
+                      return (
+                        <div
+                          key={`${stop.stopId}_${stopIdx}`}
+                          className={cn(
+                            "flex flex-col rounded-xl border p-3.5 transition-all shadow-xs gap-3",
+                            isActiveStop
+                              ? "bg-card border-primary/60 ring-1 ring-primary/30"
+                              : "bg-card border-border"
+                          )}
+                        >
+                          {/* Stop Header: Identity + Coordinates + Audio */}
+                          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border flex-wrap">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span
+                                className={cn(
+                                  "px-2 py-0.5 rounded font-mono font-bold text-xs",
+                                  isActiveStop
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-muted text-foreground"
+                                )}
+                              >
+                                #{stopIdx + 1}
+                              </span>
+                              <span className="text-xs font-bold text-foreground truncate">
+                                {stop.stopName}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground">
+                                ID: {stop.stopId}
+                              </span>
+                              {stop.latitude != null && stop.longitude != null && (
+                                <span className="text-[10px] font-mono text-muted-foreground">
+                                  ({stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)})
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {stop.audioFileUrl ? (
+                                <>
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono max-w-[180px] truncate"
+                                    title={stop.audioFileName || stop.audioFileUrl}
+                                  >
+                                    <Volume2 className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">
+                                      {stop.audioFileName || "Audio Ready"}
+                                    </span>
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={isPlayingThisStop ? "default" : "outline"}
+                                    className="h-7 text-xs px-2.5 gap-1 cursor-pointer"
+                                    onClick={() => toggleSlideAudio(stop.audioFileUrl)}
+                                  >
+                                    {isPlayingThisStop ? (
+                                      <>
+                                        <Square className="h-3 w-3 fill-current" />
+                                        <span>Stop</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Play className="h-3 w-3 fill-current" />
+                                        <span>Play Audio</span>
+                                      </>
+                                    )}
+                                  </Button>
+                                </>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  <VolumeX className="h-3 w-3 shrink-0" /> No Stop Audio
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Languages & Bitmaps from JSON stops[].languages */}
+                          {stop.languages.length === 0 ? (
+                            <div className="text-xs text-muted-foreground italic">
+                              No language entries generated for this stop.
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-2.5">
+                              {stop.languages.map((langRec) => {
+                                const langMeta = AVAILABLE_LANGUAGES.find(
+                                  (l) => l.code.toLowerCase() === langRec.language.toLowerCase()
+                                );
+                                const langLabel = langMeta?.label || langRec.language.toUpperCase();
+                                const isActiveLang =
+                                  isActiveStop &&
+                                  selectedStopLangRecord?.language.toLowerCase() ===
+                                    langRec.language.toLowerCase();
+                                const hasBitmap = Boolean(langRec.bitmap);
+                                const bitmapCols = hasBitmap ? getBitmapColumns(langRec.bitmap) : 0;
+                                const stageAudio = resolveStageAudioUrl(simStage, langRec.language);
+
+                                return (
+                                  <button
+                                    key={`${stop.stopId}_${langRec.language}`}
+                                    type="button"
+                                    onClick={() => handlePreviewStopLanguage(stop, langRec.language)}
+                                    className={cn(
+                                      "flex flex-col text-left rounded-lg border p-2.5 gap-1.5 transition-all cursor-pointer",
+                                      isActiveLang
+                                        ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                                        : "border-border bg-muted/40 hover:bg-muted/80"
+                                    )}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 w-full">
+                                      <div className="flex items-center gap-1.5">
+                                        <Badge
+                                          variant={isActiveLang ? "default" : "secondary"}
+                                          className="text-[10px] uppercase font-mono"
+                                        >
+                                          {langRec.language}
+                                        </Badge>
+                                        <span className="text-xs font-semibold text-foreground">
+                                          {langLabel}
+                                        </span>
+                                      </div>
+                                      {hasBitmap ? (
+                                        <span className="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                          {bitmapCols} cols
+                                        </span>
+                                      ) : (
+                                        <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400">
+                                          No bitmap
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="text-xs font-medium text-foreground truncate w-full">
+                                      {langRec.translitaratedtext || "—"}
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-muted-foreground w-full">
+                                      <span className="truncate">
+                                        Bitmap: {hasBitmap ? `${langRec.bitmap.slice(0, 24)}…` : "Pending"}
+                                      </span>
+                                      {simStage !== "none" && (
+                                        <span
+                                          className={cn(
+                                            "shrink-0 font-sans font-semibold",
+                                            stageAudio
+                                              ? "text-emerald-600 dark:text-emerald-400"
+                                              : "text-amber-600 dark:text-amber-400"
+                                          )}
+                                        >
+                                          {stageAudio ? "Stage Ready" : "No Stage Audio"}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )
+                ) : visibleSimulations.length === 0 ? (
+                  <></>
                 ) : (
-                  simulations.map((sim, index) => {
-                    const isSelected = index === selectedSimulationIndex;
+                  visibleSimulations.map(({ sim, index }, visiblePos) => {
+                    const isSelected = index === safeSimulationIndex;
                     const format = sim.format || "two";
                     const simType = sim.type || "route";
                     const w = sim.width || activeWidth;
@@ -4441,7 +4608,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   : "bg-muted text-foreground"
                               )}
                             >
-                              #{index + 1}
+                              #{visiblePos + 1}
                             </span>
                             <span className="text-xs font-bold text-foreground capitalize">
                               {format === "two"
@@ -4464,59 +4631,53 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           </div>
 
                           {/* Reorder & Action Buttons */}
-                          {selectedTab === Tab.STOPS ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
-                              Live Simulator Slide
-                            </span>
-                          ) : (
-                            <div
-                              className="flex items-center gap-1"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <ActionTooltip content="Move slide up in playback sequence" side="top">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-7 w-7 text-foreground"
-                                  disabled={index === 0}
-                                  onClick={() => handleMoveSlide(index, "up")}
-                                >
-                                  <ChevronUp className="h-3.5 w-3.5" />
-                                </Button>
-                              </ActionTooltip>
-                              <ActionTooltip content="Move slide down in playback sequence" side="top">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-7 w-7 text-foreground"
-                                  disabled={index === simulations.length - 1}
-                                  onClick={() => handleMoveSlide(index, "down")}
-                                >
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                </Button>
-                              </ActionTooltip>
-                              <ActionTooltip content="Duplicate this slide" side="top">
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-7 w-7 text-foreground"
-                                  onClick={() => handleDuplicateSlide(index)}
-                                >
-                                  <Copy className="h-3.5 w-3.5" />
-                                </Button>
-                              </ActionTooltip>
-                              <ActionTooltip content="Delete this slide from loop" side="top">
-                                <Button
-                                  variant="destructive"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={() => handleRemoveSlide(index)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </ActionTooltip>
-                            </div>
-                          )}
+                          <div
+                            className="flex items-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <ActionTooltip content="Move slide up in playback sequence" side="top">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 text-foreground"
+                                disabled={visiblePos === 0}
+                                onClick={() => handleMoveSlide(index, "up")}
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                            <ActionTooltip content="Move slide down in playback sequence" side="top">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 text-foreground"
+                                disabled={visiblePos === visibleSimulations.length - 1}
+                                onClick={() => handleMoveSlide(index, "down")}
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                            <ActionTooltip content="Duplicate this slide" side="top">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 text-foreground"
+                                onClick={() => handleDuplicateSlide(index)}
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                            <ActionTooltip content="Delete this slide from loop" side="top">
+                              <Button
+                                variant="destructive"
+                                size="icon"
+                                className="h-7 w-7"
+                                onClick={() => handleRemoveSlide(index)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                          </div>
                         </div>
 
                         {/* Slide Card Body Zones */}
@@ -4555,7 +4716,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <div className="flex flex-col gap-2">
                             <div className="flex flex-col p-2.5 rounded-lg bg-muted/60 border border-border">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-                                {selectedTab === Tab.STOPS ? "ANNOUNCEMENT SCROLL TEXT" : "DESTINATION TEXT ZONE"}
+                                DESTINATION TEXT ZONE
                               </span>
                               <span className="text-xs font-semibold text-foreground truncate">
                                 {singleText || "—"}
@@ -4567,81 +4728,47 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   {texts.text?.scrollType || "Right To Left"} • Speed: {texts.text?.scrollSpeed ?? 4} • Lang:{" "}
                                   {(texts.text?.language || "en").toUpperCase()}
                                 </span>
-                                {selectedTab === Tab.STOPS && (
-                                  texts.text?.bitmap ? (
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                      • Bitmap Ready ({getBitmapColumns(texts.text.bitmap)} cols)
-                                    </span>
-                                  ) : (
-                                    <span className="text-amber-600 dark:text-amber-400 font-medium">
-                                      • Generating Bitmap...
-                                    </span>
-                                  )
-                                )}
                               </div>
                             </div>
 
-                            {selectedTab === Tab.STOPS ? (
-                              <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                                {stageAudioUrl ? (
-                                  <div className="flex items-center gap-1 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                    <Volume2 className="h-3 w-3 shrink-0" /> Stage Audio: {matchedStageAudio ? "Database" : "Preset"}
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center gap-1 px-2 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                                    <VolumeX className="h-3 w-3 shrink-0" /> Stage Audio: None
-                                  </div>
-                                )}
-                                {stopAudioUrl ? (
-                                  <div className="flex items-center gap-1 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                    <Volume2 className="h-3 w-3 shrink-0" /> Stop Audio: Ready
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center gap-1 px-2 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                                    <VolumeX className="h-3 w-3 shrink-0" /> Stop Audio: None
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              sim.audioFileUrl && (
-                                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-mono">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <Volume2
-                                      className={cn(
-                                        "h-3 w-3 shrink-0",
-                                        playingSlideAudioUrl === sim.audioFileUrl
-                                          ? "text-primary animate-pulse"
-                                          : "text-amber-500"
-                                      )}
-                                    />
-                                    <span className="truncate">
-                                      PAS: {texts.text?.text} ({sim.audioFileName || "audio.mp3"})
-                                    </span>
-                                  </div>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={playingSlideAudioUrl === sim.audioFileUrl ? "default" : "outline"}
-                                    className="h-6 text-[11px] font-sans font-semibold px-2 gap-1 shrink-0 cursor-pointer"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleSlideAudio(sim.audioFileUrl);
-                                    }}
-                                  >
-                                    {playingSlideAudioUrl === sim.audioFileUrl ? (
-                                      <>
-                                        <Square className="h-2.5 w-2.5 fill-current" />
-                                        <span>Stop</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Play className="h-2.5 w-2.5 fill-current" />
-                                        <span>Play</span>
-                                      </>
+                            {sim.audioFileUrl && (
+                              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-mono">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <Volume2
+                                    className={cn(
+                                      "h-3 w-3 shrink-0",
+                                      playingSlideAudioUrl === sim.audioFileUrl
+                                        ? "text-primary animate-pulse"
+                                        : "text-amber-500"
                                     )}
-                                  </Button>
+                                  />
+                                  <span className="truncate">
+                                    PAS: {texts.text?.text} ({sim.audioFileName || "audio.mp3"})
+                                  </span>
                                 </div>
-                              )
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={playingSlideAudioUrl === sim.audioFileUrl ? "default" : "outline"}
+                                  className="h-6 text-[11px] font-sans font-semibold px-2 gap-1 shrink-0 cursor-pointer"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleSlideAudio(sim.audioFileUrl);
+                                  }}
+                                >
+                                  {playingSlideAudioUrl === sim.audioFileUrl ? (
+                                    <>
+                                      <Square className="h-2.5 w-2.5 fill-current" />
+                                      <span>Stop</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play className="h-2.5 w-2.5 fill-current" />
+                                      <span>Play</span>
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
                             )}
                           </div>
                         ) : (
@@ -4678,6 +4805,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 )}
               </div>
             </div>
+              </>
+            )}
           </div>
 
           {/* Premade Audios Picker Modal (Tab.INTERNAL) */}
@@ -4718,6 +4847,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   className="w-full h-8 text-xs font-medium"
                   onClick={() => {
                     setShowConfirmDialog(false);
+                    clearDesiredLanguages();
                     navigate(-1);
                   }}
                 >

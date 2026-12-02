@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAccess } from "@/core/access/useAccess";
 import {
@@ -48,6 +49,8 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
+import { MaintenanceControlPanel } from "@/components/maintenance/MaintenanceControlPanel";
+import { useMaintenance } from "@/core/maintenance/useMaintenance";
 import {
   ShieldCheck,
   Building2,
@@ -55,6 +58,7 @@ import {
   RefreshCw,
   Database,
   Lock,
+  Wrench,
 } from "lucide-react";
 
 const SCOPE_OPTIONS: { value: AccessScope; label: string }[] = [
@@ -68,8 +72,22 @@ const SCOPE_OPTIONS: { value: AccessScope; label: string }[] = [
 
 export function AccessRegistryPage() {
   const { can, isSuperAdmin } = useAccess();
+  const {
+    isGlobalMaintenance,
+    activePageCount,
+    refetch: refetchMaintenance,
+  } = useMaintenance();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+
+  const requestedTab = searchParams.get("tab");
+  const activeTab =
+    requestedTab === "maintenance" && isSuperAdmin
+      ? "maintenance"
+      : requestedTab === "org-features"
+        ? "org-features"
+        : "roles";
 
   const { organizations = [], isLoading: isOrgsLoading } = useOrganizations();
 
@@ -198,6 +216,7 @@ export function AccessRegistryPage() {
             onClick={() => {
               refetchMatrix();
               if (effectiveOrgId) refetchOrgFeatures();
+              if (isSuperAdmin) void refetchMaintenance();
             }}
           >
             <RefreshCw className="size-3.5" data-icon="inline-start" />
@@ -220,7 +239,13 @@ export function AccessRegistryPage() {
         </Alert>
       )}
 
-      <Tabs defaultValue="roles" className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(nextTab) => {
+          setSearchParams(nextTab === "roles" ? {} : { tab: String(nextTab) });
+        }}
+        className="space-y-4"
+      >
         <TabsList>
           <TabsTrigger value="roles" className="gap-1.5">
             <ShieldCheck className="size-3.5" />
@@ -230,6 +255,17 @@ export function AccessRegistryPage() {
             <Sliders className="size-3.5" />
             <span>Organization Feature Toggles</span>
           </TabsTrigger>
+          {isSuperAdmin && (
+            <TabsTrigger value="maintenance" className="gap-1.5">
+              <Wrench className="size-3.5" />
+              <span>Maintenance Mode</span>
+              {(isGlobalMaintenance || activePageCount > 0) && (
+                <Badge variant="warning" className="ml-0.5 tabular-nums">
+                  {isGlobalMaintenance ? "Global" : activePageCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Tab 1: Role Access Matrix */}
@@ -483,6 +519,12 @@ export function AccessRegistryPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {isSuperAdmin && (
+          <TabsContent value="maintenance" className="space-y-4">
+            <MaintenanceControlPanel />
+          </TabsContent>
+        )}
       </Tabs>
     </PageContainer>
   );

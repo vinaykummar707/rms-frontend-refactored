@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { AuthGuard } from "../guards/AuthGuard";
 import { PublicGuard } from "../guards/PublicGuard";
 import { RoleGuard } from "../guards/RoleGuard";
+import { MaintenanceGuard } from "@/components/maintenance/MaintenanceGuard";
+import { MasterMaintenanceBanner } from "@/components/maintenance/MasterMaintenanceBanner";
+import { ROUTE_EDITOR_MAINTENANCE_KEY } from "@/core/maintenance/maintenanceRegistry";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { OrganizationsPage } from "@/pages/organizations/OrganizationsPage";
@@ -78,16 +81,21 @@ export function AppRouter() {
                   roles={editorRoute.roles}
                   features={editorRoute.features}
                 >
-                  {isV2Route ? (
-                    <CreateRoutePage />
-                  ) : (
-                    <RoutePlaceholder
-                      title={editorRoute.title}
-                      path={editorRoute.path}
-                      description={editorRoute.description}
-                      roles={editorRoute.roles}
-                    />
-                  )}
+                  <MaintenanceGuard pageKey={ROUTE_EDITOR_MAINTENANCE_KEY} showBackButton>
+                    <>
+                      <MasterMaintenanceBanner currentPageKey={ROUTE_EDITOR_MAINTENANCE_KEY} />
+                      {isV2Route ? (
+                        <CreateRoutePage />
+                      ) : (
+                        <RoutePlaceholder
+                          title={editorRoute.title}
+                          path={editorRoute.path}
+                          description={editorRoute.description}
+                          roles={editorRoute.roles}
+                        />
+                      )}
+                    </>
+                  </MaintenanceGuard>
                 </RoleGuard>
               </AuthGuard>
             }
@@ -119,7 +127,9 @@ export function AppRouter() {
               roles={getProtectedMeta("organizations")?.roles || []}
               features={getProtectedMeta("organizations")?.features || []}
             >
-              <OrganizationsPage />
+              <MaintenanceGuard pageKey="organizations">
+                <OrganizationsPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -133,7 +143,9 @@ export function AppRouter() {
               roles={getProtectedMeta("regions")?.roles || []}
               features={getProtectedMeta("regions")?.features || []}
             >
-              <RegionsPage />
+              <MaintenanceGuard pageKey="regions">
+                <RegionsPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -147,7 +159,9 @@ export function AppRouter() {
               roles={getProtectedMeta("depots")?.roles || []}
               features={getProtectedMeta("depots")?.features || []}
             >
-              <DepotsPage />
+              <MaintenanceGuard pageKey="depots">
+                <DepotsPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -161,7 +175,9 @@ export function AppRouter() {
               roles={getProtectedMeta("buses")?.roles || []}
               features={getProtectedMeta("buses")?.features || []}
             >
-              <BusRegistryPage />
+              <MaintenanceGuard pageKey="buses">
+                <BusRegistryPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -175,7 +191,9 @@ export function AppRouter() {
               roles={getProtectedMeta("routes")?.roles || []}
               features={getProtectedMeta("routes")?.features || []}
             >
-              <RoutesPage />
+              <MaintenanceGuard pageKey="routes">
+                <RoutesPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -189,7 +207,9 @@ export function AppRouter() {
               roles={getProtectedMeta("regular-routes")?.roles || []}
               features={getProtectedMeta("regular-routes")?.features || []}
             >
-              <RegularRoutesPage />
+              <MaintenanceGuard pageKey="regular-routes">
+                <RegularRoutesPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -203,7 +223,9 @@ export function AppRouter() {
               roles={getProtectedMeta("users")?.roles || []}
               features={getProtectedMeta("users")?.features || []}
             >
-              <UsersPage />
+              <MaintenanceGuard pageKey="users">
+                <UsersPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -217,7 +239,9 @@ export function AppRouter() {
               roles={getProtectedMeta("regular-customers")?.roles || []}
               features={getProtectedMeta("regular-customers")?.features || []}
             >
-              <RegularCustomersPage />
+              <MaintenanceGuard pageKey="regular-customers">
+                <RegularCustomersPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -231,7 +255,9 @@ export function AppRouter() {
               roles={getProtectedMeta("stops")?.roles || []}
               features={getProtectedMeta("stops")?.features || []}
             >
-              <StopsPage />
+              <MaintenanceGuard pageKey="stops">
+                <StopsPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -245,7 +271,9 @@ export function AppRouter() {
               roles={getProtectedMeta("premade-audios")?.roles || []}
               features={getProtectedMeta("premade-audios")?.features || []}
             >
-              <PremadeAudiosPage />
+              <MaintenanceGuard pageKey="premade-audios">
+                <PremadeAudiosPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -259,7 +287,9 @@ export function AppRouter() {
               roles={getProtectedMeta("stage-audios")?.roles || []}
               features={getProtectedMeta("stage-audios")?.features || []}
             >
-              <StageAudiosPage />
+              <MaintenanceGuard pageKey="stage-audios">
+                <StageAudiosPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -273,7 +303,9 @@ export function AppRouter() {
               roles={getProtectedMeta("roles")?.roles || []}
               features={getProtectedMeta("roles")?.features || []}
             >
-              <AccessRegistryPage />
+              <MaintenanceGuard pageKey="roles">
+                <AccessRegistryPage />
+              </MaintenanceGuard>
             </RoleGuard>
           }
         />
@@ -304,12 +336,14 @@ export function AppRouter() {
                 roles={routeMeta.roles}
                 features={routeMeta.features}
               >
-                <RoutePlaceholder
-                  title={routeMeta.title}
-                  path={`/home/${routeMeta.path}`}
-                  description={routeMeta.description}
-                  roles={routeMeta.roles}
-                />
+                <MaintenanceGuard pageKey={routeMeta.path}>
+                  <RoutePlaceholder
+                    title={routeMeta.title}
+                    path={`/home/${routeMeta.path}`}
+                    description={routeMeta.description}
+                    roles={routeMeta.roles}
+                  />
+                </MaintenanceGuard>
               </RoleGuard>
             }
           />

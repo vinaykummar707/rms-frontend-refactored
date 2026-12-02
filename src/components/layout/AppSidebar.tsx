@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAccess } from "@/core/access/useAccess";
+import { useMaintenance } from "@/core/maintenance/useMaintenance";
 import { APP_NAVIGATION_REGISTRY } from "@/core/access/registry";
 import type { NavGroupKey } from "@/core/access/types";
 import {
@@ -74,6 +75,7 @@ const GROUP_ORDER: NavGroupKey[] = [
 export function AppSidebar() {
   const location = useLocation();
   const { can, isSuperAdmin, isRegularCustomer } = useAccess();
+  const { isPageInMaintenance } = useMaintenance();
 
   const visibleItems = APP_NAVIGATION_REGISTRY.filter(
     (item) => item.showInSidebar && can(item.permission)
@@ -134,16 +136,27 @@ export function AppSidebar() {
                     location.pathname === item.fullPath ||
                     location.pathname.startsWith(`${item.fullPath}/`);
                   const Icon = item.icon;
+                  const underMaintenance = isPageInMaintenance(item.id);
                   return (
                     <SidebarMenuItem key={item.fullPath}>
                       <SidebarMenuButton
                         render={<Link to={item.fullPath} />}
                         isActive={isActive}
-                        tooltip={item.displayTitle}
+                        tooltip={
+                          underMaintenance
+                            ? `${item.displayTitle} (Under Maintenance)`
+                            : item.displayTitle
+                        }
                         className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground/85 transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
                       >
                         <Icon className="shrink-0" />
                         <span className="truncate">{item.displayTitle}</span>
+                        {underMaintenance && (
+                          <Wrench
+                            aria-label="Under maintenance"
+                            className="ml-auto size-3.5 shrink-0 text-warning group-data-[collapsible=icon]:hidden"
+                          />
+                        )}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );

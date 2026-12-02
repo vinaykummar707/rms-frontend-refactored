@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
+import { useGlobalMaintenanceStatus } from "@/core/maintenance/useMaintenance";
 import { notify } from "@/core/notifications/notificationService";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
   Card,
@@ -30,11 +32,13 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Wrench,
 } from "lucide-react";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { signIn, resetPassword, readRememberedEmail } = useAuth();
+  const { data: globalMaintenance } = useGlobalMaintenanceStatus();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -123,6 +127,20 @@ export function LoginPage() {
             </p>
           </div>
         </div>
+
+        {/* Global Maintenance Notice (non-blocking so Master / Super Admin can always sign in) */}
+        {globalMaintenance?.is_enabled && (
+          <Alert variant="warning">
+            <Wrench />
+            <AlertTitle>
+              {globalMaintenance.title?.trim() || "Scheduled Maintenance Active"}
+            </AlertTitle>
+            <AlertDescription>
+              {globalMaintenance.message?.trim() ||
+                "Portal access is temporarily restricted to Super Admin / Master accounts while maintenance is underway."}
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Login Card */}
         <Card variant="elevated" className="pt-0">

@@ -5,6 +5,7 @@ import { validateCurrentSession } from "@/core/auth/authService";
 import { notify } from "@/core/notifications/notificationService";
 import { ROUTES } from "@/navigation/routes";
 import { Spinner } from "@/components/ui/spinner";
+import { MaintenanceGuard } from "@/components/maintenance/MaintenanceGuard";
 
 interface AuthGuardProps {
   children: ReactNode;
@@ -70,6 +71,6 @@ export function AuthGuard({ children }: AuthGuardProps) {
     );
   }
 
-  return <>{children}</>;
+  return <MaintenanceGuard scope="global">{children}</MaintenanceGuard>;
 }
 

@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useOrganizations } from "@/features/organizations";
-import { useAuthStore } from "@/core/auth/authStore";
-import { isSuperAdmin } from "@/core/authorization/customerTier";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -28,10 +28,10 @@ import type { IOrganization } from "@/shared/types/organization";
 
 export function GlobalOrgSelector() {
   const navigate = useNavigate();
+  const { user, can, isRegularCustomer } = useAccess();
+  const canSwitchOrgs = can(PERMISSIONS.ORGANIZATIONS_SWITCH);
   const { organizations, selectedOrganization, setSelectedOrganization, isLoading } =
     useOrganizations();
-  const user = useAuthStore((state) => state.user);
-  const superAdmin = isSuperAdmin(user);
 
   const [searchTerm, setSearchTerm] = useState("");
   const hasFilter = searchTerm.trim().length > 0;
@@ -57,21 +57,37 @@ export function GlobalOrgSelector() {
     }
   };
 
-  // If user is locked to an organization and not super-admin
-  if (!superAdmin && user?.organization) {
-    return (
-      <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg border bg-muted/40 text-xs">
-        <Building2 className="h-3.5 w-3.5 text-primary" />
-        <span className="font-semibold text-foreground max-w-[140px] truncate">
-          {user.organization.name}
-        </span>
-        {user.customer_type === "regular" && (
+  // Non-super users cannot switch tenants
+  if (!canSwitchOrgs) {
+    if (user?.organization) {
+      return (
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg border bg-muted/40 text-xs">
+          <Building2 className="h-3.5 w-3.5 text-primary" />
+          <span className="font-semibold text-foreground max-w-[140px] truncate">
+            {user.organization.name}
+          </span>
+          {isRegularCustomer && (
+            <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4">
+              Regular
+            </Badge>
+          )}
+        </div>
+      );
+    }
+
+    if (isRegularCustomer) {
+      return (
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg border bg-muted/40 text-xs">
+          <Building2 className="h-3.5 w-3.5 text-primary" />
+          <span className="font-semibold text-foreground">Standalone Account</span>
           <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4">
             Regular
           </Badge>
-        )}
-      </div>
-    );
+        </div>
+      );
+    }
+
+    return null;
   }
 
   return (
@@ -209,7 +225,7 @@ export function GlobalOrgSelector() {
           )}
         </div>
 
-        {superAdmin && !hasFilter && (
+        {canSwitchOrgs && !hasFilter && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { OrganizationsPage } from "@/pages/organizations/OrganizationsPage";
 import { RegionsPage } from "@/pages/regions/RegionsPage";
 import { DepotsPage } from "@/pages/depots/DepotsPage";
+import { BusRegistryPage } from "@/pages/buses/BusRegistryPage";
 import { RoutesPage } from "@/pages/routes/RoutesPage";
 import { RegularRoutesPage } from "@/pages/regularRoutes/RegularRoutesPage";
 import { UsersPage } from "@/pages/users/UsersPage";
@@ -14,6 +15,7 @@ import { RegularCustomersPage } from "@/pages/regularCustomers/RegularCustomersP
 import { StopsPage } from "@/pages/stops";
 import { PremadeAudiosPage } from "@/pages/premadeAudios/PremadeAudiosPage";
 import { StageAudiosPage } from "@/pages/stageAudios/StageAudiosPage";
+import { AccessRegistryPage } from "@/pages/roles/AccessRegistryPage";
 import { CreateRoutePage } from "@/pages/routes/CreateRoutePage";
 import { RoutePlaceholder } from "./RoutePlaceholder";
 import { ROUTES } from "@/navigation/routes";
@@ -26,6 +28,10 @@ import { useAuthStore } from "@/core/auth/authStore";
 
 export function AppRouter() {
   const user = useAuthStore((state) => state.user);
+  const accessProfile = useAuthStore((state) => state.accessProfile);
+
+  const getProtectedMeta = (path: string) =>
+    PROTECTED_ROUTES_METADATA.find((r) => r.path === path);
 
   return (
     <Routes>
@@ -57,6 +63,8 @@ export function AppRouter() {
             element={
               <AuthGuard>
                 <RoleGuard
+                  permission={editorRoute.permission}
+                  extraPermissions={editorRoute.extraPermissions}
                   roles={editorRoute.roles}
                   features={editorRoute.features}
                 >
@@ -89,7 +97,7 @@ export function AppRouter() {
         {/* Dynamic Default Landing based on user customer tier & role */}
         <Route
           index
-          element={<Navigate to={getDefaultRouteForUser(user)} replace />}
+          element={<Navigate to={getDefaultRouteForUser(user, accessProfile)} replace />}
         />
 
         {/* Organizations Page - Fully implemented with Cards Grid */}
@@ -97,14 +105,9 @@ export function AppRouter() {
           path="organizations"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "organizations")
-                  ?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "organizations")
-                  ?.features || []
-              }
+              permission={getProtectedMeta("organizations")?.permission}
+              roles={getProtectedMeta("organizations")?.roles || []}
+              features={getProtectedMeta("organizations")?.features || []}
             >
               <OrganizationsPage />
             </RoleGuard>
@@ -116,12 +119,9 @@ export function AppRouter() {
           path="regions"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regions")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regions")?.features || []
-              }
+              permission={getProtectedMeta("regions")?.permission}
+              roles={getProtectedMeta("regions")?.roles || []}
+              features={getProtectedMeta("regions")?.features || []}
             >
               <RegionsPage />
             </RoleGuard>
@@ -133,14 +133,25 @@ export function AppRouter() {
           path="depots"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "depots")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "depots")?.features || []
-              }
+              permission={getProtectedMeta("depots")?.permission}
+              roles={getProtectedMeta("depots")?.roles || []}
+              features={getProtectedMeta("depots")?.features || []}
             >
               <DepotsPage />
+            </RoleGuard>
+          }
+        />
+
+        {/* Bus Registry Page */}
+        <Route
+          path="buses"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("buses")?.permission}
+              roles={getProtectedMeta("buses")?.roles || []}
+              features={getProtectedMeta("buses")?.features || []}
+            >
+              <BusRegistryPage />
             </RoleGuard>
           }
         />
@@ -150,12 +161,9 @@ export function AppRouter() {
           path="routes"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "routes")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "routes")?.features || []
-              }
+              permission={getProtectedMeta("routes")?.permission}
+              roles={getProtectedMeta("routes")?.roles || []}
+              features={getProtectedMeta("routes")?.features || []}
             >
               <RoutesPage />
             </RoleGuard>
@@ -167,12 +175,9 @@ export function AppRouter() {
           path="regular-routes"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regular-routes")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regular-routes")?.features || []
-              }
+              permission={getProtectedMeta("regular-routes")?.permission}
+              roles={getProtectedMeta("regular-routes")?.roles || []}
+              features={getProtectedMeta("regular-routes")?.features || []}
             >
               <RegularRoutesPage />
             </RoleGuard>
@@ -184,12 +189,9 @@ export function AppRouter() {
           path="users"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "users")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "users")?.features || []
-              }
+              permission={getProtectedMeta("users")?.permission}
+              roles={getProtectedMeta("users")?.roles || []}
+              features={getProtectedMeta("users")?.features || []}
             >
               <UsersPage />
             </RoleGuard>
@@ -201,12 +203,9 @@ export function AppRouter() {
           path="regular-customers"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regular-customers")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "regular-customers")?.features || []
-              }
+              permission={getProtectedMeta("regular-customers")?.permission}
+              roles={getProtectedMeta("regular-customers")?.roles || []}
+              features={getProtectedMeta("regular-customers")?.features || []}
             >
               <RegularCustomersPage />
             </RoleGuard>
@@ -218,12 +217,9 @@ export function AppRouter() {
           path="stops"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "stops")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "stops")?.features || []
-              }
+              permission={getProtectedMeta("stops")?.permission}
+              roles={getProtectedMeta("stops")?.roles || []}
+              features={getProtectedMeta("stops")?.features || []}
             >
               <StopsPage />
             </RoleGuard>
@@ -235,12 +231,9 @@ export function AppRouter() {
           path="premade-audios"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "premade-audios")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "premade-audios")?.features || []
-              }
+              permission={getProtectedMeta("premade-audios")?.permission}
+              roles={getProtectedMeta("premade-audios")?.roles || []}
+              features={getProtectedMeta("premade-audios")?.features || []}
             >
               <PremadeAudiosPage />
             </RoleGuard>
@@ -252,14 +245,25 @@ export function AppRouter() {
           path="stage-audios"
           element={
             <RoleGuard
-              roles={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "stage-audios")?.roles || []
-              }
-              features={
-                PROTECTED_ROUTES_METADATA.find((r) => r.path === "stage-audios")?.features || []
-              }
+              permission={getProtectedMeta("stage-audios")?.permission}
+              roles={getProtectedMeta("stage-audios")?.roles || []}
+              features={getProtectedMeta("stage-audios")?.features || []}
             >
               <StageAudiosPage />
+            </RoleGuard>
+          }
+        />
+
+        {/* Central Access Registry & Org Feature Toggles Page */}
+        <Route
+          path="roles"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("roles")?.permission}
+              roles={getProtectedMeta("roles")?.roles || []}
+              features={getProtectedMeta("roles")?.features || []}
+            >
+              <AccessRegistryPage />
             </RoleGuard>
           }
         />
@@ -270,19 +274,23 @@ export function AppRouter() {
             routeMeta.path !== "organizations" &&
             routeMeta.path !== "regions" &&
             routeMeta.path !== "depots" &&
+            routeMeta.path !== "buses" &&
             routeMeta.path !== "routes" &&
             routeMeta.path !== "regular-routes" &&
             routeMeta.path !== "users" &&
             routeMeta.path !== "regular-customers" &&
             routeMeta.path !== "stops" &&
             routeMeta.path !== "premade-audios" &&
-            routeMeta.path !== "stage-audios"
+            routeMeta.path !== "stage-audios" &&
+            routeMeta.path !== "roles"
         ).map((routeMeta) => (
           <Route
             key={routeMeta.path}
             path={routeMeta.path}
             element={
               <RoleGuard
+                permission={routeMeta.permission}
+                extraPermissions={routeMeta.extraPermissions}
                 roles={routeMeta.roles}
                 features={routeMeta.features}
               >

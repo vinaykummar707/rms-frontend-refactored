@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { ILoggedUser } from "@/shared/types/user";
+import { normalizeRoleSlug } from "@/config/constants/roles";
 import { isSuperAdmin, isRegularCustomer } from "@/core/authorization/customerTier";
+import { fetchMyAccessProfile } from "@/core/access/accessService";
 import { useAuthStore } from "./authStore";
 
 const REMEMBERED_EMAIL_KEY = "navitronix-remembered-email";
@@ -83,8 +85,8 @@ export async function signInWithPassword(
     );
   }
 
-  // 3. Active status check
-  if (!userData.active) {
+  // 3. Active status check (when active flag exists on users table)
+  if (userData.active === false) {
     throw new Error(
       "Your account is inactive. Please contact support at support@navitronix.in."
     );
@@ -109,18 +111,39 @@ export async function signInWithPassword(
       if (meta.customer_type && !userData.customer_type) {
         userData.customer_type = meta.customer_type;
       }
-      if (meta.PIS !== undefined) userData.PIS = meta.PIS;
-      if (meta.PAS !== undefined) userData.PAS = meta.PAS;
-      if (meta.ITMS !== undefined) userData.ITMS = meta.ITMS;
+      if (
+        meta.PIS !== undefined &&
+        (userData.PIS === undefined || userData.PIS === null)
+      ) {
+        userData.PIS = meta.PIS;
+      }
+      if (
+        meta.PAS !== undefined &&
+        (userData.PAS === undefined || userData.PAS === null)
+      ) {
+        userData.PAS = meta.PAS;
+      }
+      if (
+        meta.ITMS !== undefined &&
+        (userData.ITMS === undefined || userData.ITMS === null)
+      ) {
+        userData.ITMS = meta.ITMS;
+      }
     }
   } catch (metaErr) {
     console.warn("Could not fetch auth metadata:", metaErr);
   }
 
-  const roleName = userData.role?.name?.toLowerCase();
+  const canonicalRole = normalizeRoleSlug(userData.role?.name);
+  if (!canonicalRole) {
+    await supabase.auth.signOut();
+    throw new Error(
+      "Your assigned role is disabled or no longer supported. Please contact your administrator."
+    );
+  }
 
   // 5. STU Enterprise Users validation: organization must be active
-  if (!isSuperAdmin(userData) && !isRegularCustomer(userData) && roleName !== "guest") {
+  if (!isSuperAdmin(userData) && !isRegularCustomer(userData)) {
     if (!userData.organization || userData.organization.active === false) {
       throw new Error(
         "Your organization account is inactive. Please contact support at support@navitronix.in."
@@ -128,8 +151,37 @@ export async function signInWithPassword(
     }
   }
 
-  useAuthStore.getState().login(userData);
+  // 6. Hydrate centralized Supabase role access matrix & organization feature toggles
+  const accessProfile = await fetchMyAccessProfile();
+
+  useAuthStore.getState().login(userData, accessProfile);
   return userData;
+}
+
+/**
+ * Re-fetches the latest user profile and Supabase access profile into Zustand
+ * after an administrator edits role_permissions or organization_features.
+ */
+export async function refreshCurrentAccessProfile(): Promise<void> {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user?.id) return;
+
+    const [freshUser, freshAccessProfile] = await Promise.all([
+      fetchUserProfile(session.user.id).catch(() => null),
+      fetchMyAccessProfile(),
+    ]);
+
+    if (freshUser) {
+      useAuthStore.getState().login(freshUser, freshAccessProfile);
+    } else if (freshAccessProfile) {
+      useAuthStore.getState().setAccessProfile(freshAccessProfile);
+    }
+  } catch (err) {
+    console.warn("[authService] Failed to refresh access profile:", err);
+  }
 }
 
 export async function signOut(): Promise<void> {
@@ -164,6 +216,34 @@ export async function validateCurrentSession(): Promise<{
     }
 
     const cachedUser = useAuthStore.getState().user;
+    if (session.user.id) {
+      const [freshUser, freshAccessProfile] = await Promise.all([
+        fetchUserProfile(session.user.id).catch(() => null),
+        fetchMyAccessProfile(),
+      ]);
+
+      if (freshUser) {
+        if (freshUser.active === false || !normalizeRoleSlug(freshUser.role?.name)) {
+          await signOut();
+          return { isValid: false, user: null };
+        }
+        if (
+          !isSuperAdmin(freshUser, freshAccessProfile) &&
+          !isRegularCustomer(freshUser, freshAccessProfile) &&
+          (!freshUser.organization || freshUser.organization.active === false)
+        ) {
+          await signOut();
+          return { isValid: false, user: null };
+        }
+        useAuthStore.getState().login(freshUser, freshAccessProfile);
+        return { isValid: true, user: freshUser };
+      }
+
+      if (freshAccessProfile) {
+        useAuthStore.getState().setAccessProfile(freshAccessProfile);
+      }
+    }
+
     if (cachedUser?.id) {
       const { data: dbUser, error: dbError } = await supabase
         .from("users")
@@ -171,13 +251,13 @@ export async function validateCurrentSession(): Promise<{
         .eq("id", cachedUser.id)
         .maybeSingle();
 
-      if (!dbError && dbUser && !dbUser.active) {
+      if (!dbError && dbUser && dbUser.active === false) {
         await signOut();
         return { isValid: false, user: null };
       }
     }
 
-    return { isValid: true, user: cachedUser };
+    return { isValid: true, user: useAuthStore.getState().user ?? cachedUser };
   } catch (err) {
     console.error("Session validation error:", err);
     return { isValid: false, user: null };

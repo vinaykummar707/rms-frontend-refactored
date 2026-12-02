@@ -92,7 +92,7 @@ export interface RouteTableProps {
   onDuplicate?: (routeId: string, suffix: string) => void;
   onReturn?: (routeId: string, suffix: string) => void;
   onDelete?: (route: IRoute) => void;
-  isGuest?: boolean;
+  canManage?: boolean;
   isLoading?: boolean;
   className?: string;
   initialPageSize?: number;
@@ -109,7 +109,7 @@ export function RouteTable({
   onDuplicate,
   onReturn,
   onDelete,
-  isGuest = false,
+  canManage = true,
   isLoading = false,
   className,
   initialPageSize = 10,
@@ -413,7 +413,7 @@ export function RouteTable({
 
                     {/* Actions Column */}
                     <TableCell className="w-[148px] min-w-[148px] pr-4 text-right py-2">
-                      {!isGuest && (
+                      {canManage && (
                         <div className="flex items-center justify-end gap-1.5">
                           <ActionTooltip content="Edit Route" side="top">
                             <Button

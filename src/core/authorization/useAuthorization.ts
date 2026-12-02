@@ -1,39 +1,32 @@
-import { useAuthStore } from "@/core/auth/authStore";
-import {
-  canAccessModule,
-  canAccessRole,
-  canCreateUserOfRole,
-  canManageResourceInTenant,
-} from "./permissions";
-import {
-  isSuperAdmin,
-  isRegularCustomer,
-  isSTUCustomer,
-  getCustomerTier,
-  getDefaultRouteForUser,
-} from "./customerTier";
-import { hasUserFeature, getUserRouteAccess } from "./featureFlags";
+import { useAccess } from "@/core/access/useAccess";
+import { canManageResourceInTenant } from "./permissions";
 import type { RoleType } from "@/config/constants/roles";
+import { canAccessRole } from "./permissions";
 
 export function useAuthorization() {
-  const user = useAuthStore((state) => state.user);
+  const access = useAccess();
 
   return {
-    user,
-    isSuperAdmin: isSuperAdmin(user),
-    isRegularCustomer: isRegularCustomer(user),
-    isSTUCustomer: isSTUCustomer(user),
-    customerTier: getCustomerTier(user),
-    defaultRoute: getDefaultRouteForUser(user),
-    routeAccess: getUserRouteAccess(user),
-    canAccessModule: (mod: "PIS" | "PAS" | "ITMS") => canAccessModule(user, mod),
+    user: access.user,
+    accessProfile: access.accessProfile,
+    isSuperAdmin: access.isSuperAdmin,
+    isRegularCustomer: access.isRegularCustomer,
+    isSTUCustomer: access.isSTUCustomer,
+    customerTier:
+      access.tier === "super"
+        ? ("super_admin" as const)
+        : access.tier,
+    defaultRoute: access.defaultRoute,
+    routeAccess: access.routeAccess,
+    can: access.can,
+    scopeOf: access.scopeOf,
+    canAccessModule: access.hasModule,
     canAccessRole: (roles: readonly (RoleType | string)[]) =>
-      canAccessRole(user, roles),
-    canCreateUserOfRole: (targetRole: string) =>
-      canCreateUserOfRole(user, targetRole),
+      canAccessRole(access.user, roles, access.accessProfile),
+    canCreateUserOfRole: access.canManageRole,
     canManageResourceInTenant: (orgId?: string | null) =>
-      canManageResourceInTenant(user, orgId),
-    hasFeature: (feature: string) => hasUserFeature(user, feature),
+      canManageResourceInTenant(access.user, orgId, access.accessProfile),
+    hasFeature: access.hasFeature,
   };
 }
 

@@ -1,12 +1,12 @@
+import type { CanonicalRoleName } from "@/core/access/types";
+
 export const ROLES = {
   MASTER: "master",
   SUPER_ADMIN: "master",
   ORGANIZATION_ADMIN: "organization_admin",
-  AREA_ADMIN: "area_admin",
   REGION_ADMIN: "region_admin",
   DEPOT_ADMIN: "depot_admin",
   USER: "user",
-  GUEST: "guest",
 } as const;
 
 export type RoleType = (typeof ROLES)[keyof typeof ROLES];
@@ -16,18 +16,32 @@ export const ROLE_LABELS: Record<string, string> = {
   master: "Super Admin",
   super_admin: "Super Admin",
   organization_admin: "Organization Admin",
-  area_admin: "Area Admin",
   region_admin: "Region Admin",
   depot_admin: "Depot Admin",
   user: "User",
-  guest: "Guest",
 };
+
+/**
+ * Normalizes raw role strings from Supabase or legacy tokens into canonical role slugs.
+ * Removed roles ('guest', 'area_admin') return empty string so they cannot inherit privileges.
+ */
+export function normalizeRoleSlug(roleName?: string | null): CanonicalRoleName | "" {
+  if (!roleName) return "";
+  const slug = roleName.toLowerCase().trim().replace(/[\s-]+/g, "_");
+  if (slug === "master" || slug === "super_admin") return "master";
+  if (slug === "organization_admin" || slug === "org_admin") return "organization_admin";
+  if (slug === "region_admin") return "region_admin";
+  if (slug === "depot_admin") return "depot_admin";
+  if (slug === "user") return "user";
+  return "";
+}
 
 export const getRoleLabel = (roleName?: string | null): string => {
   if (!roleName) return "—";
-  const lower = roleName.toLowerCase();
+  const lower = roleName.toLowerCase().trim();
   if (ROLE_LABELS[lower]) return ROLE_LABELS[lower];
-  if (lower === "master") return "Super Admin";
+  const canonical = normalizeRoleSlug(roleName);
+  if (canonical && ROLE_LABELS[canonical]) return ROLE_LABELS[canonical];
   return roleName
     .split("_")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useAuthStore } from "@/core/auth/authStore";
-import { isSuperAdmin } from "@/core/authorization/customerTier";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { usePremadeAudios } from "@/features/premadeAudios/hooks/usePremadeAudios";
 import { PremadeAudiosTable } from "./components/PremadeAudiosTable";
 import { PremadeAudioStudioDialog } from "./components/PremadeAudioStudioDialog";
@@ -27,8 +27,8 @@ import {
 } from "lucide-react";
 
 export function PremadeAudiosPage() {
-  const user = useAuthStore((state) => state.user);
-  const isSuper = isSuperAdmin(user);
+  const { can } = useAccess();
+  const canViewPremade = can(PERMISSIONS.PREMADE_AUDIOS_VIEW);
 
   const {
     filteredAudios,
@@ -51,8 +51,8 @@ export function PremadeAudiosPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState("");
 
-  // Super Admin security check
-  if (!isSuper) {
+  // Access check via Central Registry
+  if (!canViewPremade) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 p-12 text-center min-h-[400px]">
         <div className="h-12 w-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">

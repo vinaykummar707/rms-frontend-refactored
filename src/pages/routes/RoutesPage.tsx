@@ -4,8 +4,8 @@ import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
-import { useAuthStore } from "@/core/auth/authStore";
-import { useAuthorization } from "@/core/authorization/useAuthorization";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { routeCrud } from "@/features/routes/api/routeCrud";
@@ -65,7 +65,6 @@ export function RoutesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Stores and Auth Context
-  const user = useAuthStore((state) => state.user);
   const { selectedOrganization } = useOrganizationStore();
   const selectedRegion = useRegionStore(
     (state) => state.routesPageRegion ?? state.selectedRegion
@@ -78,26 +77,26 @@ export function RoutesPage() {
   const setRoutesPageDepot = useDepotStore((state) => state.setRoutesPageDepot);
 
   const {
+    user,
     routeAccess,
     isRegularCustomer: isRegular,
     isSuperAdmin: isSuper,
-  } = useAuthorization();
+    can,
+    scopeOf,
+  } = useAccess();
 
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const userRole = user?.role?.name?.toLowerCase() || "";
-  const isRegionOrDepotAdmin =
-    userRole === "region_admin" || userRole === "depot_admin";
-  const isDepotAdmin = userRole === "depot_admin";
-  const isGuest = userRole === "guest";
-  const canManage =
-    userRole === "region_admin" ||
-    userRole === "organization_admin" ||
-    userRole === "master" ||
-    userRole === "depot_admin";
+  const viewScope = scopeOf(PERMISSIONS.ROUTES_VIEW);
+  const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
+  const isDepotAdmin = viewScope === "depot";
+  const canManage = can(PERMISSIONS.ROUTES_MANAGE);
+  const canV1 = can(PERMISSIONS.ROUTES_V1);
+  const canV2 = can(PERMISSIONS.ROUTES_V2);
+  const canWifiTransfer = can(PERMISSIONS.ROUTES_WIFI_TRANSFER);
 
   // URL Deep Linking params
   const highlightRouteId =
@@ -421,13 +420,13 @@ export function RoutesPage() {
     const isV1 = route.version === "1.0";
 
     if (isV1) {
-      if (!routeAccess.hasV1Routes) {
+      if (!canV1) {
         notify.error("You do not have permission to edit V1 routes");
         return;
       }
       navigate(`/routes/create-v1/${activeOrgId}/${selectedDepot?.id}/${routeId}`);
     } else {
-      if (!routeAccess.hasV2Routes) {
+      if (!canV2) {
         notify.error("You do not have permission to edit V2 routes");
         return;
       }
@@ -551,11 +550,17 @@ export function RoutesPage() {
         organizationId: activeOrgId,
         depotId: selectedDepot?.id,
       });
-      await useWifiTransferStore.getState().loadPendingPackage();
-      useWifiTransferStore.getState().openDialog();
-      notify.success(
-        `Package prepared for Signboard Wi-Fi Transfer (${selectedRouteObjects.length} route(s))`
-      );
+      if (canWifiTransfer) {
+        await useWifiTransferStore.getState().loadPendingPackage();
+        useWifiTransferStore.getState().openDialog();
+        notify.success(
+          `Package prepared for Signboard Wi-Fi Transfer (${selectedRouteObjects.length} route(s))`
+        );
+      } else {
+        notify.success(
+          `Exported ${format.toUpperCase()} package (${selectedRouteObjects.length} route(s))`
+        );
+      }
     } catch (error: any) {
       notify.error(error?.message || `Export failed for ${format.toUpperCase()} format`);
     } finally {
@@ -612,7 +617,7 @@ export function RoutesPage() {
         {/* Right Side: Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {/* Signboard Wi-Fi Transfer Badge */}
-          <WifiTransferStatusBadge />
+          {canWifiTransfer && <WifiTransferStatusBadge />}
 
           {/* Refresh Button */}
           <Button
@@ -628,12 +633,12 @@ export function RoutesPage() {
             <span>Refresh</span>
           </Button>
 
-          {/* Add Route Buttons (Roles Restricted) */}
-          {canManage && !isGuest && (
+          {/* Add Route Buttons (Roles & Feature Toggle Restricted) */}
+          {canManage && (
             <>
-              {routeAccess.hasV1Routes && (
+              {canV1 && (
                 <Button
-                  variant={routeAccess.hasV2Routes ? "outline" : "default"}
+                  variant={canV2 ? "outline" : "default"}
                   size="sm"
                   onClick={handleAddV1Route}
                   disabled={!selectedDepot}
@@ -642,12 +647,12 @@ export function RoutesPage() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>
-                    {routeAccess.isV1Only ? "Add Route" : "V1 Add Route"}
+                    {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
                   </span>
                 </Button>
               )}
 
-              {routeAccess.hasV2Routes && (
+              {canV2 && (
                 <Button
                   size="sm"
                   onClick={handleAddV2Route}
@@ -657,7 +662,7 @@ export function RoutesPage() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>
-                    {routeAccess.isV2Only ? "Add Route" : "V2 Add Route"}
+                    {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
                   </span>
                 </Button>
               )}
@@ -682,7 +687,7 @@ export function RoutesPage() {
                 <span>Export ({selectedRouteIds.length})</span>
               </Button>
 
-              {canManage && !isGuest && (
+              {canManage && (
                 <Button
                   variant="destructive"
                   size="sm"
@@ -936,22 +941,22 @@ export function RoutesPage() {
             >
               Clear Search Filter
             </Button>
-          ) : canManage && !isGuest && selectedDepot ? (
+          ) : canManage && selectedDepot ? (
             <div className="flex items-center gap-2 mt-4">
-              {routeAccess.hasV1Routes && (
+              {canV1 && (
                 <Button
                   size="sm"
-                  variant={routeAccess.hasV2Routes ? "outline" : "default"}
+                  variant={canV2 ? "outline" : "default"}
                   onClick={handleAddV1Route}
                   className="text-xs font-semibold gap-1.5 shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>
-                    {routeAccess.isV1Only ? "Create Route" : "Create V1 Route"}
+                    {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
                   </span>
                 </Button>
               )}
-              {routeAccess.hasV2Routes && (
+              {canV2 && (
                 <Button
                   size="sm"
                   onClick={handleAddV2Route}
@@ -959,7 +964,7 @@ export function RoutesPage() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>
-                    {routeAccess.isV2Only ? "Create Route" : "Create V2 Route"}
+                    {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
                   </span>
                 </Button>
               )}
@@ -978,7 +983,7 @@ export function RoutesPage() {
           onDuplicate={handleDuplicateRoute}
           onReturn={handleReturnRoute}
           onDelete={handlePromptDeleteRoute}
-          isGuest={isGuest}
+          canManage={canManage}
           isLoading={isRoutesLoading}
         />
       )}
@@ -1085,7 +1090,7 @@ export function RoutesPage() {
       />
 
       {/* Signboard Wi-Fi Transfer Dialog */}
-      <WifiTransferDialog />
+      {canWifiTransfer && <WifiTransferDialog />}
     </div>
   );
 }

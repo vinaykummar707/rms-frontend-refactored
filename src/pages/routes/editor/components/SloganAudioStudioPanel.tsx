@@ -55,6 +55,7 @@ export interface SloganAudioStudioPanelProps {
   }) => void;
   onAudioDeleted: () => void;
   onOpenPremadePicker: () => void;
+  canUseTTS?: boolean;
 }
 
 export function SloganAudioStudioPanel({
@@ -70,6 +71,7 @@ export function SloganAudioStudioPanel({
   onAudioAttached,
   onAudioDeleted,
   onOpenPremadePicker,
+  canUseTTS = true,
 }: SloganAudioStudioPanelProps) {
   const [prevSlideLang, setPrevSlideLang] = useState(slideLanguage);
   const [ttsLanguage, setTtsLanguage] = useState<string>(() =>
@@ -252,8 +254,9 @@ export function SloganAudioStudioPanel({
         </div>
       )}
 
-      {/* Compact On-Demand Edge-TTS Generator Card */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2.5">
+      {/* Compact On-Demand Edge-TTS Generator Card (gated by tts_studio toggle) */}
+      {canUseTTS && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
@@ -374,7 +377,8 @@ export function SloganAudioStudioPanel({
             <span>{errorMsg}</span>
           </p>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,9 +1,9 @@
 import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { supabase, supabaseAuthHelper } from "@/integrations/supabase/client";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
-import { useAuthStore } from "@/core/auth/authStore";
 import { loggedUserCrud } from "@/features/users/api/userCrud";
 import { roleCrud } from "@/features/users/api/roleCrud";
 import { regionCrud } from "@/features/regions/api/regionCrud";
@@ -12,6 +12,9 @@ import { checkHierarchyUniqueness } from "@/features/users/services/userService"
 import { getUserDeleteImpactMessage } from "@/shared/utils/deleteImpact";
 import { canCreateUserOfRole } from "@/core/authorization/permissions";
 import { isSuperAdmin } from "@/core/authorization/customerTier";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
+import { fetchOrganizationFeatures } from "@/core/access/accessService";
 import { getRoleLabel } from "@/config/constants/roles";
 import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
@@ -102,22 +105,73 @@ const toNullableUuid = (val?: string | null): string | null => {
 };
 
 export function UsersPage() {
-  const loggedInUser = useAuthStore((state) => state.user);
+  const {
+    user: loggedInUser,
+    isSuperAdmin: isSuper,
+    can,
+    scopeOf,
+  } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
 
-  const activeOrgId =
-    selectedOrganization?.id || loggedInUser?.organization_id || loggedInUser?.organization?.id;
-  const activeOrgName =
-    selectedOrganization?.name || loggedInUser?.organization?.name || "Organization";
+  const activeOrg = selectedOrganization || loggedInUser?.organization || null;
+  const activeOrgId = activeOrg?.id || loggedInUser?.organization_id;
+  const activeOrgName = activeOrg?.name || "Organization";
 
-  const isSuper = isSuperAdmin(loggedInUser);
-  const userRole = loggedInUser?.role?.name?.toLowerCase() || "";
-  const canManage =
-    userRole === "region_admin" ||
-    userRole === "organization_admin" ||
-    userRole === "master" ||
-    userRole === "depot_admin";
+  const { data: liveOrgFeaturesData } = useQuery({
+    queryKey: ["access-registry-org-features", activeOrgId],
+    queryFn: () => fetchOrganizationFeatures(activeOrgId!),
+    enabled: Boolean(activeOrgId),
+  });
+
+  const liveOrgFeatureMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    if (liveOrgFeaturesData?.migrated) {
+      liveOrgFeaturesData.features.forEach((f) => map.set(f.feature_key, f.enabled));
+    }
+    return map;
+  }, [liveOrgFeaturesData]);
+
+  // Parent organization's module & route engine entitlements act as ceiling for STU users
+  const orgAllowsPIS = liveOrgFeatureMap.has("PIS")
+    ? Boolean(liveOrgFeatureMap.get("PIS"))
+    : isSuper && !activeOrg
+    ? true
+    : activeOrg
+    ? Boolean(activeOrg.PIS)
+    : true;
+  const orgAllowsPAS = liveOrgFeatureMap.has("PAS")
+    ? Boolean(liveOrgFeatureMap.get("PAS"))
+    : isSuper && !activeOrg
+    ? true
+    : activeOrg
+    ? Boolean(activeOrg.PAS)
+    : true;
+  const orgAllowsITMS = liveOrgFeatureMap.has("ITMS")
+    ? Boolean(liveOrgFeatureMap.get("ITMS"))
+    : isSuper && !activeOrg
+    ? true
+    : activeOrg
+    ? Boolean(activeOrg.ITMS)
+    : true;
+  const orgAllowsV1 =
+    orgAllowsPIS &&
+    (liveOrgFeatureMap.has("v1_routes")
+      ? Boolean(liveOrgFeatureMap.get("v1_routes"))
+      : activeOrg
+      ? Boolean(activeOrg.v1_routes)
+      : true);
+  const orgAllowsV2 =
+    orgAllowsPIS &&
+    (liveOrgFeatureMap.has("v2_routes")
+      ? Boolean(liveOrgFeatureMap.get("v2_routes"))
+      : activeOrg
+      ? activeOrg.v2_routes ?? true
+      : true);
+
+  // User Management is strictly restricted to master, organization_admin, and region_admin
+  const canManage = can(PERMISSIONS.USERS_MANAGE);
+  const usersViewScope = scopeOf(PERMISSIONS.USERS_VIEW);
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState("");
@@ -168,17 +222,14 @@ export function UsersPage() {
     { num: 2, title: "Transit Modules", icon: Sliders },
   ];
 
-  // Scoped User Query
+  // Scoped User Query (restricted by users.view scope: global / org / region)
   const userFilters = useMemo(() => {
     const f: Record<string, any> = {};
     if (isSuper) {
       if (selectedOrganization?.id) {
         f.organization_id = selectedOrganization.id;
       }
-    } else if (userRole === "depot_admin") {
-      const depotId = loggedInUser?.depot_id || loggedInUser?.depot?.id;
-      if (depotId) f.depot_id = depotId;
-    } else if (userRole === "region_admin") {
+    } else if (usersViewScope === "region") {
       const regionId = loggedInUser?.region_id || loggedInUser?.region?.id;
       if (regionId) f.region_id = regionId;
     } else {
@@ -186,7 +237,7 @@ export function UsersPage() {
       if (orgId) f.organization_id = orgId;
     }
     return f;
-  }, [isSuper, userRole, selectedOrganization?.id, loggedInUser, activeOrgId]);
+  }, [isSuper, usersViewScope, selectedOrganization?.id, loggedInUser, activeOrgId]);
 
   const shouldSkip = isSuper
     ? !selectedOrganization?.id
@@ -349,11 +400,14 @@ export function UsersPage() {
     setFormDepotId(userItem.depot_id || "");
     setFormDepotError("");
     setFormActive(Boolean(userItem.active));
-    setFormV1(Boolean(userItem.v1_routes));
-    setFormV2(Boolean(userItem.v2_routes));
-    setFormPIS(Boolean((userItem as any).PIS));
-    setFormPAS(Boolean((userItem as any).PAS));
-    setFormITMS(Boolean((userItem as any).ITMS));
+    const nextPIS = Boolean((userItem as any).PIS) && orgAllowsPIS;
+    const nextPAS = Boolean((userItem as any).PAS) && orgAllowsPAS;
+    const nextITMS = Boolean((userItem as any).ITMS) && orgAllowsITMS;
+    setFormPIS(nextPIS);
+    setFormPAS(nextPAS);
+    setFormITMS(nextITMS);
+    setFormV1(nextPIS && Boolean(userItem.v1_routes) && orgAllowsV1);
+    setFormV2(nextPIS && Boolean(userItem.v2_routes) && orgAllowsV2);
     setFormRouteEngineError("");
     setFormModuleError("");
     setIsFormOpen(true);
@@ -367,7 +421,6 @@ export function UsersPage() {
 
   const requiresRegion =
     selectedRoleName === "region_admin" ||
-    selectedRoleName === "area_admin" ||
     selectedRoleName === "depot_admin";
   const requiresDepot = selectedRoleName === "depot_admin";
 
@@ -536,6 +589,12 @@ export function UsersPage() {
     try {
       setIsSubmitting(true);
 
+      const clampedPIS = formPIS && orgAllowsPIS;
+      const clampedPAS = formPAS && orgAllowsPAS;
+      const clampedITMS = formITMS && orgAllowsITMS;
+      const clampedV1 = clampedPIS ? formV1 && orgAllowsV1 : false;
+      const clampedV2 = clampedPIS ? formV2 && orgAllowsV2 : false;
+
       const payload: Record<string, any> = {
         role_id: toNullableUuid(formRoleId)!,
         customer_type: "stu" as const,
@@ -543,11 +602,11 @@ export function UsersPage() {
         region_id: requiresRegion ? toNullableUuid(formRegionId) : null,
         depot_id: requiresDepot ? toNullableUuid(formDepotId) : null,
         active: formActive,
-        v1_routes: formV1,
-        v2_routes: formV2,
-        PIS: formPIS,
-        PAS: formPAS,
-        ITMS: formITMS,
+        v1_routes: clampedV1,
+        v2_routes: clampedV2,
+        PIS: clampedPIS,
+        PAS: clampedPAS,
+        ITMS: clampedITMS,
       };
 
       if (editingUser) {
@@ -604,11 +663,11 @@ export function UsersPage() {
             data: {
               organization_id: activeOrgId,
               customer_type: "stu",
-              v1_routes: formV1,
-              v2_routes: formV2,
-              PIS: formPIS,
-              PAS: formPAS,
-              ITMS: formITMS,
+              v1_routes: clampedV1,
+              v2_routes: clampedV2,
+              PIS: clampedPIS,
+              PAS: clampedPAS,
+              ITMS: clampedITMS,
             },
           },
         });
@@ -1331,12 +1390,11 @@ export function UsersPage() {
                       const selected = allRoles.find((r) => r.id === val)?.name?.toLowerCase();
                       if (
                         selected !== "region_admin" &&
-                        selected !== "area_admin" &&
                         selected !== "depot_admin"
                       ) {
                         setFormRegionId("");
                         setFormDepotId("");
-                      } else if (selected === "region_admin" || selected === "area_admin") {
+                      } else if (selected === "region_admin") {
                         setFormDepotId("");
                       }
                     }}
@@ -1498,14 +1556,17 @@ export function UsersPage() {
                   <div
                     role="checkbox"
                     aria-checked={formPIS}
-                    tabIndex={0}
+                    aria-disabled={!orgAllowsPIS}
+                    tabIndex={orgAllowsPIS ? 0 : -1}
                     onClick={() => {
+                      if (!orgAllowsPIS) return;
                       const nextPIS = !formPIS;
                       setFormPIS(nextPIS);
                       setFormRouteEngineError("");
                       if (formModuleError) setFormModuleError("");
                     }}
                     onKeyDown={(e) => {
+                      if (!orgAllowsPIS) return;
                       if (e.key === " " || e.key === "Enter") {
                         e.preventDefault();
                         const nextPIS = !formPIS;
@@ -1515,10 +1576,12 @@ export function UsersPage() {
                       }
                     }}
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                      formPIS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      !orgAllowsPIS
+                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        : formPIS
+                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
+                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1528,12 +1591,15 @@ export function UsersPage() {
                       </div>
                       <Checkbox
                         checked={formPIS}
+                        disabled={!orgAllowsPIS}
                         tabIndex={-1}
                         className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Passenger Information System & destination LED signs
+                      {orgAllowsPIS
+                        ? "Passenger Information System & destination LED signs"
+                        : "Not enabled on this organization"}
                     </p>
                   </div>
 
@@ -1541,12 +1607,15 @@ export function UsersPage() {
                   <div
                     role="checkbox"
                     aria-checked={formPAS}
-                    tabIndex={0}
+                    aria-disabled={!orgAllowsPAS}
+                    tabIndex={orgAllowsPAS ? 0 : -1}
                     onClick={() => {
+                      if (!orgAllowsPAS) return;
                       setFormPAS(!formPAS);
                       if (formModuleError) setFormModuleError("");
                     }}
                     onKeyDown={(e) => {
+                      if (!orgAllowsPAS) return;
                       if (e.key === " " || e.key === "Enter") {
                         e.preventDefault();
                         setFormPAS(!formPAS);
@@ -1554,10 +1623,12 @@ export function UsersPage() {
                       }
                     }}
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                      formPAS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      !orgAllowsPAS
+                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        : formPAS
+                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
+                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1567,12 +1638,15 @@ export function UsersPage() {
                       </div>
                       <Checkbox
                         checked={formPAS}
+                        disabled={!orgAllowsPAS}
                         tabIndex={-1}
                         className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Synthesized speech announcements & stop arrival chimes
+                      {orgAllowsPAS
+                        ? "Synthesized speech announcements & stop arrival chimes"
+                        : "Not enabled on this organization"}
                     </p>
                   </div>
 
@@ -1580,12 +1654,15 @@ export function UsersPage() {
                   <div
                     role="checkbox"
                     aria-checked={formITMS}
-                    tabIndex={0}
+                    aria-disabled={!orgAllowsITMS}
+                    tabIndex={orgAllowsITMS ? 0 : -1}
                     onClick={() => {
+                      if (!orgAllowsITMS) return;
                       setFormITMS(!formITMS);
                       if (formModuleError) setFormModuleError("");
                     }}
                     onKeyDown={(e) => {
+                      if (!orgAllowsITMS) return;
                       if (e.key === " " || e.key === "Enter") {
                         e.preventDefault();
                         setFormITMS(!formITMS);
@@ -1593,10 +1670,12 @@ export function UsersPage() {
                       }
                     }}
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                      formITMS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      !orgAllowsITMS
+                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        : formITMS
+                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
+                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1606,12 +1685,15 @@ export function UsersPage() {
                       </div>
                       <Checkbox
                         checked={formITMS}
+                        disabled={!orgAllowsITMS}
                         tabIndex={-1}
                         className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Real-time GPS telemetry & schedule compliance tracking
+                      {orgAllowsITMS
+                        ? "Real-time GPS telemetry & schedule compliance tracking"
+                        : "Not enabled on this organization"}
                     </p>
                   </div>
                 </div>
@@ -1640,8 +1722,10 @@ export function UsersPage() {
                       <div
                         role="checkbox"
                         aria-checked={formV2}
-                        tabIndex={0}
+                        aria-disabled={!orgAllowsV2}
+                        tabIndex={orgAllowsV2 ? 0 : -1}
                         onClick={() => {
+                          if (!orgAllowsV2) return;
                           const nextV2 = !formV2;
                           setFormV2(nextV2);
                           if (nextV2 || formV1) {
@@ -1653,6 +1737,7 @@ export function UsersPage() {
                           }
                         }}
                         onKeyDown={(e) => {
+                          if (!orgAllowsV2) return;
                           if (e.key === " " || e.key === "Enter") {
                             e.preventDefault();
                             const nextV2 = !formV2;
@@ -1667,12 +1752,14 @@ export function UsersPage() {
                           }
                         }}
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                          formV2
-                            ? "border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
+                          "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          !orgAllowsV2
+                            ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                            : formV2
+                            ? "cursor-pointer border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
                             : formRouteEngineError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                            ? "cursor-pointer border-destructive/60 bg-destructive/5 text-muted-foreground"
+                            : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1682,12 +1769,15 @@ export function UsersPage() {
                           </div>
                           <Checkbox
                             checked={formV2}
+                            disabled={!orgAllowsV2}
                             tabIndex={-1}
                             className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
                           />
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                          Multi-slide bilingual layouts & split-screen Unicode Kannada
+                          {orgAllowsV2
+                            ? "Multi-slide bilingual layouts & split-screen Unicode Kannada"
+                            : "Not enabled on this organization"}
                         </p>
                       </div>
 
@@ -1695,8 +1785,10 @@ export function UsersPage() {
                       <div
                         role="checkbox"
                         aria-checked={formV1}
-                        tabIndex={0}
+                        aria-disabled={!orgAllowsV1}
+                        tabIndex={orgAllowsV1 ? 0 : -1}
                         onClick={() => {
+                          if (!orgAllowsV1) return;
                           const nextV1 = !formV1;
                           setFormV1(nextV1);
                           if (nextV1 || formV2) {
@@ -1708,6 +1800,7 @@ export function UsersPage() {
                           }
                         }}
                         onKeyDown={(e) => {
+                          if (!orgAllowsV1) return;
                           if (e.key === " " || e.key === "Enter") {
                             e.preventDefault();
                             const nextV1 = !formV1;
@@ -1722,12 +1815,14 @@ export function UsersPage() {
                           }
                         }}
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                          formV1
-                            ? "border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
+                          "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          !orgAllowsV1
+                            ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                            : formV1
+                            ? "cursor-pointer border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
                             : formRouteEngineError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                            ? "cursor-pointer border-destructive/60 bg-destructive/5 text-muted-foreground"
+                            : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1737,12 +1832,15 @@ export function UsersPage() {
                           </div>
                           <Checkbox
                             checked={formV1}
+                            disabled={!orgAllowsV1}
                             tabIndex={-1}
                             className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
                           />
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                          Single destination scroll binary format (Firmware 1.x)
+                          {orgAllowsV1
+                            ? "Single destination scroll binary format (Firmware 1.x)"
+                            : "Not enabled on this organization"}
                         </p>
                       </div>
                     </div>

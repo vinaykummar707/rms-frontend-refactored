@@ -103,7 +103,8 @@ export interface StopsTableProps {
   onGenerateAudio?: (stop: IStopWithAudio) => void;
   onEdit: (stop: IStopWithAudio) => void;
   onDelete: (stop: IStopWithAudio) => void;
-  isGuest?: boolean;
+  canManage?: boolean;
+  canManageAudio?: boolean;
   className?: string;
   initialPageSize?: number;
   showPagination?: boolean;
@@ -124,7 +125,8 @@ export function StopsTable({
   onGenerateAudio,
   onEdit,
   onDelete,
-  isGuest = false,
+  canManage = true,
+  canManageAudio = true,
   className,
   initialPageSize = 10,
   showPagination = true,
@@ -395,7 +397,7 @@ export function StopsTable({
                             </Button>
                           </ActionTooltip>
 
-                          {!isGuest && (
+                          {canManage && canManageAudio && (
                             <>
                               <ActionTooltip content="Replace audio file (.mp3, .wav)" side="top">
                                 <Button
@@ -458,7 +460,7 @@ export function StopsTable({
                         </div>
                       ) : (
                         <div className="flex items-center justify-center gap-1.5">
-                          {!isGuest ? (
+                          {canManage && canManageAudio ? (
                             <>
                               <ActionTooltip content="Upload audio file (.mp3, .wav)" side="top">
                                 <Button
@@ -539,7 +541,7 @@ export function StopsTable({
 
                     {/* Actions Column (Secondary & Destructive Icon Buttons) */}
                     <TableCell className="w-[148px] min-w-[148px] pr-4 text-right py-2">
-                      {!isGuest && (
+                      {canManage && (
                         <div className="flex items-center justify-end gap-1.5">
                           <ActionTooltip content="Edit Stop" side="top">
                             <Button

@@ -1,42 +1,22 @@
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
-import { useAuthStore } from "@/core/auth/authStore";
 import { PROTECTED_ROUTES_METADATA } from "@/navigation/metadata";
-import { isSuperAdmin, isRegularCustomer } from "@/core/authorization/customerTier";
-import { hasUserFeature } from "@/core/authorization/featureFlags";
-import { ROLES } from "@/config/constants/roles";
+import { useAccess } from "@/core/access/useAccess";
+import { canAccessRole } from "@/core/authorization/permissions";
 
 export function HomeLayoutPlaceholder() {
   const { signOut } = useAuth();
-  const user = useAuthStore((state) => state.user);
+  const { user, accessProfile, can, hasFeature, isRegularCustomer: isRegular } = useAccess();
   const location = useLocation();
 
-  const userRole = user?.role?.name?.toLowerCase();
-  const isSuper = isSuperAdmin(user);
-  const isRegular = isRegularCustomer(user);
-
-  // Filter accessible routes for navigation bar
+  // Filter accessible routes for navigation bar via Central Registry
   const visibleRoutes = PROTECTED_ROUTES_METADATA.filter((route) => {
     if (!route.isNavMenu) return false;
-
-    const lowerRoles = route.roles.map((r) => r.toLowerCase());
-    let hasRole = false;
-    if (route.roles.length === 0) {
-      hasRole = true;
-    } else if (isSuper && lowerRoles.includes(ROLES.MASTER)) {
-      hasRole = true;
-    } else if (isRegular && (lowerRoles.includes(ROLES.USER) || lowerRoles.includes("regular"))) {
-      hasRole = true;
-    } else if (userRole && lowerRoles.includes(userRole)) {
-      hasRole = true;
-    }
-
-    if (!hasRole) return false;
-
+    if (route.permission) return can(route.permission);
+    if (!canAccessRole(user, route.roles, accessProfile)) return false;
     if (route.features.length > 0) {
-      return route.features.some((f) => hasUserFeature(user, f));
+      return route.features.some((f) => hasFeature(f));
     }
-
     return true;
   });
 

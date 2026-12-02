@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useAuthStore } from "@/core/auth/authStore";
-import { isSuperAdmin } from "@/core/authorization/customerTier";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { useStageAudios } from "@/features/stageAudios/hooks/useStageAudios";
 import { StageAudiosMatrixTable } from "./components/StageAudiosMatrixTable";
 import { StageAudioStudioDialog } from "./components/StageAudioStudioDialog";
@@ -26,8 +26,8 @@ import {
 } from "lucide-react";
 
 export function StageAudiosPage() {
-  const loggedInUser = useAuthStore((state) => state.user);
-  const isSuper = isSuperAdmin(loggedInUser);
+  const { user: loggedInUser, can } = useAccess();
+  const canViewStageAudios = can(PERMISSIONS.STAGE_AUDIOS_VIEW);
 
   const {
     matrixRows,
@@ -155,8 +155,8 @@ export function StageAudiosPage() {
     }
   };
 
-  // Guard for Super Admin
-  if (!isSuper) {
+  // Guard via Central Access Registry
+  if (!canViewStageAudios) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 p-12 text-center min-h-[400px]">
         <div className="h-12 w-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">

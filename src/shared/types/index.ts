@@ -2,6 +2,7 @@ export * from "./query";
 export * from "./organization";
 export * from "./region";
 export * from "./depot";
+export * from "./bus";
 export * from "./user";
 export * from "./route";
 export * from "./stop";

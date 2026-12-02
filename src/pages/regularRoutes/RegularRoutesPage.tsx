@@ -2,7 +2,8 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "cn";
 import { useAuthStore } from "@/core/auth/authStore";
-import { useAuthorization } from "@/core/authorization/useAuthorization";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { routeCrud } from "@/features/routes/api/routeCrud";
 import {
   createReturnRoute,
@@ -52,7 +53,12 @@ export function RegularRoutesPage() {
     routeAccess,
     isRegularCustomer: isRegular,
     isSuperAdmin: isSuper,
-  } = useAuthorization();
+    can,
+  } = useAccess();
+  const canManage = can(PERMISSIONS.REGULAR_ROUTES_MANAGE);
+  const canV1 = can(PERMISSIONS.ROUTES_V1);
+  const canV2 = can(PERMISSIONS.ROUTES_V2);
+  const canWifiTransfer = can(PERMISSIONS.ROUTES_WIFI_TRANSFER);
 
   const highlightRouteId =
     searchParams.get("highlightRouteId") || searchParams.get("routeId");
@@ -223,13 +229,13 @@ export function RegularRoutesPage() {
     const isV1 = route.version === "1.0";
 
     if (isV1) {
-      if (!routeAccess.hasV1Routes) {
+      if (!canV1) {
         notify.error("You do not have permission to edit V1 routes");
         return;
       }
       navigate(`/routes/create-v1/${routeId}`);
     } else {
-      if (!routeAccess.hasV2Routes) {
+      if (!canV2) {
         notify.error("You do not have permission to edit V2 routes");
         return;
       }
@@ -358,11 +364,17 @@ export function RegularRoutesPage() {
       await exportRoutes(selectedRouteObjects, format, {
         fileNamePrefix: "regular_routes",
       });
-      await useWifiTransferStore.getState().loadPendingPackage();
-      useWifiTransferStore.getState().openDialog();
-      notify.success(
-        `Package prepared for Signboard Wi-Fi Transfer (${selectedRouteObjects.length} route(s))`
-      );
+      if (canWifiTransfer) {
+        await useWifiTransferStore.getState().loadPendingPackage();
+        useWifiTransferStore.getState().openDialog();
+        notify.success(
+          `Package prepared for Signboard Wi-Fi Transfer (${selectedRouteObjects.length} route(s))`
+        );
+      } else {
+        notify.success(
+          `Exported ${format.toUpperCase()} package (${selectedRouteObjects.length} route(s))`
+        );
+      }
     } catch (error: any) {
       notify.error(error?.message || `Export failed for ${format.toUpperCase()} format`);
     } finally {
@@ -447,7 +459,7 @@ export function RegularRoutesPage() {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          <WifiTransferStatusBadge />
+          {canWifiTransfer && <WifiTransferStatusBadge />}
 
           <Button
             variant="outline"
@@ -462,21 +474,21 @@ export function RegularRoutesPage() {
             <span>Refresh</span>
           </Button>
 
-          {routeAccess.hasV1Routes && (
+          {canManage && canV1 && (
             <Button
-              variant={routeAccess.hasV2Routes ? "outline" : "default"}
+              variant={canV2 ? "outline" : "default"}
               size="sm"
               onClick={handleAddV1Route}
               className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>
-                {routeAccess.isV1Only ? "Add Route" : "V1 Add Route"}
+                {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
               </span>
             </Button>
           )}
 
-          {routeAccess.hasV2Routes && (
+          {canManage && canV2 && (
             <Button
               size="sm"
               onClick={handleAddV2Route}
@@ -484,7 +496,7 @@ export function RegularRoutesPage() {
             >
               <Plus className="h-3.5 w-3.5" />
               <span>
-                {routeAccess.isV2Only ? "Add Route" : "V2 Add Route"}
+                {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
               </span>
             </Button>
           )}
@@ -506,15 +518,17 @@ export function RegularRoutesPage() {
                 <span>Export ({selectedRouteIds.length})</span>
               </Button>
 
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setIsBulkDeleteOpen(true)}
-                className="h-9 gap-1.5 text-xs font-semibold"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete ({selectedRouteIds.length})</span>
-              </Button>
+              {canManage && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setIsBulkDeleteOpen(true)}
+                  className="h-9 gap-1.5 text-xs font-semibold"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete ({selectedRouteIds.length})</span>
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -593,33 +607,35 @@ export function RegularRoutesPage() {
               ? "You haven't created any standalone routes yet. Get started by creating your first route."
               : "No regular customer routes have been created on the system yet."}
           </p>
-          <div className="flex items-center gap-2 mt-4">
-            {routeAccess.hasV1Routes && (
-              <Button
-                size="sm"
-                variant={routeAccess.hasV2Routes ? "outline" : "default"}
-                onClick={handleAddV1Route}
-                className="text-xs font-semibold gap-1.5 shadow-xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>
-                  {routeAccess.isV1Only ? "Create Route" : "Create V1 Route"}
-                </span>
-              </Button>
-            )}
-            {routeAccess.hasV2Routes && (
-              <Button
-                size="sm"
-                onClick={handleAddV2Route}
-                className="text-xs font-semibold gap-1.5 shadow-xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>
-                  {routeAccess.isV2Only ? "Create Route" : "Create V2 Route"}
-                </span>
-              </Button>
-            )}
-          </div>
+          {canManage && (
+            <div className="flex items-center gap-2 mt-4">
+              {canV1 && (
+                <Button
+                  size="sm"
+                  variant={canV2 ? "outline" : "default"}
+                  onClick={handleAddV1Route}
+                  className="text-xs font-semibold gap-1.5 shadow-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
+                  </span>
+                </Button>
+              )}
+              {canV2 && (
+                <Button
+                  size="sm"
+                  onClick={handleAddV2Route}
+                  className="text-xs font-semibold gap-1.5 shadow-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
+                  </span>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       ) : filteredRoutes.length === 0 && !isRoutesLoading ? (
         /* No Matching Search Results */
@@ -658,7 +674,7 @@ export function RegularRoutesPage() {
           onDuplicate={handleDuplicateRoute}
           onReturn={handleReturnRoute}
           onDelete={handlePromptDeleteRoute}
-          isGuest={false}
+          canManage={canManage}
           isLoading={isRoutesLoading}
         />
       )}
@@ -765,7 +781,7 @@ export function RegularRoutesPage() {
       />
 
       {/* Signboard Wi-Fi Transfer Dialog */}
-      <WifiTransferDialog />
+      {canWifiTransfer && <WifiTransferDialog />}
     </div>
   );
 }

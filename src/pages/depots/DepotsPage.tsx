@@ -4,7 +4,6 @@ import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
-import { useAuthStore } from "@/core/auth/authStore";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import {
@@ -60,8 +59,11 @@ import {
   Box,
 } from "lucide-react";
 
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
+
 export function DepotsPage() {
-  const user = useAuthStore((state) => state.user);
+  const { user, can, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore(
@@ -74,13 +76,9 @@ export function DepotsPage() {
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const userRole = user?.role?.name?.toLowerCase() || "";
-  const isRegionOrDepotAdmin =
-    userRole === "region_admin" || userRole === "depot_admin";
-  const canManage =
-    userRole === "region_admin" ||
-    userRole === "organization_admin" ||
-    userRole === "master";
+  const viewScope = scopeOf(PERMISSIONS.DEPOTS_VIEW);
+  const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
+  const canManage = can(PERMISSIONS.DEPOTS_MANAGE);
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState("");

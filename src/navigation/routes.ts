@@ -11,8 +11,8 @@ export const ROUTES = {
   ORGANIZATIONS: "/home/organizations",
   REGIONS: "/home/regions",
   DEPOTS: "/home/depots",
+  BUSES: "/home/buses",
   USERS: "/home/users",
-  GUESTS: "/home/guests",
   ROLES: "/home/roles",
   FONTS: "/home/fonts",
   REGULAR_ROUTES: "/home/regular-routes",
@@ -24,7 +24,7 @@ export const ROUTES = {
   STAGE_AUDIOS: "/home/stage-audios",
   SETTINGS: "/home/settings",
   UTILITY: "/home/utility",
-  FONT_CONFIGURATION: "/home/font-configuration",
+  FONT_CONFIGURATION: "/home/fonts",
 
   // Route Creation (V2 - Regular & STU Customers)
   ROUTES_CREATE_V2: "/routes/create",

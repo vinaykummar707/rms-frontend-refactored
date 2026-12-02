@@ -105,9 +105,8 @@ import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
-import { useAuthStore } from "@/core/auth/authStore";
 import { useAuthorization } from "@/core/authorization/useAuthorization";
-import { isSuperAdmin } from "@/core/authorization/customerTier";
+import { FEATURES, PERMISSIONS } from "@/core/access/registry";
 import { Controller, type SubmitHandler, useFormContext } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -334,17 +333,42 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const { depotId } = useParams<{ areaId?: string; depotId?: string; routeId?: string }>();
     const { selectedOrganization } = useOrganizationStore();
     const selectedDepot = useDepotStore((state) => state.selectedDepot);
-    const loggedUser = useAuthStore((state) => state.user);
-    const isMasterUser = isSuperAdmin(loggedUser);
-    const { isSuperAdmin: checkSuperAdmin, canAccessModule, canAccessRole } = useAuthorization();
+    const {
+      isSuperAdmin: checkSuperAdmin,
+      can,
+      canAccessModule,
+      hasFeature,
+    } = useAuthorization();
+    const isMasterUser = checkSuperAdmin;
+
+    const canUsePAS = useMemo(
+      () => checkSuperAdmin || canAccessModule("PAS"),
+      [checkSuperAdmin, canAccessModule]
+    );
+    const canUseTTS = useMemo(
+      () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.TTS_STUDIO)),
+      [checkSuperAdmin, canUsePAS, hasFeature]
+    );
+    const canUseStopSimulator = useMemo(
+      () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.STOP_SIMULATOR)),
+      [checkSuperAdmin, canUsePAS, hasFeature]
+    );
+    const visibleInternalSubTabs = useMemo(
+      () =>
+        INTERNAL_SUB_TABS.filter((sub) =>
+          sub.id === "stops" ? canUseStopSimulator : true
+        ),
+      [canUseStopSimulator]
+    );
 
     const canSelectStops = useMemo(() => {
       return (
         checkSuperAdmin ||
         canAccessModule("PAS") ||
-        canAccessRole(["master", "organization_admin", "region_admin", "depot_admin"])
+        can(PERMISSIONS.STOPS_VIEW) ||
+        can(PERMISSIONS.ROUTES_MANAGE)
       );
-    }, [checkSuperAdmin, canAccessModule, canAccessRole]);
+    }, [checkSuperAdmin, canAccessModule, can]);
 
     const isPISOnly = useMemo(() => {
       return !checkSuperAdmin && canAccessModule("PIS") && !canAccessModule("PAS");
@@ -446,7 +470,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     // IN BUS Sub-Tabs & Stop Announcement Simulator State
     const [internalSubTab, setInternalSubTab] = useState<InternalSubTab>("route");
-    const isInternalStopsMode = selectedTab === Tab.INTERNAL && internalSubTab === "stops";
+    const isInternalStopsMode =
+      selectedTab === Tab.INTERNAL &&
+      internalSubTab === "stops" &&
+      canUseStopSimulator;
     const [simStopId, setSimStopId] = useState<string>("");
     const [simStage, setSimStage] = useState<"none" | "current" | "next" | "arriving">("none");
     const [simLanguage, setSimLanguage] = useState<string>("");
@@ -3906,10 +3933,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       </div>
                     </details>
 
-                    {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL) */}
-                    {selectedTab === Tab.INTERNAL && currentSimulation?.type === "slogan" && (
-                      <SloganAudioStudioPanel
-                        key={`slogan-audio-${safeSimulationIndex}`}
+                    {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL, gated by PAS module) */}
+                    {canUsePAS &&
+                      selectedTab === Tab.INTERNAL &&
+                      currentSimulation?.type === "slogan" && (
+                        <SloganAudioStudioPanel
+                          key={`slogan-audio-${safeSimulationIndex}`}
+                          canUseTTS={canUseTTS}
                         slideText={currentText}
                         slideLanguage={currentLanguage}
                         audioFileUrl={currentSimulation.audioFileUrl}
@@ -4068,7 +4098,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     }}
                   >
                     <TabsList>
-                      {INTERNAL_SUB_TABS.map((sub) => (
+                      {visibleInternalSubTabs.map((sub) => (
                         <TabsTrigger key={sub.id} value={sub.id} className="text-xs px-3">
                           {sub.label}
                         </TabsTrigger>
@@ -4194,15 +4224,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <span>Special Message</span>
                           </DropdownMenuItem>
                         )}
-                        {selectedTab === Tab.INTERNAL && internalSubTab === "special_messages" && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
-                              <FileAudio className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span> Premade Audios</span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
+                        {canUsePAS &&
+                          selectedTab === Tab.INTERNAL &&
+                          internalSubTab === "special_messages" && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
+                                <FileAudio className="h-3.5 w-3.5 text-primary mr-2" />
+                                <span> Premade Audios</span>
+                              </DropdownMenuItem>
+                            </>
+                          )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -4750,17 +4782,19 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             )}
           </div>
 
-          {/* Premade Audios Picker Modal (Tab.INTERNAL) */}
-          <PremadeAudioPickerDialog
-            open={isPremadePickerOpen}
-            onOpenChange={setIsPremadePickerOpen}
-            audios={premadeAudios}
-            isLoading={isLoadingPremadeAudios}
-            existingAudioUrls={(simulations || [])
-              .map((s) => s.audioFileUrl)
-              .filter((u): u is string => Boolean(u))}
-            onAddPremadeAudio={handleAddPremadeSlide}
-          />
+          {/* Premade Audios Picker Modal (Tab.INTERNAL, gated by PAS) */}
+          {canUsePAS && (
+            <PremadeAudioPickerDialog
+              open={isPremadePickerOpen}
+              onOpenChange={setIsPremadePickerOpen}
+              audios={premadeAudios}
+              isLoading={isLoadingPremadeAudios}
+              existingAudioUrls={(simulations || [])
+                .map((s) => s.audioFileUrl)
+                .filter((u): u is string => Boolean(u))}
+              onAddPremadeAudio={handleAddPremadeSlide}
+            />
+          )}
 
           {/* Confirmation Dialog on Unsaved Exit */}
           <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>

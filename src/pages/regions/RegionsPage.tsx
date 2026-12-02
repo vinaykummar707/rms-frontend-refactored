@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
-import { useAuthStore } from "@/core/auth/authStore";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import {
   checkRegionNameDuplicate,
@@ -49,8 +48,11 @@ import {
   Warehouse,
 } from "lucide-react";
 
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
+
 export function RegionsPage() {
-  const user = useAuthStore((state) => state.user);
+  const { user, can, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedRegion, setSelectedRegion } = useRegionStore();
 
@@ -59,8 +61,9 @@ export function RegionsPage() {
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const userRole = user?.role?.name?.toLowerCase() || "";
-  const canManage = userRole === "organization_admin" || userRole === "master";
+  const canManage = can(PERMISSIONS.REGIONS_MANAGE);
+  const viewScope = scopeOf(PERMISSIONS.REGIONS_VIEW);
+  const assignedRegionId = user?.region?.id || user?.region_id;
 
   // Search state
   const [searchTerm, setSearchTerm] = useState("");
@@ -125,11 +128,15 @@ export function RegionsPage() {
     return map;
   }, [depotsData]);
 
-  // Sorted and filtered regions
+  // Sorted and filtered regions (respects region-level read scope)
   const rawRegions = useMemo(() => {
     const list = (regionsData?.data as IRegion[]) || [];
-    return sortByLatestCreated(list);
-  }, [regionsData]);
+    const scoped =
+      viewScope === "region" && assignedRegionId
+        ? list.filter((r) => r.id === assignedRegionId)
+        : list;
+    return sortByLatestCreated(scoped);
+  }, [regionsData, viewScope, assignedRegionId]);
 
   const filteredRegions = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();

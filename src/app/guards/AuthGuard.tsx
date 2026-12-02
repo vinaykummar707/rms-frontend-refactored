@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuthStore } from "@/core/auth/authStore";
-import { supabase } from "@/integrations/supabase/client";
+import { validateCurrentSession } from "@/core/auth/authService";
 import { notify } from "@/core/notifications/notificationService";
 import { ROUTES } from "@/navigation/routes";
 
@@ -27,38 +27,14 @@ export function AuthGuard({ children }: AuthGuardProps) {
       }
 
       try {
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
-
+        const result = await validateCurrentSession();
         if (!isMounted) return;
 
-        if (sessionError || !session?.user) {
+        if (!result.isValid) {
+          notify.error("Your session is invalid or inactive. Please sign in again.");
           logout();
           setIsSessionValid(false);
-          setIsValidating(false);
           return;
-        }
-
-        // Verify account is still active in public.users
-        if (user.id) {
-          const { data: dbUser, error: dbError } = await supabase
-            .from("users")
-            .select("active")
-            .eq("id", user.id)
-            .maybeSingle();
-
-          if (!isMounted) return;
-
-          if (!dbError && dbUser && !dbUser.active) {
-            notify.error("Your account is inactive. Please contact your administrator.");
-            await supabase.auth.signOut();
-            logout();
-            setIsSessionValid(false);
-            setIsValidating(false);
-            return;
-          }
         }
 
         setIsSessionValid(true);

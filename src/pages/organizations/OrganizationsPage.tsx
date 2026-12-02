@@ -55,8 +55,18 @@ import {
   Airplay,
 } from "lucide-react";
 import type { IOrganization } from "@/shared/types/organization";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
+import {
+  fetchOrganizationFeatures,
+  upsertOrganizationFeature,
+} from "@/core/access/accessService";
+import { refreshCurrentAccessProfile } from "@/core/auth/authService";
 
 export function OrganizationsPage() {
+  const { can } = useAccess();
+  const canManage = can(PERMISSIONS.ORGANIZATIONS_MANAGE);
+
   const {
     organizations,
     isLoading,
@@ -97,6 +107,10 @@ export function OrganizationsPage() {
   const [editITMS, setEditITMS] = useState(false);
   const [editV1, setEditV1] = useState(false);
   const [editV2, setEditV2] = useState(true);
+  const [editWifiTransfer, setEditWifiTransfer] = useState(true);
+  const [editTtsStudio, setEditTtsStudio] = useState(false);
+  const [editStopSimulator, setEditStopSimulator] = useState(false);
+  const [editFontConfig, setEditFontConfig] = useState(false);
 
   const filteredOrgs = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
@@ -175,7 +189,7 @@ export function OrganizationsPage() {
   };
 
   // Open Edit Dialog
-  const handleOpenEdit = (org: IOrganization) => {
+  const handleOpenEdit = async (org: IOrganization) => {
     setEditingOrg(org);
     setEditNameError("");
     setEditEmailError("");
@@ -191,6 +205,23 @@ export function OrganizationsPage() {
     setEditITMS(Boolean(org.ITMS));
     setEditV1(Boolean(org.v1_routes));
     setEditV2(Boolean(org.v2_routes ?? true));
+    setEditWifiTransfer(Boolean(org.PIS));
+    setEditTtsStudio(Boolean(org.PAS));
+    setEditStopSimulator(Boolean(org.PAS));
+    setEditFontConfig(false);
+
+    try {
+      const res = await fetchOrganizationFeatures(org.id);
+      if (res.migrated && res.features.length > 0) {
+        const fMap = new Map(res.features.map((f) => [f.feature_key, f.enabled]));
+        setEditWifiTransfer(fMap.get("wifi_transfer") ?? Boolean(org.PIS));
+        setEditTtsStudio(fMap.get("tts_studio") ?? Boolean(org.PAS));
+        setEditStopSimulator(fMap.get("stop_simulator") ?? Boolean(org.PAS));
+        setEditFontConfig(fMap.get("font_configuration") ?? false);
+      }
+    } catch {
+      // Fallback already populated from org modules
+    }
   };
 
   // Submit Update
@@ -294,6 +325,30 @@ export function OrganizationsPage() {
         },
       });
 
+      await Promise.allSettled([
+        upsertOrganizationFeature({
+          organizationId: editingOrg.id,
+          featureKey: "wifi_transfer",
+          enabled: editPIS ? editWifiTransfer : false,
+        }),
+        upsertOrganizationFeature({
+          organizationId: editingOrg.id,
+          featureKey: "tts_studio",
+          enabled: editPAS ? editTtsStudio : false,
+        }),
+        upsertOrganizationFeature({
+          organizationId: editingOrg.id,
+          featureKey: "stop_simulator",
+          enabled: editPAS ? editStopSimulator : false,
+        }),
+        upsertOrganizationFeature({
+          organizationId: editingOrg.id,
+          featureKey: "font_configuration",
+          enabled: editFontConfig,
+        }),
+      ]);
+
+      await refreshCurrentAccessProfile();
       notify.success("Organization updated successfully", `Saved changes for "${trimmedName}"`);
       setEditingOrg(null);
       refetch();
@@ -387,14 +442,16 @@ export function OrganizationsPage() {
 
         {/* Action Controls: Create Organization & Refresh */}
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => setIsOnboardOpen(true)}
-            className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Create Organization</span>
-          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              onClick={() => setIsOnboardOpen(true)}
+              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Create Organization</span>
+            </Button>
+          )}
 
           <Button
             variant="outline"
@@ -513,12 +570,17 @@ export function OrganizationsPage() {
                       {/* Active Status Interactive Switch */}
                       <div
                         className="flex items-center gap-1.5 shrink-0 mt-0.5"
-                        title={`Click to ${org.active ? "suspend" : "activate"} ${org.name}`}
+                        title={
+                          canManage
+                            ? `Click to ${org.active ? "suspend" : "activate"} ${org.name}`
+                            : `${org.name} status`
+                        }
                       >
                         <span
-                          onClick={() => setStatusConfirmOrg(org)}
+                          onClick={() => canManage && setStatusConfirmOrg(org)}
                           className={cn(
-                            "text-[10px] font-semibold cursor-pointer select-none transition-colors",
+                            "text-[10px] font-semibold select-none transition-colors",
+                            canManage ? "cursor-pointer" : "cursor-default",
                             org.active
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-muted-foreground"
@@ -529,7 +591,8 @@ export function OrganizationsPage() {
                         <Switch
                           size="sm"
                           checked={Boolean(org.active)}
-                          onCheckedChange={() => setStatusConfirmOrg(org)}
+                          disabled={!canManage}
+                          onCheckedChange={() => canManage && setStatusConfirmOrg(org)}
                           aria-label={`Toggle status for ${org.name}`}
                           className="cursor-pointer data-checked:bg-emerald-600 dark:data-checked:bg-emerald-600"
                         />
@@ -604,27 +667,29 @@ export function OrganizationsPage() {
                 </div>
 
                 {/* Card Footer: CRUD Operations (Edit & Delete) */}
-                <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenEdit(org)}
-                    className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
-                  >
-                    <Pencil className="h-3 w-3 text-muted-foreground" />
-                    <span>Edit</span>
-                  </Button>
+                {canManage && (
+                  <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenEdit(org)}
+                      className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
+                    >
+                      <Pencil className="h-3 w-3 text-muted-foreground" />
+                      <span>Edit</span>
+                    </Button>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeletingOrg(org)}
-                    className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Delete</span>
-                  </Button>
-                </CardFooter>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeletingOrg(org)}
+                      className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Delete</span>
+                    </Button>
+                  </CardFooter>
+                )}
               </Card>
             );
           })}
@@ -1030,6 +1095,65 @@ export function OrganizationsPage() {
                     )}
                   </div>
                 )}
+
+                {/* Feature Toggles (Add-ons) */}
+                <div className="space-y-2 pt-2 border-t border-border/70">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Feature Toggles
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                      <div className="pr-2">
+                        <div className="text-xs font-semibold text-foreground">Wi-Fi Board Transfer</div>
+                        <div className="text-[10px] text-muted-foreground">Requires PIS Displays</div>
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={editPIS && editWifiTransfer}
+                        disabled={!editPIS}
+                        onCheckedChange={setEditWifiTransfer}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                      <div className="pr-2">
+                        <div className="text-xs font-semibold text-foreground">Edge-TTS Studio</div>
+                        <div className="text-[10px] text-muted-foreground">Requires PAS Audio</div>
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={editPAS && editTtsStudio}
+                        disabled={!editPAS}
+                        onCheckedChange={setEditTtsStudio}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                      <div className="pr-2">
+                        <div className="text-xs font-semibold text-foreground">Stop Simulator</div>
+                        <div className="text-[10px] text-muted-foreground">Requires PAS Audio</div>
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={editPAS && editStopSimulator}
+                        disabled={!editPAS}
+                        onCheckedChange={setEditStopSimulator}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                      <div className="pr-2">
+                        <div className="text-xs font-semibold text-foreground">Font Configuration</div>
+                        <div className="text-[10px] text-muted-foreground">Custom bitmap glyphs</div>
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={editFontConfig}
+                        onCheckedChange={setEditFontConfig}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Dialog Footer */}

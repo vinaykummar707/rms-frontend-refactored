@@ -4,7 +4,8 @@ import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
-import { useAuthStore } from "@/core/auth/authStore";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { useStops } from "@/features/stops/hooks/useStops";
@@ -48,7 +49,7 @@ import {
 } from "lucide-react";
 
 export function StopsPage() {
-  const user = useAuthStore((state) => state.user);
+  const { user, can, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
@@ -59,16 +60,11 @@ export function StopsPage() {
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const userRole = user?.role?.name?.toLowerCase() || "";
-  const isRegionOrDepotAdmin =
-    userRole === "region_admin" || userRole === "depot_admin";
-  const isDepotAdmin = userRole === "depot_admin";
-  const isGuest = userRole === "guest";
-  const canManage =
-    userRole === "region_admin" ||
-    userRole === "organization_admin" ||
-    userRole === "master" ||
-    userRole === "depot_admin";
+  const viewScope = scopeOf(PERMISSIONS.STOPS_VIEW);
+  const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
+  const isDepotAdmin = viewScope === "depot";
+  const canManage = can(PERMISSIONS.STOPS_MANAGE);
+  const canManageAudio = can(PERMISSIONS.STOPS_AUDIO);
 
   const userRegionId = user?.region?.id || (user as any)?.region_id;
   const userDepotId = user?.depot?.id || (user as any)?.depot_id;
@@ -516,30 +512,32 @@ export function StopsPage() {
         {/* Right Side: Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {/* Export Audios Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportStopAudios}
-            disabled={isExportingAudios || isRefreshing || stopsWithAudioCount === 0}
-            className="h-9 gap-1.5 text-xs font-semibold shadow-2xs"
-            title={
-              stopsWithAudioCount === 0
-                ? "No stop audio recordings available to export"
-                : "Download all stop audio files for this depot as a ZIP archive"
-            }
-          >
-            {isExportingAudios ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Exporting ({exportAudiosProgress})...</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-3.5 w-3.5" />
-                <span>Export Audios ({stopsWithAudioCount})</span>
-              </>
-            )}
-          </Button>
+          {canManageAudio && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportStopAudios}
+              disabled={isExportingAudios || isRefreshing || stopsWithAudioCount === 0}
+              className="h-9 gap-1.5 text-xs font-semibold shadow-2xs"
+              title={
+                stopsWithAudioCount === 0
+                  ? "No stop audio recordings available to export"
+                  : "Download all stop audio files for this depot as a ZIP archive"
+              }
+            >
+              {isExportingAudios ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Exporting ({exportAudiosProgress})...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export Audios ({stopsWithAudioCount})</span>
+                </>
+              )}
+            </Button>
+          )}
 
           {/* Refresh Button */}
           <Button
@@ -556,7 +554,7 @@ export function StopsPage() {
           </Button>
 
           {/* Add Stop Button */}
-          {canManage && !isGuest && (
+          {canManage && (
             <Button
               size="sm"
               onClick={() => {
@@ -573,7 +571,7 @@ export function StopsPage() {
           )}
 
           {/* Bulk Action Buttons (When rows are selected) */}
-          {selectedStopIds.length > 0 && canManage && !isGuest && (
+          {selectedStopIds.length > 0 && canManage && (
             <Button
               variant="destructive"
               size="sm"
@@ -677,7 +675,7 @@ export function StopsPage() {
             <strong className="text-foreground">{selectedDepot.name}</strong> yet.
             Create your first stop to set up coordinates and announcement audio.
           </p>
-          {canManage && !isGuest && (
+          {canManage && (
             <Button
               size="sm"
               onClick={() => {
@@ -714,7 +712,8 @@ export function StopsPage() {
           onDelete={(stop) => {
             setDeletingStop(stop);
           }}
-          isGuest={isGuest}
+          canManage={canManage}
+          canManageAudio={canManageAudio}
         />
       )}
 
@@ -734,6 +733,7 @@ export function StopsPage() {
           stop={editingStop}
           depotId={selectedDepot.id}
           organizationId={activeOrgId}
+          canManageAudio={canManageAudio}
           onSave={async (payload, audioFile, deleteExistingAudio, existingAudio) => {
             if (editingStop) {
               await handleUpdate(

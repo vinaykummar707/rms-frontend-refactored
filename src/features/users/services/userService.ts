@@ -73,7 +73,7 @@ export async function checkHierarchyUniqueness(
   }
 
   if (
-    (lowerRole === "region_admin" || lowerRole === "area_admin") &&
+    lowerRole === "region_admin" &&
     targetScope.regionId
   ) {
     let query = supabase

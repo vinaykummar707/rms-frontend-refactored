@@ -1,0 +1,82 @@
+import { z } from "zod";
+
+export const IPV4_REGEX =
+  /^(25[0-5]|2[0-4]\d|[01]?\d\d?)(\.(25[0-5]|2[0-4]\d|[01]?\d\d?)){3}$/;
+
+export function normalizeRegistrationNumber(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+export function isValidIpv4(value: string): boolean {
+  return IPV4_REGEX.test(value.trim());
+}
+
+export const busCameraSchema = z.object({
+  id: z.string().optional(),
+  camera_ip: z
+    .string()
+    .trim()
+    .min(1, "Camera IP address is required")
+    .refine((val) => isValidIpv4(val), "Enter a valid IPv4 address (e.g. 192.168.1.50)"),
+  label: z
+    .string()
+    .trim()
+    .max(60, "Label must be 60 characters or less")
+    .optional()
+    .nullable(),
+  serial_number: z
+    .string()
+    .trim()
+    .max(80, "Serial number must be 80 characters or less")
+    .optional()
+    .nullable(),
+  maker: z
+    .string()
+    .trim()
+    .max(80, "Maker must be 80 characters or less")
+    .optional()
+    .nullable(),
+  display_order: z.number().int().nonnegative().optional(),
+});
+
+export const busSchema = z
+  .object({
+    organization_id: z.string().min(1, "Organization is required"),
+    region_id: z.string().min(1, "Region is required"),
+    depot_id: z.string().min(1, "Depot is required"),
+    registration_number: z
+      .string()
+      .trim()
+      .min(2, "Registration number must be at least 2 characters")
+      .max(30, "Registration number must be 30 characters or less"),
+    wifi_ip: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .refine(
+        (val) => !val || isValidIpv4(val),
+        "Enter a valid IPv4 address (e.g. 192.168.4.1)"
+      ),
+    active: z.boolean().default(true),
+    cameras: z.array(busCameraSchema).default([]),
+  })
+  .superRefine((data, ctx) => {
+    const seen = new Map<string, number>();
+    data.cameras.forEach((cam, idx) => {
+      const ip = cam.camera_ip.trim();
+      if (!ip) return;
+      if (seen.has(ip)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["cameras", idx, "camera_ip"],
+          message: `Duplicate camera IP "${ip}" on the same bus`,
+        });
+      } else {
+        seen.set(ip, idx);
+      }
+    });
+  });
+
+export type BusCameraFormValues = z.infer<typeof busCameraSchema>;
+export type BusFormValues = z.infer<typeof busSchema>;

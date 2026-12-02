@@ -18,10 +18,16 @@ const countActive = async (
   return count ?? 0;
 };
 
+const pluralizeImpactLabel = (n: number, label: string): string => {
+  if (n === 1) return `${n} ${label}`;
+  if (label === "bus") return `${n} buses`;
+  return `${n} ${label}s`;
+};
+
 const confirmWithImpact = (item: string, counts: [number, string][]): boolean => {
   const summary = counts
     .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}${n === 1 ? "" : "s"}`)
+    .map(([n, label]) => pluralizeImpactLabel(n, label))
     .join(", ");
 
   return confirm(
@@ -37,20 +43,22 @@ export async function getRegionDeleteImpactMessage(regionId: string): Promise<st
     .select("id")
     .eq("region_id", regionId);
   const depotIds = (data ?? []).map((d: { id: string }) => d.id);
-  const [routes, stops, users] = await Promise.all([
+  const [routes, stops, buses, users] = await Promise.all([
     countActive("routes", "depot_id", depotIds),
     countActive("stops", "depot_id", depotIds),
+    countActive("buses", "depot_id", depotIds),
     countActive("users", "region_id", [regionId]),
   ]);
   const counts: [number, string][] = [
     [depotIds.length, "depot"],
     [routes, "route"],
     [stops, "stop"],
+    [buses, "bus"],
     [users, "user"],
   ];
   const summary = counts
     .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}${n === 1 ? "" : "s"}`)
+    .map(([n, label]) => pluralizeImpactLabel(n, label))
     .join(", ");
   return summary
     ? `Deleting this region will also affect its associated ${summary}. This action cannot be undone.`
@@ -58,19 +66,21 @@ export async function getRegionDeleteImpactMessage(regionId: string): Promise<st
 }
 
 export async function getDepotDeleteImpactMessage(depotId: string): Promise<string> {
-  const [routes, stops, users] = await Promise.all([
+  const [routes, stops, buses, users] = await Promise.all([
     countActive("routes", "depot_id", [depotId]),
     countActive("stops", "depot_id", [depotId]),
+    countActive("buses", "depot_id", [depotId]),
     countActive("users", "depot_id", [depotId]),
   ]);
   const counts: [number, string][] = [
     [routes, "route"],
     [stops, "stop"],
+    [buses, "bus"],
     [users, "user"],
   ];
   const summary = counts
     .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}${n === 1 ? "" : "s"}`)
+    .map(([n, label]) => pluralizeImpactLabel(n, label))
     .join(", ");
   return summary
     ? `Deleting this depot will also affect its associated ${summary}. This action cannot be undone.`
@@ -83,28 +93,32 @@ export async function confirmRegionDelete(regionId: string): Promise<boolean> {
     .select("id")
     .eq("region_id", regionId);
   const depotIds = (data ?? []).map((d: { id: string }) => d.id);
-  const [routes, stops, users] = await Promise.all([
+  const [routes, stops, buses, users] = await Promise.all([
     countActive("routes", "depot_id", depotIds),
     countActive("stops", "depot_id", depotIds),
+    countActive("buses", "depot_id", depotIds),
     countActive("users", "region_id", [regionId]),
   ]);
   return confirmWithImpact("region", [
     [depotIds.length, "depot"],
     [routes, "route"],
     [stops, "stop"],
+    [buses, "bus"],
     [users, "user"],
   ]);
 }
 
 export async function confirmDepotDelete(depotId: string): Promise<boolean> {
-  const [routes, stops, users] = await Promise.all([
+  const [routes, stops, buses, users] = await Promise.all([
     countActive("routes", "depot_id", [depotId]),
     countActive("stops", "depot_id", [depotId]),
+    countActive("buses", "depot_id", [depotId]),
     countActive("users", "depot_id", [depotId]),
   ]);
   return confirmWithImpact("depot", [
     [routes, "route"],
     [stops, "stop"],
+    [buses, "bus"],
     [users, "user"],
   ]);
 }

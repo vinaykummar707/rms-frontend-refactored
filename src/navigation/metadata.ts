@@ -1,245 +1,63 @@
 import { ROLES, type UserRole } from "@/config/constants/roles";
-import { ROUTES } from "./routes";
+import type { PermissionKey } from "@/core/access/types";
+import {
+  APP_NAVIGATION_REGISTRY,
+  EDITOR_ROUTE_REGISTRY,
+  PERMISSION_CATALOG,
+} from "@/core/access/registry";
 
-export interface RouteMetadata {
+export interface ProtectedRouteMetadata {
   path: string;
   title: string;
   description: string;
-  roles: readonly UserRole[];
-  features: readonly string[];
-  requiresAuth: boolean;
-  isNavMenu?: boolean;
+  roles: UserRole[];
+  features: string[];
+  isNavMenu: boolean;
+  permission?: PermissionKey;
+  extraPermissions?: PermissionKey[];
 }
 
-export const PROTECTED_ROUTES_METADATA: readonly RouteMetadata[] = [
-  {
-    path: "dashboard",
-    title: "Dashboard",
-    description: "System overview, fleet metrics, and health analytics",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "organizations",
-    title: "Organizations",
-    description: "Multi-tenant organization management and provisioning",
-    roles: [ROLES.MASTER, ROLES.GUEST],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "regions",
-    title: "Regions",
-    description: "Geographic administrative regions",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.GUEST],
-    features: ["PIS", "PAS", "ITMS"],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "depots",
-    title: "Depots",
-    description: "Bus depot stations and operational hubs",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.GUEST],
-    features: ["PIS", "PAS", "ITMS"],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "users",
-    title: "Users",
-    description: "User directory, role assignments, and provisioning",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "guests",
-    title: "Guests",
-    description: "Temporary and demo guest user permissions",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "roles",
-    title: "Roles",
-    description: "System role definitions and capability maps",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "fonts",
-    title: "Fonts",
-    description: "Language font family management and configuration",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "regular-routes",
-    title: "Regular Routes",
-    description: "Routes for standalone non-STU enterprise customers",
-    roles: [ROLES.MASTER, ROLES.USER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "regular-customers",
-    title: "Regular Customers",
-    description: "Direct enterprise customers directory",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "routes",
-    title: "Routes",
-    description: "Transit route management, cloning, and export",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.GUEST],
-    features: ["PIS", "PAS", "ITMS"],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "route-configuration",
-    title: "Route Configuration",
-    description: "Hardware display and LED destination configuration",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.GUEST],
-    features: ["PIS", "PAS", "ITMS"],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "stops",
-    title: "Stops",
-    description: "Transit stop catalogue, audio announcements, and GPS points",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.GUEST],
-    features: ["PAS", "ITMS"],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "settings",
-    title: "Settings",
-    description: "Tenant preferences and application settings",
-    roles: [],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "utility",
-    title: "Utility",
-    description: "Diagnostic tools, data migrators, and maintenance routines",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "font-configuration",
-    title: "Font Configuration",
-    description: "LED matrix font height and render settings",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "premade-audios",
-    title: "Premade Audios",
-    description: "Centralized audio inventory, on-demand Edge-TTS generation, and audio repository",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-  {
-    path: "stage-audios",
-    title: "Stage Audios",
-    description: "Transit waypoint stage announcement matrix (current, next, arriving stop) across languages",
-    roles: [ROLES.MASTER],
-    features: [],
-    requiresAuth: true,
-    isNavMenu: true,
-  },
-] as const;
+function getDefaultRolesForPermission(permission: PermissionKey): UserRole[] {
+  const def = PERMISSION_CATALOG[permission];
+  if (!def) return [];
+  return Object.keys(def.defaultRoles).filter(
+    (k) => def.defaultRoles[k as keyof typeof def.defaultRoles] !== "none"
+  ) as UserRole[];
+}
 
-export const EDITOR_ROUTES_METADATA: readonly RouteMetadata[] = [
-  {
-    path: ROUTES.ROUTES_CREATE_V2,
-    title: "Create V2 Route",
-    description: "V2 route designer for regular customers",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.USER],
-    features: ["v2_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V2_ROUTE,
-    title: "Edit V2 Route",
-    description: "V2 route editor for regular customers",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.USER],
-    features: ["v2_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V2_DEPOT,
-    title: "Create Depot V2 Route",
-    description: "V2 route designer for STU depot routes",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN],
-    features: ["v2_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V2_DEPOT_ROUTE,
-    title: "Edit Depot V2 Route",
-    description: "V2 route editor for STU depot routes",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN],
-    features: ["v2_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V1,
-    title: "Create V1 Route",
-    description: "Legacy V1 route designer for regular customers",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.USER],
-    features: ["v1_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V1_ROUTE,
-    title: "Edit V1 Route",
-    description: "Legacy V1 route editor for regular customers",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN, ROLES.USER],
-    features: ["v1_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V1_DEPOT,
-    title: "Create Depot V1 Route",
-    description: "Legacy V1 route designer for STU depot routes",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN],
-    features: ["v1_routes"],
-    requiresAuth: true,
-  },
-  {
-    path: ROUTES.ROUTES_CREATE_V1_DEPOT_ROUTE,
-    title: "Edit Depot V1 Route",
-    description: "Legacy V1 route editor for STU depot routes",
-    roles: [ROLES.MASTER, ROLES.ORGANIZATION_ADMIN, ROLES.REGION_ADMIN, ROLES.DEPOT_ADMIN],
-    features: ["v1_routes"],
-    requiresAuth: true,
-  },
-] as const;
+function getRequiredFlagsForPermission(permission: PermissionKey): string[] {
+  const def = PERMISSION_CATALOG[permission];
+  if (!def) return [];
+  return [...def.requiredModules, ...def.requiredFeatures];
+}
 
+/**
+ * Route authorization metadata derived from the single App Access Central Registry.
+ */
+export const PROTECTED_ROUTES_METADATA: ProtectedRouteMetadata[] =
+  APP_NAVIGATION_REGISTRY.map((item) => ({
+    path: item.path,
+    title: item.title,
+    description: item.description,
+    permission: item.permission,
+    isNavMenu: item.showInSidebar,
+    roles: getDefaultRolesForPermission(item.permission),
+    features: getRequiredFlagsForPermission(item.permission),
+  }));
+
+export const EDITOR_ROUTES_METADATA: ProtectedRouteMetadata[] =
+  EDITOR_ROUTE_REGISTRY.map((item) => ({
+    path: item.path,
+    title: item.title,
+    description: item.description,
+    permission: item.permission,
+    extraPermissions: item.extraPermissions,
+    isNavMenu: false,
+    roles: getDefaultRolesForPermission(item.permission),
+    features: [
+      ...getRequiredFlagsForPermission(item.permission),
+      ...(item.extraPermissions || []).flatMap(getRequiredFlagsForPermission),
+    ],
+  }));
+
+export { ROLES };

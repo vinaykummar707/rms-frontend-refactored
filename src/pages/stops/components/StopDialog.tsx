@@ -44,6 +44,7 @@ interface StopDialogProps {
   stop?: IStopWithAudio | null;
   depotId: string;
   organizationId: string;
+  canManageAudio?: boolean;
   onSave: (
     payload: IStopCreate | IStopUpdate,
     audioFile?: File | null,
@@ -58,6 +59,7 @@ export function StopDialog({
   stop,
   depotId,
   organizationId,
+  canManageAudio = true,
   onSave,
 }: StopDialogProps) {
   const isEdit = Boolean(stop);
@@ -89,10 +91,12 @@ export function StopDialog({
   const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const steps = [
-    { num: 1, title: "Stop Information", icon: MapPin },
-    { num: 2, title: "Public Address Audio", icon: Volume2 },
-  ];
+  const steps = canManageAudio
+    ? [
+        { num: 1, title: "Stop Information", icon: MapPin },
+        { num: 2, title: "Public Address Audio", icon: Volume2 },
+      ]
+    : [{ num: 1, title: "Stop Information", icon: MapPin }];
 
   // Existing Audio extraction
   const existingAudio: IStopAudio | null = React.useMemo(() => {
@@ -241,6 +245,11 @@ export function StopDialog({
       setIsCheckingStep(false);
     }
 
+    if (!canManageAudio) {
+      await handleSubmit();
+      return;
+    }
+
     setCurrentStep(2);
   };
 
@@ -248,11 +257,11 @@ export function StopDialog({
     setCurrentStep(1);
   };
 
-  // Form Submission on Step 2
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Form Submission on Step 2 (or Step 1 when canManageAudio is false)
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
 
-    if (currentStep === 1) {
+    if (canManageAudio && currentStep === 1) {
       await handleNext();
       return;
     }
@@ -325,7 +334,7 @@ export function StopDialog({
           </div>
 
           {/* Stepper Wizard Bar */}
-          <div className="grid grid-cols-2 gap-2 pt-3">
+          <div className={cn("grid gap-2 pt-3", canManageAudio ? "grid-cols-2" : "grid-cols-1")}>
             {steps.map((step) => {
               const Icon = step.icon;
               const isPassed = step.num < currentStep;
@@ -545,7 +554,7 @@ export function StopDialog({
                   </>
                 ) : (
                   <>
-                    <span>Continue</span>
+                    <span>{canManageAudio ? "Continue" : isEdit ? "Save Changes" : "Create Stop"}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </>
                 )}

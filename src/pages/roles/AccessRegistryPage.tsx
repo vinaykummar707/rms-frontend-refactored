@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -33,12 +34,22 @@ import {
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import {
   ShieldCheck,
-  ShieldAlert,
   Building2,
   Sliders,
   RefreshCw,
@@ -115,20 +126,6 @@ export function AccessRegistryPage() {
     },
   });
 
-  if (!can(PERMISSIONS.ROLES_VIEW) && !isSuperAdmin) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 p-12 text-center min-h-[360px]">
-        <div className="h-12 w-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">
-          <ShieldAlert className="h-6 w-6" />
-        </div>
-        <h3 className="text-base font-bold text-foreground">Access Restricted</h3>
-        <p className="text-xs text-muted-foreground mt-1 max-w-md">
-          The App Access Central Registry is strictly restricted to Super Administrators.
-        </p>
-      </div>
-    );
-  }
-
   const activeRoles = useMemo(() => {
     const list = matrixData?.roles || [];
     return list.filter((r) => Boolean(normalizeRoleSlug(r.name)));
@@ -175,69 +172,62 @@ export function AccessRegistryPage() {
 
   const isMigrated = matrixData?.migrated ?? false;
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              App Access Central Registry
-            </h1>
-            <Badge variant={isMigrated ? "default" : "outline"} className="text-[11px]">
-              {isMigrated ? "Supabase Synced" : "Registry Fallback Mode"}
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Manage per-role permissions in Supabase alongside per-organization modules and feature toggles.
-          </p>
-        </div>
+  if (!can(PERMISSIONS.ROLES_VIEW) && !isSuperAdmin) {
+    return (
+      <PageContainer>
+        <AccessRestrictedState description="The App Access Central Registry is strictly restricted to Super Administrators." />
+      </PageContainer>
+    );
+  }
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            refetchMatrix();
-            if (effectiveOrgId) refetchOrgFeatures();
-          }}
-          className="h-9 gap-1.5 text-xs self-start sm:self-auto"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh Matrix</span>
-        </Button>
-      </div>
+  return (
+    <PageContainer className="space-y-6">
+      <PageHeader
+        title="App Access Central Registry"
+        description="Manage per-role permissions in Supabase alongside per-organization modules and feature toggles."
+        icon={<ShieldCheck className="size-4" />}
+        badge={
+          <Badge variant={isMigrated ? "brand" : "warning"}>
+            {isMigrated ? "Supabase Synced" : "Registry Fallback Mode"}
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="soft"
+            size="sm"
+            onClick={() => {
+              refetchMatrix();
+              if (effectiveOrgId) refetchOrgFeatures();
+            }}
+          >
+            <RefreshCw className="size-3.5" data-icon="inline-start" />
+            Refresh Matrix
+          </Button>
+        }
+      />
 
       {!isMatrixLoading && !isMigrated && (
-        <Card className="border-amber-500/40 bg-amber-500/5">
-          <CardContent className="p-4 flex items-start gap-3 text-xs">
-            <Database className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-semibold text-foreground">
-                Database Migration Required for Live Editing
-              </p>
-              <p className="text-muted-foreground">
-                Showing built-in Central Registry defaults. Run{" "}
-                <code className="px-1 py-0.5 rounded bg-muted font-mono text-[11px]">
-                  supabase/migrations/20261202_app_access_central_registry.sql
-                </code>{" "}
-                in your Supabase SQL Editor to enable persistent role-permission &amp; org feature toggles.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        <Alert variant="warning">
+          <Database className="size-4" />
+          <AlertTitle>Database Migration Required for Live Editing</AlertTitle>
+          <AlertDescription>
+            Showing built-in Central Registry defaults. Run{" "}
+            <code className="px-1 py-0.5 rounded bg-muted font-mono text-xs text-foreground">
+              supabase/migrations/20261202_app_access_central_registry.sql
+            </code>{" "}
+            in your Supabase SQL Editor to enable persistent role-permission &amp; org feature toggles.
+          </AlertDescription>
+        </Alert>
       )}
 
       <Tabs defaultValue="roles" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="roles" className="gap-1.5 text-xs">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <TabsTrigger value="roles" className="gap-1.5">
+            <ShieldCheck className="size-3.5" />
             <span>Role Access Matrix</span>
           </TabsTrigger>
-          <TabsTrigger value="org-features" className="gap-1.5 text-xs">
-            <Sliders className="h-3.5 w-3.5" />
+          <TabsTrigger value="org-features" className="gap-1.5">
+            <Sliders className="size-3.5" />
             <span>Organization Feature Toggles</span>
           </TabsTrigger>
         </TabsList>
@@ -252,47 +242,49 @@ export function AccessRegistryPage() {
           ) : (
             permissionGroups.map(([category, defs]) => (
               <Card key={category} className="overflow-hidden">
-                <CardHeader className="py-3 px-4 bg-muted/30 border-b">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <CardHeader className="py-3 px-4 bg-surface-tinted/75 border-b border-brand-border/50">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-brand-subtle-foreground">
                     {category.replace("_", " ")} Permissions
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0 overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b bg-muted/10 text-left">
-                        <th className="py-2.5 px-4 font-semibold min-w-[240px]">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/20 hover:bg-muted/20">
+                        <TableHead className="min-w-[240px]">
                           Permission / Module Gate
-                        </th>
+                        </TableHead>
                         {activeRoles.map((role) => (
-                          <th
+                          <TableHead
                             key={role.id}
-                            className="py-2.5 px-3 font-semibold text-center min-w-[140px]"
+                            className="text-center min-w-[140px]"
                           >
                             {getRoleLabel(role.name)}
-                          </th>
+                          </TableHead>
                         ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {defs.map((def) => (
-                        <tr key={def.key} className="hover:bg-muted/20">
-                          <td className="py-2.5 px-4 align-top">
-                            <div className="font-semibold text-foreground">{def.label}</div>
-                            <div className="text-[11px] text-muted-foreground">
+                        <TableRow key={def.key}>
+                          <TableCell className="align-top whitespace-normal">
+                            <div className="text-sm font-medium text-foreground">
+                              {def.label}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <code className="font-mono">{def.key}</code>
                               {def.requiredModules.length > 0 && (
-                                <span className="ml-2 text-primary">
+                                <span className="text-primary">
                                   Modules: {def.requiredModules.join(" | ")}
                                 </span>
                               )}
                               {def.requiredFeatures.length > 0 && (
-                                <span className="ml-2 text-indigo-600 dark:text-indigo-400">
+                                <span className="text-info">
                                   Flags: {def.requiredFeatures.join(", ")}
                                 </span>
                               )}
                             </div>
-                          </td>
+                          </TableCell>
                           {activeRoles.map((role) => {
                             const canonical = normalizeRoleSlug(role.name);
                             const isMasterRole = canonical === "master";
@@ -310,12 +302,12 @@ export function AccessRegistryPage() {
                               : dbEntry?.scope || defaultScope || "none";
 
                             return (
-                              <td key={role.id} className="py-2.5 px-3 text-center">
+                              <TableCell key={role.id} className="text-center">
                                 <div className="flex flex-col items-center gap-1.5">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-2">
                                     {isMasterRole ? (
-                                      <Badge variant="secondary" className="text-[10px] gap-1">
-                                        <Lock className="h-2.5 w-2.5" />
+                                      <Badge variant="secondary" className="gap-1">
+                                        <Lock className="size-3" />
                                         Global
                                       </Badge>
                                     ) : (
@@ -323,6 +315,7 @@ export function AccessRegistryPage() {
                                         <Switch
                                           size="sm"
                                           checked={enabled}
+                                          aria-label={`Toggle ${def.label} for ${getRoleLabel(role.name)}`}
                                           disabled={!isMigrated || rolePermMutation.isPending}
                                           onCheckedChange={(checked) => {
                                             rolePermMutation.mutate({
@@ -353,19 +346,23 @@ export function AccessRegistryPage() {
                                             }}
                                             items={SCOPE_OPTIONS}
                                           >
-                                            <SelectTrigger className="h-6 text-[10px] px-1.5 w-[92px]">
+                                            <SelectTrigger
+                                              className="w-[100px]"
+                                              aria-label={`Scope for ${def.label} (${getRoleLabel(role.name)})`}
+                                            >
                                               <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
-                                              {SCOPE_OPTIONS.map((opt) => (
-                                                <SelectItem
-                                                  key={opt.value}
-                                                  value={opt.value}
-                                                  className="text-xs"
-                                                >
-                                                  {opt.label}
-                                                </SelectItem>
-                                              ))}
+                                              <SelectGroup>
+                                                {SCOPE_OPTIONS.map((opt) => (
+                                                  <SelectItem
+                                                    key={opt.value}
+                                                    value={opt.value}
+                                                  >
+                                                    {opt.label}
+                                                  </SelectItem>
+                                                ))}
+                                              </SelectGroup>
                                             </SelectContent>
                                           </Select>
                                         )}
@@ -373,13 +370,13 @@ export function AccessRegistryPage() {
                                     )}
                                   </div>
                                 </div>
-                              </td>
+                              </TableCell>
                             );
                           })}
-                        </tr>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </CardContent>
               </Card>
             ))
@@ -389,14 +386,14 @@ export function AccessRegistryPage() {
         {/* Tab 2: Per-Organization Feature Toggles */}
         <TabsContent value="org-features" className="space-y-4">
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-primary" />
+                  <CardTitle className="flex items-center gap-2">
+                    <Building2 className="size-4 text-primary" />
                     <span>Organization Feature &amp; Module Toggles</span>
                   </CardTitle>
-                  <CardDescription className="text-xs">
+                  <CardDescription>
                     Each organization&apos;s enabled modules and sub-features cap what its users can access.
                   </CardDescription>
                 </div>
@@ -408,15 +405,17 @@ export function AccessRegistryPage() {
                     disabled={isOrgsLoading || organizations.length === 0}
                     items={organizations.map((o) => ({ label: o.name, value: o.id }))}
                   >
-                    <SelectTrigger className="h-9 text-xs">
+                    <SelectTrigger aria-label="Select organization">
                       <SelectValue placeholder="Select organization..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {organizations.map((org) => (
-                        <SelectItem key={org.id} value={org.id} className="text-xs">
-                          {org.name}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {organizations.map((org) => (
+                          <SelectItem key={org.id} value={org.id}>
+                            {org.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
@@ -436,28 +435,33 @@ export function AccessRegistryPage() {
                     return (
                       <div
                         key={key}
-                        className="flex items-start justify-between gap-3 rounded-lg border p-3 bg-card"
+                        className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                          enabled && parentOk
+                            ? "border-brand-border/75 bg-surface-tinted/50"
+                            : "border-border bg-card hover:border-brand-border/40"
+                        }`}
                       >
                         <div className="space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-foreground">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-sm font-semibold text-foreground">
                               {def.label}
                             </span>
                             {def.parentModule && (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                              <Badge variant="brand">
                                 {def.parentModule}
                               </Badge>
                             )}
                           </div>
-                          <p className="text-[11px] text-muted-foreground leading-snug">
+                          <p className="text-xs text-muted-foreground leading-snug">
                             {def.description}
                           </p>
-                          <code className="text-[10px] font-mono text-muted-foreground">
+                          <code className="block text-xs font-mono text-muted-foreground">
                             {def.key}
                           </code>
                         </div>
                         <Switch
                           checked={enabled && parentOk}
+                          aria-label={`Toggle ${def.label} for ${activeOrg.name}`}
                           disabled={
                             !orgFeaturesData?.migrated ||
                             !parentOk ||
@@ -480,7 +484,7 @@ export function AccessRegistryPage() {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+    </PageContainer>
   );
 }
 

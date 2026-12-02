@@ -6,8 +6,11 @@ import { PremadeAudiosTable } from "./components/PremadeAudiosTable";
 import { PremadeAudioStudioDialog } from "./components/PremadeAudioStudioDialog";
 import { DeletePremadeAudioDialog } from "./components/DeletePremadeAudioDialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import { notify } from "@/core/notifications/notificationService";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import {
@@ -15,16 +18,7 @@ import {
   type IExportAudioItem,
 } from "@/shared/utils/audioExport";
 import { slugifyText } from "@/features/premadeAudios/services/premadeAudioService";
-import {
-  Volume2,
-  RefreshCw,
-  Search,
-  X,
-  ShieldAlert,
-  Sparkles,
-  Download,
-  Loader2,
-} from "lucide-react";
+import { Volume2, RefreshCw, Sparkles, Download } from "lucide-react";
 
 export function PremadeAudiosPage() {
   const { can } = useAccess();
@@ -54,15 +48,7 @@ export function PremadeAudiosPage() {
   // Access check via Central Registry
   if (!canViewPremade) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 p-12 text-center min-h-[400px]">
-        <div className="h-12 w-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">
-          <ShieldAlert className="h-6 w-6" />
-        </div>
-        <h3 className="text-base font-bold text-foreground">Access Restricted</h3>
-        <p className="text-xs text-muted-foreground mt-1 max-w-md">
-          The Premade Audios repository is strictly reserved for Navitronix Super Administrators (Master). You do not have permission to view or manage global audio assets.
-        </p>
-      </div>
+      <AccessRestrictedState description="The Premade Audios repository is strictly reserved for Navitronix Super Administrators (Master). You do not have permission to view or manage global audio assets." />
     );
   }
 
@@ -157,100 +143,73 @@ export function PremadeAudiosPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <Volume2 className="h-5 w-5" />
-          </div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              Premade Audios
-            </h1>
-            <Badge variant="outline" className="text-[11px] font-semibold px-2">
-              Audio Inventory
-            </Badge>
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Centralized public address repository. Generate on-demand speech audio with Edge-TTS, upload master audio files, and manage transit announcements.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Premade Audios"
+        icon={<Volume2 />}
+        count={filteredAudios.length}
+        badge={<Badge variant="brand">Audio Inventory</Badge>}
+        description="Centralized public address repository. Generate on-demand speech audio with Edge-TTS, upload master audio files, and manage transit announcements."
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="soft"
+              size="sm"
+              onClick={handleExportAudios}
+              disabled={isExporting || isLoading || filteredAudios.length === 0}
+              title="Download all premade audios as a ZIP archive"
+            >
+              {isExporting ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  <span className="tabular-nums">Exporting ({exportProgress})...</span>
+                </>
+              ) : (
+                <>
+                  <Download data-icon="inline-start" />
+                  <span>Export Audios</span>
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing || isLoading}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={isRefreshing ? "animate-spin" : ""}
+              />
+              <span>Refresh</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingAudio(null);
+                setIsStudioOpen(true);
+              }}
+            >
+              <Sparkles data-icon="inline-start" />
+              <span>Generate / Upload Audio</span>
+            </Button>
+          </>
+        }
+      />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by announcement text, filename, or language..."
-            className="pl-9 pr-8 h-9 text-xs"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Right Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportAudios}
-            disabled={isExporting || isLoading || filteredAudios.length === 0}
-            className="h-9 text-xs font-semibold gap-1.5 shadow-2xs"
-            title="Download all premade audios as a ZIP archive"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Exporting ({exportProgress})...</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-3.5 w-3.5" />
-                <span>Export Audios</span>
-              </>
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing || isLoading}
-            className="h-9 text-xs font-semibold gap-1.5 shadow-2xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEditingAudio(null);
-              setIsStudioOpen(true);
-            }}
-            className="h-9 text-xs font-semibold gap-1.5 shadow-xs bg-primary hover:bg-primary/90"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Generate / Upload Audio</span>
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          containerClassName="max-w-md"
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search by announcement text, filename, or language..."
+        />
       </div>
 
       {/* Audios Table */}
@@ -266,7 +225,7 @@ export function PremadeAudiosPage() {
         onDelete={(audio) => setDeletingAudio(audio)}
       />
 
-      {/* Audio Studio Dialog (On-Demand Edge-TTS + Upload / Edit) */}
+      {/* Audio Studio Dialog */}
       <PremadeAudioStudioDialog
         open={isStudioOpen}
         onOpenChange={(open) => {
@@ -285,7 +244,7 @@ export function PremadeAudiosPage() {
         isDeleting={isDeleting}
         onConfirm={handleConfirmDelete}
       />
-    </div>
+    </PageContainer>
   );
 }
 

@@ -5,9 +5,12 @@ import { useStageAudios } from "@/features/stageAudios/hooks/useStageAudios";
 import { StageAudiosMatrixTable } from "./components/StageAudiosMatrixTable";
 import { StageAudioStudioDialog } from "./components/StageAudioStudioDialog";
 import { DeleteStageAudioDialog } from "./components/DeleteStageAudioDialog";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import { notify } from "@/core/notifications/notificationService";
 import {
   exportAudiosToZip,
@@ -15,15 +18,7 @@ import {
 } from "@/shared/utils/audioExport";
 import type { ILanguageOption } from "@/features/stops/services/edgeTtsService";
 import type { IStageAudio, StageType } from "@/shared/types/stageAudio";
-import {
-  Radio,
-  Search,
-  RefreshCw,
-  ShieldAlert,
-  X,
-  Download,
-  Loader2,
-} from "lucide-react";
+import { Radio, RefreshCw, Download } from "lucide-react";
 
 export function StageAudiosPage() {
   const { user: loggedInUser, can } = useAccess();
@@ -70,7 +65,7 @@ export function StageAudiosPage() {
     setStudioOpen(true);
   };
 
-  // Trigger Delete Confirmation
+  // Trigger Delete Audio
   const handleOpenDelete = (audio: IStageAudio) => {
     setDeletingAudio(audio);
     setDeleteOpen(true);
@@ -158,103 +153,67 @@ export function StageAudiosPage() {
   // Guard via Central Access Registry
   if (!canViewStageAudios) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 p-12 text-center min-h-[400px]">
-        <div className="h-12 w-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">
-          <ShieldAlert className="h-6 w-6" />
-        </div>
-        <h3 className="text-base font-bold text-foreground">Access Restricted</h3>
-        <p className="text-xs text-muted-foreground mt-1 max-w-md">
-          The Stage Audios inventory is strictly reserved for Navitronix Super Administrators (Master). You do not have permission to view or manage global stage audio assets.
-        </p>
-      </div>
+      <AccessRestrictedState description="The Stage Audios inventory is strictly reserved for Navitronix Super Administrators (Master). You do not have permission to view or manage global stage audio assets." />
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-            <Radio className="h-5 w-5" />
-          </div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              Stage Audios
-            </h1>
-            <Badge variant="outline" className="text-[11px] font-semibold px-2">
-              Waypoint Announcements
-            </Badge>
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Automated waypoint stage announcement matrix (Current Stop, Next Stop, Arriving Stop) across 11 Indian languages.
-        </p>
-      </div>
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by language name or code..."
-            className="pl-9 pr-8 h-9 text-xs"
-          />
-          {searchQuery && (
-            <button
+    <PageContainer>
+      <PageHeader
+        title="Stage Audios"
+        icon={<Radio />}
+        count={stageAudios.length}
+        badge={<Badge variant="brand">Waypoint Announcements</Badge>}
+        description="Automated waypoint stage announcement matrix (Current Stop, Next Stop, Arriving Stop) across 11 Indian languages."
+        actions={
+          <>
+            <Button
               type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              variant="soft"
+              size="sm"
+              onClick={handleExportAudios}
+              disabled={isExporting || isLoading || stageAudios.length === 0}
+              title="Download all stage audios as a ZIP archive"
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+              {isExporting ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  <span className="tabular-nums">Exporting ({exportProgress})...</span>
+                </>
+              ) : (
+                <>
+                  <Download data-icon="inline-start" />
+                  <span>Export Audios</span>
+                </>
+              )}
+            </Button>
 
-        {/* Right Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportAudios}
-            disabled={isExporting || isLoading || stageAudios.length === 0}
-            className="h-9 text-xs font-semibold gap-1.5 shadow-2xs"
-            title="Download all stage audios as a ZIP archive"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Exporting ({exportProgress})...</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-3.5 w-3.5" />
-                <span>Export Audios</span>
-              </>
-            )}
-          </Button>
+            <Button
+              type="button"
+              variant="soft"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isLoading}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={isLoading ? "animate-spin" : ""}
+              />
+              <span>Refresh</span>
+            </Button>
+          </>
+        }
+      />
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isLoading}
-            className="h-9 text-xs font-semibold gap-1.5 shadow-2xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          containerClassName="max-w-md"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search by language name or code..."
+        />
       </div>
 
-      {/* Language x Stage Type Matrix Table */}
       <StageAudiosMatrixTable
         rows={matrixRows}
         isLoading={isLoading}
@@ -266,7 +225,6 @@ export function StageAudiosPage() {
         onDelete={handleOpenDelete}
       />
 
-      {/* Studio Modal (Single-row Edge-TTS Studio & File Upload) */}
       <StageAudioStudioDialog
         open={studioOpen}
         onOpenChange={setStudioOpen}
@@ -276,16 +234,14 @@ export function StageAudiosPage() {
         onSave={handleStudioSave}
       />
 
-      {/* Delete Confirmation Modal */}
       <DeleteStageAudioDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         audio={deletingAudio}
         onConfirmDelete={handleDelete}
       />
-    </div>
+    </PageContainer>
   );
 }
 
 export default StageAudiosPage;
-

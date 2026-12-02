@@ -14,16 +14,18 @@ import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
 import type { IBusCameraInput, IBusCreate, IBusUpdate, IBusWithCameras } from "@/shared/types/bus";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { BusTable } from "./components/BusTable";
 import { BusDialog } from "./components/BusDialog";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
@@ -33,9 +35,7 @@ import {
   Bus,
   Plus,
   RefreshCw,
-  Search,
   Warehouse,
-  X,
 } from "lucide-react";
 
 export function BusRegistryPage() {
@@ -243,213 +243,164 @@ export function BusRegistryPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <Bus className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            Bus Registry
-          </h1>
-          {selectedDepot && (
-            <Badge variant="secondary" className="text-[11px]">
-              {buses.length} {buses.length === 1 ? "Bus" : "Buses"}
-            </Badge>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage buses, Wi-Fi controller IPs, and attached camera IP configurations under{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>
-          {selectedDepot ? (
-            <>
-              {" "}
-              —{" "}
-              <span className="font-semibold text-foreground">
-                {selectedDepot.name}
-              </span>
-            </>
-          ) : null}
-          .
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Bus Registry"
+        icon={<Bus />}
+        count={selectedDepot ? buses.length : undefined}
+        description={`Manage buses, Wi-Fi controller IPs, and attached camera IP configurations under ${activeOrgName}${
+          selectedDepot ? ` — ${selectedDepot.name}` : ""
+        }.`}
+        actions={
+          <>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing || !activeOrgId}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+            {canManage && selectedDepot && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingBus(null);
+                  setIsDialogOpen(true);
+                }}
+              >
+                <Plus data-icon="inline-start" />
+                Add Bus
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-3xl flex-wrap">
-          {/* Search Input */}
-          <div className="min-w-[240px]">
-            <Field>
-              <FieldLabel>Search</FieldLabel>
-              <div className="relative">
-                <Input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search registration no, Wi-Fi IP, camera..."
-                  className="pl-9 pr-8 h-9 text-xs"
-                />
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm("")}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                    aria-label="Clear search"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </Field>
-          </div>
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-end">
+        <div className="flex max-w-3xl flex-1 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <Field className="min-w-[240px] flex-1">
+            <FieldLabel htmlFor="bus-search">Search</FieldLabel>
+            <SearchInput
+              id="bus-search"
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search registration no, Wi-Fi IP, camera..."
+            />
+          </Field>
 
-          {/* Region Select */}
           {regions.length > 0 && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Region</FieldLabel>
-                <Select
-                  value={selectedRegion?.id ?? ""}
-                  onValueChange={(val) => {
-                    if (!val) return;
-                    const match = regions.find((r) => r.id === val) || null;
-                    setSelectedRegionInStore(match);
-                  }}
-                  disabled={isRegionOrDepotAdmin || isRegionsLoading}
-                  items={regionItems}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue>
-                      {(val) =>
-                        val ? regionMap.get(val) || "Select Region" : "Select Region"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="bus-region-select">Select Region</FieldLabel>
+              <Select
+                value={selectedRegion?.id ?? ""}
+                onValueChange={(val) => {
+                  if (!val) return;
+                  const match = regions.find((r) => r.id === val) || null;
+                  setSelectedRegionInStore(match);
+                }}
+                disabled={isRegionOrDepotAdmin || isRegionsLoading}
+                items={regionItems}
+              >
+                <SelectTrigger id="bus-region-select" className="w-full">
+                  <SelectValue>
+                    {(val) =>
+                      val ? regionMap.get(val) || "Select Region" : "Select Region"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleRegions.map((region) => (
-                      <SelectItem
-                        key={region.id}
-                        value={region.id}
-                        className="text-xs"
-                      >
+                      <SelectItem key={region.id} value={region.id}>
                         {region.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
 
-          {/* Depot Select */}
           {depots.length > 0 && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Depot</FieldLabel>
-                <Select
-                  value={selectedDepot?.id ?? ""}
-                  onValueChange={(val) => {
-                    if (!val) return;
-                    const match = depots.find((d) => d.id === val) || null;
-                    setSelectedDepot(match);
-                  }}
-                  disabled={isDepotAdmin || isDepotsLoading}
-                  items={depotItems}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue>
-                      {(val) =>
-                        val ? depotMap.get(val) || "Select Depot" : "Select Depot"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="bus-depot-select">Select Depot</FieldLabel>
+              <Select
+                value={selectedDepot?.id ?? ""}
+                onValueChange={(val) => {
+                  if (!val) return;
+                  const match = depots.find((d) => d.id === val) || null;
+                  setSelectedDepot(match);
+                }}
+                disabled={isDepotAdmin || isDepotsLoading}
+                items={depotItems}
+              >
+                <SelectTrigger id="bus-depot-select" className="w-full">
+                  <SelectValue>
+                    {(val) =>
+                      val ? depotMap.get(val) || "Select Depot" : "Select Depot"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleDepots.map((depot) => (
-                      <SelectItem
-                        key={depot.id}
-                        value={depot.id}
-                        className="text-xs"
-                      >
+                      <SelectItem key={depot.id} value={depot.id}>
                         {depot.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-          )}
-        </div>
-
-        {/* Right Side: Action Buttons */}
-        <div className="flex items-center gap-2 self-end lg:self-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing || !activeOrgId}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
-            <span>Refresh</span>
-          </Button>
-
-          {canManage && selectedDepot && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingBus(null);
-                setIsDialogOpen(true);
-              }}
-              className="h-9 gap-1.5 text-xs font-semibold"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Bus</span>
-            </Button>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
         </div>
       </div>
 
       {/* Main Content */}
       {!activeOrgId ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-          <Building2 className="h-8 w-8 text-muted-foreground mb-3" />
-          <h3 className="text-sm font-bold text-foreground">No Organization Selected</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please select an active organization from the top switcher to view and manage buses.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please select an active organization from the top switcher to view and manage buses."
+        />
       ) : !isRegionsLoading && regions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-          <Box className="h-8 w-8 text-muted-foreground mb-3" />
-          <h3 className="text-sm font-bold text-foreground">No Regions Found</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Create a region and depot first before registering buses.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-4 text-xs"
-            render={<Link to="/home/regions" />}
-          >
-            Go to Regions
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Box className="size-5 text-muted-foreground" />}
+          title="No Regions Found"
+          description="Create a region and depot first before registering buses."
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              render={<Link to="/home/regions" />}
+              nativeButton={false}
+            >
+              Go to Regions
+            </Button>
+          }
+        />
       ) : !isDepotsLoading && depots.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-          <Warehouse className="h-8 w-8 text-muted-foreground mb-3" />
-          <h3 className="text-sm font-bold text-foreground">No Depots in Region</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Create a depot under{" "}
-            <strong className="text-foreground">{selectedRegion?.name}</strong> to register buses.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-4 text-xs"
-            render={<Link to="/home/depots" />}
-          >
-            Go to Depots
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Warehouse className="size-5 text-muted-foreground" />}
+          title="No Depots in Region"
+          description={`Create a depot under ${selectedRegion?.name ?? "this region"} to register buses.`}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              render={<Link to="/home/depots" />}
+              nativeButton={false}
+            >
+              Go to Depots
+            </Button>
+          }
+        />
       ) : (
         <BusTable
           buses={filteredBuses}
@@ -488,7 +439,7 @@ export function BusRegistryPage() {
         isDeleting={isDeleting}
         onConfirm={handleConfirmDelete}
       />
-    </div>
+    </PageContainer>
   );
 }
 

@@ -14,16 +14,20 @@ import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
 import type { IStopWithAudio, IStopCreate, IStopUpdate } from "@/shared/types/stop";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { StopsTable } from "./components/StopsTable";
 import { StopDialog } from "./components/StopDialog";
 import { StopAudioDialog } from "./components/StopAudioDialog";
@@ -42,10 +46,7 @@ import {
   Building2,
   Box,
   Map as MapIcon,
-  X,
-  Search,
   Download,
-  Loader2,
 } from "lucide-react";
 
 export function StopsPage() {
@@ -386,309 +387,238 @@ export function StopsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <MapPin className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            Stops
-          </h1>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage transit stops, coordinate waypoints, and audio announcements for{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>
-          {selectedDepot ? (
-            <>
-              {" "}—{" "}
-              <span className="font-semibold text-foreground">
-                {selectedDepot.name}
-              </span>
-            </>
-          ) : null}
-          .
-        </p>
-      </div>
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        {/* Left Side: Search & Filter Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-3xl flex-wrap">
-          {/* Search Input */}
-          <div className="min-w-[220px]">
-            <Field>
-              <FieldLabel>Search</FieldLabel>
-              <div className="relative">
-                <Input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by stop name or coordinates..."
-                  className="pl-9 pr-8 h-9 text-xs"
-                />
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm("")}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                    aria-label="Clear search"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+    <PageContainer>
+      <PageHeader
+        title="Stops"
+        icon={<MapPin />}
+        count={filteredStops.length}
+        description={`Manage transit stops, coordinate waypoints, and audio announcements for ${activeOrgName}${
+          selectedDepot ? ` — ${selectedDepot.name}` : ""
+        }.`}
+        actions={
+          <>
+            {canManageAudio && (
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={handleExportStopAudios}
+                disabled={isExportingAudios || isRefreshing || stopsWithAudioCount === 0}
+                title={
+                  stopsWithAudioCount === 0
+                    ? "No stop audio recordings available to export"
+                    : "Download all stop audio files for this depot as a ZIP archive"
+                }
+              >
+                {isExportingAudios ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    <span className="tabular-nums">Exporting ({exportAudiosProgress})...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download data-icon="inline-start" />
+                    <span className="tabular-nums">Export Audios ({stopsWithAudioCount})</span>
+                  </>
                 )}
-              </div>
-            </Field>
-          </div>
+              </Button>
+            )}
 
-          {/* Region Select */}
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+
+            {canManage && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingStop(null);
+                  setIsFormOpen(true);
+                }}
+                disabled={!selectedDepot}
+                title={!selectedDepot ? "Select a depot first" : undefined}
+              >
+                <Plus data-icon="inline-start" />
+                Add Stop
+              </Button>
+            )}
+
+            {selectedStopIds.length > 0 && canManage && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setIsBulkDeleteOpen(true)}
+              >
+                <Trash2 data-icon="inline-start" />
+                <span className="tabular-nums">Delete ({selectedStopIds.length})</span>
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {/* Filter Toolbar */}
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-end">
+        <div className="flex max-w-3xl flex-1 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <Field className="min-w-[220px] flex-1">
+            <FieldLabel htmlFor="stops-search">Search</FieldLabel>
+            <SearchInput
+              id="stops-search"
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search by stop name or coordinates..."
+            />
+          </Field>
+
           {hasRegions && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Region</FieldLabel>
-                <Select
-                  value={selectedRegion?.id ?? ""}
-                  onValueChange={handleRegionChange}
-                  items={regionItems}
-                  disabled={isRegionOrDepotAdmin}
-                >
-                  <SelectTrigger className="h-9 text-xs w-full">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <MapIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <SelectValue placeholder="Select region...">
-                        {(val: string | null) => {
-                          if (!val) return null;
-                          return regionMap.get(val) || val;
-                        }}
-                      </SelectValue>
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="stops-region-select">Select Region</FieldLabel>
+              <Select
+                value={selectedRegion?.id ?? ""}
+                onValueChange={handleRegionChange}
+                items={regionItems}
+                disabled={isRegionOrDepotAdmin}
+              >
+                <SelectTrigger id="stops-region-select" className="w-full">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <MapIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <SelectValue placeholder="Select region...">
+                      {(val: string | null) => {
+                        if (!val) return null;
+                        return regionMap.get(val) || val;
+                      }}
+                    </SelectValue>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleRegions.map((reg) => (
                       <SelectItem key={reg.id} value={reg.id}>
                         {reg.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
 
-          {/* Depot Select */}
           {hasDepots && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Depot</FieldLabel>
-                <Select
-                  value={selectedDepot?.id ?? ""}
-                  onValueChange={handleDepotChange}
-                  items={depotItems}
-                  disabled={isDepotAdmin}
-                >
-                  <SelectTrigger className="h-9 text-xs w-full">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Warehouse className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <SelectValue placeholder="Select depot...">
-                        {(val: string | null) => {
-                          if (!val) return null;
-                          return depotMap.get(val) || val;
-                        }}
-                      </SelectValue>
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="stops-depot-select">Select Depot</FieldLabel>
+              <Select
+                value={selectedDepot?.id ?? ""}
+                onValueChange={handleDepotChange}
+                items={depotItems}
+                disabled={isDepotAdmin}
+              >
+                <SelectTrigger id="stops-depot-select" className="w-full">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <Warehouse className="size-3.5 shrink-0 text-muted-foreground" />
+                    <SelectValue placeholder="Select depot...">
+                      {(val: string | null) => {
+                        if (!val) return null;
+                        return depotMap.get(val) || val;
+                      }}
+                    </SelectValue>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleDepots.map((depot) => (
                       <SelectItem key={depot.id} value={depot.id}>
                         {depot.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-          )}
-        </div>
-
-        {/* Right Side: Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* Export Audios Button */}
-          {canManageAudio && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportStopAudios}
-              disabled={isExportingAudios || isRefreshing || stopsWithAudioCount === 0}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-2xs"
-              title={
-                stopsWithAudioCount === 0
-                  ? "No stop audio recordings available to export"
-                  : "Download all stop audio files for this depot as a ZIP archive"
-              }
-            >
-              {isExportingAudios ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Exporting ({exportAudiosProgress})...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Export Audios ({stopsWithAudioCount})</span>
-                </>
-              )}
-            </Button>
-          )}
-
-          {/* Refresh Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-            />
-            <span>Refresh</span>
-          </Button>
-
-          {/* Add Stop Button */}
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingStop(null);
-                setIsFormOpen(true);
-              }}
-              disabled={!selectedDepot}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-              title={!selectedDepot ? "Select a depot first" : undefined}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Stop</span>
-            </Button>
-          )}
-
-          {/* Bulk Action Buttons (When rows are selected) */}
-          {selectedStopIds.length > 0 && canManage && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setIsBulkDeleteOpen(true)}
-              className="h-9 gap-1.5 text-xs font-semibold"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete ({selectedStopIds.length})</span>
-            </Button>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
         </div>
       </div>
 
-      {/* Meta Bar: Record Count & Selection */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground pt-1">
-        <div className="flex items-center gap-3">
-          <span>
-            Showing <strong className="text-foreground">{filteredStops.length}</strong> of{" "}
-            <strong className="text-foreground">{stops.length}</strong> records
-          </span>
+      {/* Meta Bar */}
+      <div className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+        <span>
+          Showing <strong className="text-foreground">{filteredStops.length}</strong> of{" "}
+          <strong className="text-foreground">{stops.length}</strong> records
+        </span>
 
-          {selectedStopIds.length > 0 && (
-            <Badge variant="secondary" className="text-[11px] h-5 font-medium">
-              {selectedStopIds.length} selected
-            </Badge>
-          )}
-        </div>
+        {selectedStopIds.length > 0 && (
+          <Badge variant="secondary" className="tabular-nums">
+            {selectedStopIds.length} selected
+          </Badge>
+        )}
       </div>
 
       {/* Main Content Area */}
       {!activeOrgId ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Organization Selected
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose an active organization from the top bar selector to manage its transit stops.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please choose an active organization from the top bar selector to manage its transit stops."
+        />
       ) : regions.length === 0 && !isRegionsLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <Box className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Administrative Regions Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Stops belong to operational depots inside administrative regions.
-            Please configure at least one region first.
-          </p>
-          <Link to="/home/regions">
-            <Button size="sm" className="mt-4 text-xs font-semibold gap-1.5 shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Configure Regions First</span>
+        <EmptyState
+          icon={<Box className="size-5 text-warning" />}
+          title="No Administrative Regions Found"
+          description="Stops belong to operational depots inside administrative regions. Please configure at least one region first."
+          action={
+            <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+              <Plus data-icon="inline-start" />
+              Configure Regions First
             </Button>
-          </Link>
-        </div>
+          }
+        />
       ) : depots.length === 0 && !isDepotsLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <Warehouse className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Depots Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            No operational depots have been created for {selectedRegion?.name || "this region"}.
-            Stops must belong to a depot facility.
-          </p>
-          <Link to="/home/depots">
-            <Button size="sm" className="mt-4 text-xs font-semibold gap-1.5 shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Configure Depots First</span>
+        <EmptyState
+          icon={<Warehouse className="size-5 text-warning" />}
+          title="No Depots Found"
+          description={`No operational depots have been created for ${
+            selectedRegion?.name || "this region"
+          }. Stops must belong to a depot facility.`}
+          action={
+            <Button render={<Link to="/home/depots" />} nativeButton={false} size="sm">
+              <Plus data-icon="inline-start" />
+              Configure Depots First
             </Button>
-          </Link>
-        </div>
+          }
+        />
       ) : !selectedDepot ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Warehouse className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">No Depot Selected</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose a region and depot from the dropdowns above to manage its transit stops and audio announcements.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Warehouse className="size-5 text-muted-foreground" />}
+          title="No Depot Selected"
+          description="Please choose a region and depot from the dropdowns above to manage its transit stops and audio announcements."
+        />
       ) : stops.length === 0 && !isStopsLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <MapPin className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Transit Stops Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            No transit stops have been configured for{" "}
-            <strong className="text-foreground">{selectedDepot.name}</strong> yet.
-            Create your first stop to set up coordinates and announcement audio.
-          </p>
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingStop(null);
-                setIsFormOpen(true);
-              }}
-              className="mt-4 text-xs font-semibold gap-1.5 shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Stop</span>
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={<MapPin className="size-5 text-muted-foreground" />}
+          title="No Transit Stops Found"
+          description={`No transit stops have been configured for ${selectedDepot.name} yet. Create your first stop to set up coordinates and announcement audio.`}
+          action={
+            canManage ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingStop(null);
+                  setIsFormOpen(true);
+                }}
+              >
+                <Plus data-icon="inline-start" />
+                Add Stop
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <StopsTable
           stops={filteredStops}
@@ -768,7 +698,7 @@ export function StopsPage() {
         isDeleting={isDeletingBulk}
         onConfirm={onConfirmBulkDelete}
       />
-    </div>
+    </PageContainer>
   );
 }
 

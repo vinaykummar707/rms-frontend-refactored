@@ -19,9 +19,10 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Dialog,
   DialogContent,
@@ -30,22 +31,20 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { PageContainer, PageHeader, StatCard } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { PasswordViewerCell } from "./components/PasswordViewerCell";
 import {
   Users,
-  Search,
   Plus,
   RefreshCw,
   Pencil,
   Trash2,
   Calendar,
-  AlertTriangle,
-  AlertCircle,
-  Loader2,
   Tag,
   Layers,
-  KeyRound,
-  X,
   UserCheck,
   CheckCircle2,
   Check,
@@ -57,6 +56,7 @@ import {
   Cpu,
   Eye,
   EyeOff,
+  KeyRound,
 } from "lucide-react";
 
 const REGULAR_ROLE_ID = "fd72d0e0-831e-494c-96a5-3e153ab3e2db";
@@ -64,12 +64,7 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 export function RegularCustomersPage() {
@@ -538,163 +533,119 @@ export function RegularCustomersPage() {
 
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <UserCheck className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            Regular Customers
-          </h1>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage standalone customer accounts, login status, and format permissions.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Regular Customers"
+        icon={<UserCheck />}
+        count={metrics.total}
+        description="Manage standalone customer accounts, login status, and format permissions."
+        actions={
+          <>
+            <Button size="sm" onClick={handleOpenCreate}>
+              <Plus data-icon="inline-start" />
+              Add Regular Customer
+            </Button>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="flex flex-col gap-1 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Total Customers
-          </span>
-          <span className="text-2xl font-bold text-foreground">
-            {metrics.total}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Active Accounts
-          </span>
-          <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-            {metrics.active}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            V1 Format Enabled
-          </span>
-          <span className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-            {metrics.v1Enabled}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            V2 Format Enabled
-          </span>
-          <span className="text-2xl font-bold text-primary">
-            {metrics.v2Enabled}
-          </span>
-        </div>
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <StatCard
+          label="Total Customers"
+          value={metrics.total}
+          icon={<Users />}
+          featured
+        />
+        <StatCard
+          label="Active Accounts"
+          value={metrics.active}
+          icon={<CheckCircle2 />}
+          tone="success"
+        />
+        <StatCard
+          label="V1 Format Enabled"
+          value={metrics.v1Enabled}
+          icon={<Tag />}
+          tone="warning"
+        />
+        <StatCard
+          label="V2 Format Enabled"
+          value={metrics.v2Enabled}
+          icon={<Layers />}
+          tone="primary"
+        />
       </div>
 
       {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by customer email..."
-            className="pl-9 pr-8 h-9 text-xs"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm("")}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={handleOpenCreate}
-            className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Regular Customer</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-            />
-            <span>Refresh</span>
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          containerClassName="max-w-md"
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search by customer email..."
+        />
       </div>
 
       {/* Main Content Area */}
       {isLoading ? (
-        /* Loading Skeletons */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Card key={i} className="space-y-4 p-4">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="space-y-1.5 flex-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex-row items-center gap-3">
+                <Skeleton className="size-9 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
-              </div>
-              <Skeleton className="h-6 w-1/2" />
-              <div className="flex justify-between pt-2">
-                <Skeleton className="h-7 w-16 rounded-md" />
-                <Skeleton className="h-7 w-16 rounded-md" />
-              </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-1/2" />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-7 w-16" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : filteredCustomers.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Users className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No regular customers found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm
+        <EmptyState
+          icon={<Users className="size-5 text-muted-foreground" />}
+          title="No regular customers found"
+          description={
+            searchTerm
               ? `No customers match "${searchTerm}".`
-              : "No regular enterprise customers have been registered yet."}
-          </p>
-          {searchTerm ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSearchTerm("")}
-              className="mt-4 text-xs"
-            >
-              Clear Search
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              onClick={handleOpenCreate}
-              className="mt-4 text-xs font-semibold gap-1.5 shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Regular Customer</span>
-            </Button>
-          )}
-        </div>
+              : "No regular enterprise customers have been registered yet."
+          }
+          action={
+            searchTerm ? (
+              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+                Clear Search
+              </Button>
+            ) : (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Add Regular Customer
+              </Button>
+            )
+          }
+        />
       ) : (
-        /* Cards Grid */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredCustomers.map((customer) => {
             const email = customer.email || "Unknown";
             const initials = email.slice(0, 2).toUpperCase();
@@ -702,32 +653,33 @@ export function RegularCustomersPage() {
             return (
               <Card
                 key={customer.id}
-                className="relative flex flex-col justify-between transition-all duration-200 border-border/80 bg-card hover:border-foreground/20 hover:shadow-md"
+                variant="interactive"
+                className="flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header */}
-                  <CardHeader className="pb-2.5 block w-full min-w-0">
-                    <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 rounded-xl after:rounded-xl shrink-0 mt-0.5">
-                          <AvatarFallback className="rounded-xl text-xs font-bold text-white bg-emerald-600 shadow-xs">
+                <div className="flex flex-col gap-3">
+                  <CardHeader className="pb-0">
+                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
+                          <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
                             {initials}
                           </AvatarFallback>
                         </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <CardTitle className="truncate text-xs font-semibold" title={email}>
+                            {email}
+                          </CardTitle>
+                        </div>
                       </div>
 
-                      {/* Active Status Switch */}
                       <div
-                        className="flex items-center gap-1.5 shrink-0 mt-0.5"
+                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
                         title={`Click to ${customer.active ? "suspend" : "activate"}`}
                       >
                         <span
-                          onClick={() => handleRequestToggleActive(customer)}
                           className={cn(
-                            "text-[10px] font-semibold cursor-pointer select-none",
-                            customer.active
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-muted-foreground"
+                            "text-xs font-medium select-none",
+                            customer.active ? "text-success" : "text-muted-foreground"
                           )}
                         >
                           {customer.active ? "Active" : "Suspended"}
@@ -737,106 +689,66 @@ export function RegularCustomersPage() {
                           checked={Boolean(customer.active)}
                           onCheckedChange={() => handleRequestToggleActive(customer)}
                           aria-label={`Toggle active for ${customer.email}`}
-                          className="cursor-pointer data-checked:bg-emerald-600"
+                          className="data-checked:bg-success"
                         />
                       </div>
                     </div>
                   </CardHeader>
 
-                  {/* Card Content */}
-                  <CardContent className="p-3.5 pt-0 space-y-2.5">
-                    {/* Customer Email */}
-                    <div className="min-w-0 flex-1">
-                      <CardTitle
-                        className="text-xs font-semibold leading-snug text-foreground truncate block"
-                        title={email}
-                      >
-                        {email}
-                      </CardTitle>
-                    </div>
-
-                    {/* Password Viewer */}
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/60">
-                      <span className="text-[11px] text-muted-foreground font-medium">
-                        Password
-                      </span>
+                  <CardContent className="space-y-3">
+                    <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
+                      <span className="font-medium text-muted-foreground">Password</span>
                       <PasswordViewerCell password={customer.password} />
                     </div>
 
-                    {/* Route Capabilities Badges */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {customer.v1_routes && (
-                        <Badge
-                          variant="secondary"
-                          className="text-[10px] h-4.5 px-1.5 gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-semibold"
-                        >
-                          <Tag className="h-2.5 w-2.5" />
-                          <span>V1 Engine</span>
+                        <Badge variant="warning">
+                          <Tag data-icon="inline-start" />
+                          V1 Engine
                         </Badge>
                       )}
                       {customer.v2_routes && (
-                        <Badge
-                          variant="default"
-                          className="text-[10px] h-4.5 px-1.5 gap-1 font-semibold"
-                        >
-                          <Layers className="h-2.5 w-2.5" />
-                          <span>V2 Engine</span>
+                        <Badge variant="default">
+                          <Layers data-icon="inline-start" />
+                          V2 Engine
                         </Badge>
                       )}
-                      {(customer as any).PIS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
-                        >
-                          PIS
-                        </Badge>
+                      {(customer as { PIS?: boolean }).PIS && (
+                        <Badge variant="info">PIS</Badge>
                       )}
-                      {(customer as any).PAS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
-                        >
-                          PAS
-                        </Badge>
+                      {(customer as { PAS?: boolean }).PAS && (
+                        <Badge variant="secondary">PAS</Badge>
                       )}
-                      {(customer as any).ITMS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30"
-                        >
-                          ITMS
-                        </Badge>
+                      {(customer as { ITMS?: boolean }).ITMS && (
+                        <Badge variant="outline">ITMS</Badge>
                       )}
                     </div>
 
-                    {/* Created Date */}
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="size-3.5 shrink-0" />
                       <span>Registered {formatDate(customer.created_at)}</span>
                     </div>
                   </CardContent>
                 </div>
 
-                {/* Card Footer */}
-                <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                <CardFooter className="justify-end gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => handleOpenEdit(customer)}
-                    className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
                   >
-                    <Pencil className="h-3 w-3 text-muted-foreground" />
-                    <span>Edit</span>
+                    <Pencil data-icon="inline-start" />
+                    Edit
                   </Button>
-
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setDeletingCustomer(customer)}
-                    className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Delete</span>
+                    <Trash2 data-icon="inline-start" />
+                    Delete
                   </Button>
                 </CardFooter>
               </Card>
@@ -848,12 +760,9 @@ export function RegularCustomersPage() {
       {/* Create / Edit Customer Dialog */}
       <Dialog
         open={isFormOpen}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setIsFormOpen(false);
@@ -861,23 +770,17 @@ export function RegularCustomersPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-2xl p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                {editingCustomer ? (
-                  <Pencil className="h-4 w-4" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader className="border-b border-border pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                {editingCustomer ? <Pencil className="size-4" /> : <Plus className="size-4" />}
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">
-                  {editingCustomer
-                    ? "Edit Regular Customer"
-                    : "Add Regular Customer"}
+                <DialogTitle>
+                  {editingCustomer ? "Edit Regular Customer" : "Add Regular Customer"}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogDescription>
                   {editingCustomer
                     ? "Update account credentials and module access."
                     : "Provision a new standalone commercial customer account."}
@@ -885,7 +788,6 @@ export function RegularCustomersPage() {
               </div>
             </div>
 
-            {/* Stepper Wizard Bar */}
             <div className="grid grid-cols-2 gap-2 pt-3">
               {steps.map((step) => {
                 const Icon = step.icon;
@@ -895,23 +797,21 @@ export function RegularCustomersPage() {
                   <div
                     key={step.num}
                     className={cn(
-                      "flex flex-col items-center gap-1 pb-1.5 border-b-2 text-center transition-all",
+                      "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
                       isCurrent
-                        ? "border-primary text-primary font-semibold"
+                        ? "border-primary font-semibold text-primary"
                         : isPassed
-                        ? "border-emerald-600 text-emerald-600"
-                        : "border-border text-muted-foreground opacity-60"
+                          ? "border-success text-success"
+                          : "border-border text-muted-foreground opacity-70"
                     )}
                   >
                     <div className="flex items-center gap-1.5 text-xs">
                       {isPassed ? (
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        <Check className="size-3.5 stroke-[3]" />
                       ) : (
-                        <Icon className="h-3.5 w-3.5" />
+                        <Icon className="size-3.5" />
                       )}
-                      <span className="text-[11px] font-medium">
-                        {step.title}
-                      </span>
+                      <span className="font-medium">{step.title}</span>
                     </div>
                   </div>
                 );
@@ -919,15 +819,11 @@ export function RegularCustomersPage() {
             </div>
           </DialogHeader>
 
-          <form onSubmit={handleFormSubmit} className="space-y-4 py-2">
-            {/* Step 1: Customer Credentials & Details */}
+          <form onSubmit={handleFormSubmit} className="space-y-4">
             {currentStep === 1 && (
               <div className="space-y-4">
-                {/* Email Input */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="customer-email" className="text-xs font-semibold">
-                    Customer Email *
-                  </Label>
+                <Field data-invalid={Boolean(formEmailError) || undefined}>
+                  <FieldLabel htmlFor="customer-email">Customer Email *</FieldLabel>
                   <Input
                     id="customer-email"
                     type="email"
@@ -938,24 +834,16 @@ export function RegularCustomersPage() {
                     }}
                     disabled={Boolean(editingCustomer)}
                     placeholder="customer@company.com"
-                    className={cn(
-                      "h-9 text-xs",
-                      formEmailError &&
-                        "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    aria-invalid={Boolean(formEmailError)}
                     autoFocus={!editingCustomer}
                   />
                   <FieldErrorText message={formEmailError} />
-                </div>
+                </Field>
 
-                {/* Password Input (Editable in both Create & Edit) */}
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="customer-password"
-                    className="text-xs font-semibold"
-                  >
+                <Field data-invalid={Boolean(formPasswordError) || undefined}>
+                  <FieldLabel htmlFor="customer-password">
                     {editingCustomer ? "Password (Editable)" : "Account Password *"}
-                  </Label>
+                  </FieldLabel>
                   <div className="relative">
                     <Input
                       id="customer-password"
@@ -970,318 +858,222 @@ export function RegularCustomersPage() {
                           ? "Enter new password or leave current"
                           : "Minimum 6 characters"
                       }
-                      className={cn(
-                        "h-9 text-xs pr-9",
-                        formPasswordError &&
-                          "border-destructive focus-visible:ring-destructive/20"
-                      )}
+                      className="pr-9"
+                      aria-invalid={Boolean(formPasswordError)}
                     />
-                    <button
+                    <Button
                       type="button"
-                      tabIndex={-1}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      title={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
                     >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
                   </div>
                   <FieldErrorText message={formPasswordError} />
-                </div>
+                </Field>
 
-                {/* Active Status */}
-                <div className="flex items-center justify-between rounded-lg border border-border/80 p-3">
+                <div className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div className="space-y-0.5">
-                    <Label className="text-xs font-semibold">Account Status</Label>
-                    <p className="text-[11px] text-muted-foreground">
+                    <FieldLabel htmlFor="customer-active-switch">Account Status</FieldLabel>
+                    <p className="text-xs text-muted-foreground">
                       Allow this customer to log in and create routes.
                     </p>
                   </div>
                   <Switch
+                    id="customer-active-switch"
                     checked={formActive}
                     onCheckedChange={setFormActive}
-                    className="data-checked:bg-emerald-600"
+                    className="data-checked:bg-success"
                   />
                 </div>
               </div>
             )}
 
-            {/* Step 2: Transit Capabilities & Modules */}
             {currentStep === 2 && (
               <div className="space-y-4">
-                {/* Section Header */}
                 <div>
-                  <span className="text-xs font-semibold text-foreground block">
+                  <span className="block text-sm font-semibold text-foreground">
                     Intelligent Transit Modules
                   </span>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Enable onboard hardware systems, telematics, and announcement technologies.
                   </p>
                 </div>
 
-                {/* Modules Cards Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
-                  {/* Card 1: PIS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formPIS}
-                    tabIndex={0}
-                    onClick={() => {
-                      const nextPIS = !formPIS;
-                      setFormPIS(nextPIS);
-                      if (nextPIS && !formV1 && !formV2) {
-                        setFormV2(true);
-                      }
-                      setFormRouteEngineError("");
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const nextPIS = !formPIS;
-                        setFormPIS(nextPIS);
-                        if (nextPIS && !formV1 && !formV2) {
-                          setFormV2(true);
-                        }
-                        setFormRouteEngineError("");
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       formPIS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Radio className="h-4 w-4 text-blue-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Radio className="size-4 shrink-0 text-info" />
                         <span>PIS Displays</span>
                       </div>
                       <Checkbox
                         checked={formPIS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          const nextPIS = Boolean(checked);
+                          setFormPIS(nextPIS);
+                          if (nextPIS && !formV1 && !formV2) {
+                            setFormV2(true);
+                          }
+                          setFormRouteEngineError("");
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Passenger Information System & destination LED signs
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Passenger Information System &amp; destination LED signs
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 2: PAS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formPAS}
-                    tabIndex={0}
-                    onClick={() => {
-                      setFormPAS(!formPAS);
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        setFormPAS(!formPAS);
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       formPAS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Volume2 className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Volume2 className="size-4 shrink-0 text-primary" />
                         <span>PAS Audio</span>
                       </div>
                       <Checkbox
                         checked={formPAS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          setFormPAS(Boolean(checked));
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Synthesized speech announcements & stop arrival chimes
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Synthesized speech announcements &amp; stop arrival chimes
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 3: ITMS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formITMS}
-                    tabIndex={0}
-                    onClick={() => {
-                      setFormITMS(!formITMS);
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        setFormITMS(!formITMS);
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       formITMS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Cpu className="h-4 w-4 text-cyan-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Cpu className="size-4 shrink-0 text-info" />
                         <span>ITMS Telematics</span>
                       </div>
                       <Checkbox
                         checked={formITMS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          setFormITMS(Boolean(checked));
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Real-time GPS telemetry & schedule compliance tracking
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Real-time GPS telemetry &amp; schedule compliance tracking
                     </p>
-                  </div>
+                  </label>
                 </div>
 
                 <FieldErrorText message={formModuleError} />
 
-                {/* Section 2: PIS Route Display Engines (shown when PIS enabled) */}
                 {formPIS && (
-                  <div className="space-y-3 pt-3 border-t border-border/80 animate-in fade-in-50 duration-200">
+                  <div className="space-y-3 border-t border-border pt-3">
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground">
                           PIS Route Display Engines *
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-medium">
-                          PIS Sub-Features
-                        </span>
+                        <Badge variant="outline">PIS Sub-Features</Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Select supported route format engines for LED destination boards (select V1, V2, or both).
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-                      {/* Card: V2 Route Engine */}
-                      <div
-                        role="checkbox"
-                        aria-checked={formV2}
-                        tabIndex={0}
-                        onClick={() => {
-                          const nextV2 = !formV2;
-                          setFormV2(nextV2);
-                          if (nextV2 || formV1) {
-                            setFormRouteEngineError("");
-                          } else {
-                            setFormRouteEngineError(
-                              "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                            );
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV2 = !formV2;
-                            setFormV2(nextV2);
-                            if (nextV2 || formV1) {
-                              setFormRouteEngineError("");
-                            } else {
-                              setFormRouteEngineError(
-                                "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                              );
-                            }
-                          }
-                        }}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           formV2
-                            ? "border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
+                            ? "border-success/60 bg-success/5 ring-1 ring-success/20"
                             : formRouteEngineError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "border-destructive/60 bg-destructive/5"
+                              : "border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Sliders className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Sliders className="size-4 shrink-0 text-success" />
                             <span>V2 Route Engine (Modern)</span>
                           </div>
                           <Checkbox
                             checked={formV2}
-                            tabIndex={-1}
-                            className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                            onCheckedChange={(checked) => {
+                              const nextV2 = Boolean(checked);
+                              setFormV2(nextV2);
+                              if (nextV2 || formV1) {
+                                setFormRouteEngineError("");
+                              } else {
+                                setFormRouteEngineError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                          Multi-slide bilingual layouts & split-screen Unicode Kannada
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Multi-slide bilingual layouts &amp; split-screen Unicode Kannada
                         </p>
-                      </div>
+                      </label>
 
-                      {/* Card: V1 Route Legacy */}
-                      <div
-                        role="checkbox"
-                        aria-checked={formV1}
-                        tabIndex={0}
-                        onClick={() => {
-                          const nextV1 = !formV1;
-                          setFormV1(nextV1);
-                          if (nextV1 || formV2) {
-                            setFormRouteEngineError("");
-                          } else {
-                            setFormRouteEngineError(
-                              "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                            );
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV1 = !formV1;
-                            setFormV1(nextV1);
-                            if (nextV1 || formV2) {
-                              setFormRouteEngineError("");
-                            } else {
-                              setFormRouteEngineError(
-                                "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                              );
-                            }
-                          }
-                        }}
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           formV1
-                            ? "border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
+                            ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
                             : formRouteEngineError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "border-destructive/60 bg-destructive/5"
+                              : "border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Tag className="h-4 w-4 text-amber-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Tag className="size-4 shrink-0 text-warning" />
                             <span>V1 Route Engine (Legacy)</span>
                           </div>
                           <Checkbox
                             checked={formV1}
-                            tabIndex={-1}
-                            className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                            onCheckedChange={(checked) => {
+                              const nextV1 = Boolean(checked);
+                              setFormV1(nextV1);
+                              if (nextV1 || formV2) {
+                                setFormRouteEngineError("");
+                              } else {
+                                setFormRouteEngineError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           Single destination scroll binary format (Firmware 1.x)
                         </p>
-                      </div>
+                      </label>
                     </div>
 
                     <FieldErrorText message={formRouteEngineError} />
@@ -1290,59 +1082,53 @@ export function RegularCustomersPage() {
               </div>
             )}
 
-            {/* Stepper Footer Buttons */}
             {currentStep === 1 ? (
-              <DialogFooter className="flex items-center justify-end sm:justify-end pt-4 border-t border-border">
+              <DialogFooter>
                 <Button
                   type="button"
-                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsFormOpen(false)}
+                  disabled={isSubmitting || isCheckingStep}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
                   onClick={handleNext}
                   disabled={isSubmitting || isCheckingStep}
-                  className="text-xs font-semibold gap-1"
                 >
                   {isCheckingStep ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       <span>Checking...</span>
                     </>
                   ) : (
                     <>
                       <span>Continue</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight data-icon="inline-end" />
                     </>
                   )}
                 </Button>
               </DialogFooter>
             ) : (
-              <DialogFooter className="flex items-center justify-between sm:justify-between pt-4 border-t border-border">
+              <DialogFooter className="sm:items-center sm:justify-between">
                 <Button
                   type="button"
-                  variant="default"
-                  size="sm"
+                  variant="outline"
                   onClick={handleBack}
                   disabled={isSubmitting}
-                  className="text-xs font-semibold gap-1"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft data-icon="inline-start" />
                   <span>Back</span>
                 </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmitting}
-                  className="text-xs font-semibold gap-1.5"
-                >
+                <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       <span>Saving...</span>
                     </>
                   ) : (
-                    <span>
-                      {editingCustomer
-                        ? "Save Changes"
-                        : "Create Customer"}
-                    </span>
+                    <span>{editingCustomer ? "Save Changes" : "Create Customer"}</span>
                   )}
                 </Button>
               </DialogFooter>
@@ -1352,158 +1138,68 @@ export function RegularCustomersPage() {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingCustomer)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setDeletingCustomer(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setDeletingCustomer(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Regular Customer
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                This action cannot be undone. Are you sure you want to permanently delete regular customer{" "}
-                <strong className="text-foreground">
-                  "{deletingCustomer?.email}"
-                </strong>
-                ?
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Customer
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        tone="destructive"
+        title="Delete Regular Customer"
+        description={
+          <>
+            This action cannot be undone. Are you sure you want to permanently delete
+            regular customer{" "}
+            <strong className="text-foreground">"{deletingCustomer?.email}"</strong>?
+          </>
+        }
+        confirmLabel="Delete Customer"
+        loading={isDeleting}
+        onConfirm={handleDeleteConfirm}
+      />
 
       {/* Account Suspension / Activation Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(statusPromptCustomer)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setStatusPromptCustomer(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setStatusPromptCustomer(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div
-              className={cn(
-                "h-10 w-10 rounded-full flex items-center justify-center mb-2",
-                statusPromptCustomer?.nextActive
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-              )}
-            >
-              {statusPromptCustomer?.nextActive ? (
-                <CheckCircle2 className="h-5 w-5" />
-              ) : (
-                <AlertTriangle className="h-5 w-5" />
-              )}
-            </div>
-            <DialogTitle className="text-base font-bold">
-              {statusPromptCustomer?.nextActive
-                ? "Activate Customer Account"
-                : "Suspend Customer Account"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              {statusPromptCustomer?.nextActive ? (
-                <span>
-                  Are you sure you want to activate the account for{" "}
-                  <strong className="text-foreground">
-                    {statusPromptCustomer?.customer.email}
-                  </strong>
-                  ? This customer will immediately be allowed to log in and
-                  manage their routes.
-                </span>
-              ) : (
-                <span>
-                  Are you sure you want to suspend the account for{" "}
-                  <strong className="text-foreground">
-                    {statusPromptCustomer?.customer.email}
-                  </strong>
-                  ? This customer will immediately be blocked from logging into the
-                  platform until reactivated.
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              size="sm"
-              onClick={handleConfirmStatusToggle}
-              disabled={isUpdatingStatus}
-              className={cn(
-                "text-xs font-semibold gap-1.5 text-white",
-                statusPromptCustomer?.nextActive
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-amber-600 hover:bg-amber-700"
-              )}
-            >
-              {isUpdatingStatus ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>
-                    {statusPromptCustomer?.nextActive
-                      ? "Activating..."
-                      : "Suspending..."}
-                  </span>
-                </>
-              ) : (
-                <span>
-                  {statusPromptCustomer?.nextActive
-                    ? "Yes, Activate"
-                    : "Yes, Suspend Account"}
-                </span>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        tone={statusPromptCustomer?.nextActive ? "default" : "warning"}
+        icon={
+          statusPromptCustomer?.nextActive ? <CheckCircle2 className="size-5" /> : undefined
+        }
+        title={
+          statusPromptCustomer?.nextActive
+            ? "Activate Customer Account"
+            : "Suspend Customer Account"
+        }
+        description={
+          statusPromptCustomer?.nextActive ? (
+            <>
+              Are you sure you want to activate the account for{" "}
+              <strong className="text-foreground">
+                {statusPromptCustomer?.customer.email}
+              </strong>
+              ? This customer will immediately be allowed to log in and manage their
+              routes.
+            </>
+          ) : (
+            <>
+              Are you sure you want to suspend the account for{" "}
+              <strong className="text-foreground">
+                {statusPromptCustomer?.customer.email}
+              </strong>
+              ? This customer will immediately be blocked from logging into the platform
+              until reactivated.
+            </>
+          )
+        }
+        confirmLabel={
+          statusPromptCustomer?.nextActive ? "Yes, Activate" : "Yes, Suspend Account"
+        }
+        loading={isUpdatingStatus}
+        onConfirm={handleConfirmStatusToggle}
+      />
+    </PageContainer>
   );
 }
 

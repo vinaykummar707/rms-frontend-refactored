@@ -22,16 +22,18 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import {
@@ -42,6 +44,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import {
   Warehouse,
   Building2,
@@ -49,11 +55,7 @@ import {
   Pencil,
   Trash2,
   Plus,
-  Search,
   RefreshCw,
-  AlertTriangle,
-  AlertCircle,
-  Loader2,
   Compass,
   Filter,
   Box,
@@ -359,45 +361,61 @@ export function DepotsPage() {
   const isLoading = isRegionsLoading || isDepotsLoading;
 
   return (
-    <div className="flex flex-col gap-6 w-full max-w-[1600px] mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 border-b border-border pb-4">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Depots
-          </h1>
-          <Badge variant="secondary" className="font-semibold text-xs px-2 py-0.5">
-            {filteredDepots.length} Total
-          </Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage operating terminals, fleet sheds, and division allocations for{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Depots"
+        count={filteredDepots.length}
+        description={`Manage operating terminals, fleet sheds, and division allocations for ${activeOrgName}.`}
+        actions={
+          <>
+            {canManage && (
+              <Button
+                size="sm"
+                onClick={handleOpenCreate}
+                disabled={regions.length === 0}
+                title={
+                  regions.length === 0
+                    ? "Create at least one region first before adding depots"
+                    : "Create Depot"
+                }
+              >
+                <Plus data-icon="inline-start" />
+                Create Depot
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search and Region Filter Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by depot or region name..."
-              className="pl-9 h-9 text-xs"
-            />
-          </div>
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col items-stretch gap-2.5 sm:max-w-2xl sm:flex-row sm:items-center">
+          <SearchInput
+            containerClassName="flex-1 min-w-[200px]"
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search by depot or region name..."
+          />
 
-          {/* Region Selector Dropdown */}
           {!isRegionOrDepotAdmin && regions.length > 0 && (
-            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
               <Label
                 htmlFor="depot-region-filter"
-                className="text-xs font-semibold text-foreground whitespace-nowrap"
+                className="text-xs font-medium whitespace-nowrap text-muted-foreground"
               >
-                Select Region:
+                Region
               </Label>
               <div className="w-full sm:w-[200px]">
                 <Select
@@ -410,9 +428,9 @@ export function DepotsPage() {
                   }}
                   items={regionItems}
                 >
-                  <SelectTrigger id="depot-region-filter" className="h-9 text-xs w-full">
+                  <SelectTrigger id="depot-region-filter" className="w-full">
                     <div className="flex items-center gap-1.5 truncate">
-                      <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <Filter className="size-3.5 shrink-0 text-muted-foreground" />
                       <SelectValue placeholder="Select region...">
                         {(val: string | null) => {
                           if (!val) return null;
@@ -422,228 +440,157 @@ export function DepotsPage() {
                     </div>
                   </SelectTrigger>
                   <SelectContent>
-                    {regions.map((reg) => (
-                      <SelectItem key={reg.id} value={reg.id}>
-                        {reg.name}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {regions.map((reg) => (
+                        <SelectItem key={reg.id} value={reg.id}>
+                          {reg.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>
             </div>
           )}
         </div>
-
-        {/* Action Controls */}
-        <div className="flex items-center gap-2">
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={handleOpenCreate}
-              disabled={regions.length === 0}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-              title={
-                regions.length === 0
-                  ? "Create at least one region first before adding depots"
-                  : "Create Depot"
-              }
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create Depot</span>
-            </Button>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
-            <span>Refresh</span>
-          </Button>
-        </div>
       </div>
 
       {/* No Active Organization Selected */}
       {!activeOrgId ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Organization Selected
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose an active organization from the top bar selector to manage its fleet depots.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please choose an active organization from the top bar selector to manage its fleet depots."
+        />
       ) : regions.length === 0 && !isRegionsLoading ? (
-        /* No Regions Prompt */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <Box className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Administrative Regions Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Depots must belong to an administrative region. Please configure at least one region first.
-          </p>
-          <Link to="/home/regions">
-            <Button size="sm" className="mt-4 text-xs font-semibold gap-1.5 shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Configure Regions First</span>
+        <EmptyState
+          icon={<Box className="size-5 text-warning" />}
+          title="No Administrative Regions Found"
+          description="Depots must belong to an administrative region. Please configure at least one region first."
+          action={
+            <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+              <Plus data-icon="inline-start" />
+              Configure Regions First
             </Button>
-          </Link>
-        </div>
+          }
+        />
       ) : isLoading ? (
-        /* Loading Skeletons */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Card key={i} className="space-y-4 p-4">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="space-y-1.5 flex-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex-row items-center gap-3">
+                <Skeleton className="size-9 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
-              </div>
-              <Skeleton className="h-6 w-1/2" />
-              <div className="flex justify-between pt-2">
-                <Skeleton className="h-7 w-16 rounded-md" />
-                <Skeleton className="h-7 w-16 rounded-md" />
-              </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-2/3" />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-7 w-16" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : isError ? (
-        /* Error State */
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center">
-          <p className="text-sm font-medium text-destructive">
-            Failed to load depots. Please check your network connection.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            className="mt-3 text-xs"
-          >
-            Try Again
-          </Button>
-        </div>
+        <ErrorState
+          message="Failed to load depots. Please check your network connection."
+          onRetry={handleRefresh}
+          retryLabel="Try Again"
+        />
       ) : filteredDepots.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Warehouse className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">No depots found</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm
+        <EmptyState
+          icon={<Warehouse className="size-5 text-muted-foreground" />}
+          title="No depots found"
+          description={
+            searchTerm
               ? `No depots match "${searchTerm}" in ${selectedRegion?.name || "this region"}.`
-              : `No operating depots have been configured for ${selectedRegion?.name || "this region"} yet.`}
-          </p>
-          {searchTerm ? (
-            <div className="flex items-center gap-2 mt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSearchTerm("")}
-                className="text-xs"
-              >
+              : `No operating depots have been configured for ${selectedRegion?.name || "this region"} yet.`
+          }
+          action={
+            searchTerm ? (
+              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
-            </div>
-          ) : (
-            canManage && (
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                className="mt-4 text-xs font-semibold gap-1.5 shadow-xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Create Depot</span>
+            ) : canManage ? (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Create Depot
               </Button>
-            )
-          )}
-        </div>
+            ) : undefined
+          }
+        />
       ) : (
-        /* Depots Cards Grid */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredDepots.map((depot) => {
             const initials = depot.name.slice(0, 2).toUpperCase();
-            const parentRegionName =
-              regionMap.get(depot.region_id) || "Unassigned Region";
+            const parentRegionName = regionMap.get(depot.region_id) || "Unassigned Region";
 
             return (
               <Card
                 key={depot.id}
-                className="relative flex flex-col justify-between transition-all duration-200 border-border/80 bg-card hover:border-foreground/20 hover:shadow-md"
+                variant="interactive"
+                className="flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header */}
-                  <CardHeader className=" pb-2.5 block w-full min-w-0">
-                    <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 rounded-xl after:rounded-xl shrink-0 mt-0.5">
-                          <AvatarFallback className="rounded-xl text-xs font-bold text-white bg-indigo-600 shadow-xs">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-
-                       
+                <div className="flex flex-col gap-3">
+                  <CardHeader className="pb-0">
+                    <div className="flex w-full min-w-0 items-center gap-2.5">
+                      <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
+                        <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <CardTitle
+                          className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
+                          title={depot.name}
+                        >
+                          {depot.name}
+                        </CardTitle>
                       </div>
                     </div>
                   </CardHeader>
 
-                  {/* Card Content */}
-                  <CardContent className="p-3.5 pt-0 space-y-2"> <div className="min-w-0 flex-1">
-                          <CardTitle
-                            className="text-sm font-semibold leading-snug text-foreground line-clamp-2 break-words [overflow-wrap:anywhere]"
-                            title={depot.name}
-                          >
-                            {depot.name}
-                          </CardTitle>
-                        </div>
-                    {/* Parent Region */}
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-3 border-t border-border/60">
-                      <Compass className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <span className="truncate font-medium text-foreground" title={parentRegionName}>
+                  <CardContent className="space-y-2">
+                    <div className="flex items-center gap-1.5 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+                      <Compass className="size-3.5 shrink-0 text-primary" />
+                      <span
+                        className="truncate font-medium text-foreground"
+                        title={parentRegionName}
+                      >
                         {parentRegionName}
                       </span>
                     </div>
 
-                    {/* Created Date */}
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                      <Calendar className="size-3.5 shrink-0" />
                       <span>Created {formatDate(depot.created_at)}</span>
                     </div>
                   </CardContent>
                 </div>
 
-                {/* Card Footer */}
                 {canManage && (
-                  <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                  <CardFooter className="justify-end gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(depot)}
-                      className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
                     >
-                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                      <span>Edit</span>
+                      <Pencil data-icon="inline-start" />
+                      Edit
                     </Button>
-
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handlePromptDelete(depot)}
-                      className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Delete</span>
+                      <Trash2 data-icon="inline-start" />
+                      Delete
                     </Button>
                   </CardFooter>
                 )}
@@ -656,12 +603,9 @@ export function DepotsPage() {
       {/* Create Depot Dialog */}
       <Dialog
         open={isCreateOpen}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setIsCreateOpen(false);
@@ -669,25 +613,24 @@ export function DepotsPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <Plus className="h-4 w-4" />
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Plus className="size-4" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">Create Depot</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Create Depot</DialogTitle>
+                <DialogDescription>
                   Add an operational terminal facility to {activeOrgName}.
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <form onSubmit={handleCreateSubmit} className="space-y-4 py-2">
-            {/* Region Selector */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Assigned Region *</Label>
+          <form onSubmit={handleCreateSubmit} className="space-y-4">
+            <Field data-invalid={!!createRegionError || undefined}>
+              <FieldLabel htmlFor="create-depot-region">Assigned Region *</FieldLabel>
               <Select
                 value={createRegionId}
                 onValueChange={(val) => {
@@ -697,10 +640,9 @@ export function DepotsPage() {
                 items={regionItems}
               >
                 <SelectTrigger
-                  className={cn(
-                    "h-9 text-xs w-full",
-                    createRegionError && "border-destructive focus-visible:ring-destructive/20"
-                  )}
+                  id="create-depot-region"
+                  aria-invalid={!!createRegionError}
+                  className="w-full"
                 >
                   <SelectValue placeholder="Select parent region...">
                     {(val: string | null) => {
@@ -710,26 +652,20 @@ export function DepotsPage() {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {regions.map((reg) => (
-                    <SelectItem key={reg.id} value={reg.id}>
-                      {reg.name}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {regions.map((reg) => (
+                      <SelectItem key={reg.id} value={reg.id}>
+                        {reg.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
-              {createRegionError && (
-                <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                  <AlertCircle className="h-3 w-3 shrink-0" />
-                  <span>{createRegionError}</span>
-                </p>
-              )}
-            </div>
+              {createRegionError && <FieldError>{createRegionError}</FieldError>}
+            </Field>
 
-            {/* Depot Name Input */}
-            <div className="space-y-1.5">
-              <Label htmlFor="create-depot-name" className="text-xs font-semibold">
-                Depot Name *
-              </Label>
+            <Field data-invalid={!!createNameError || undefined}>
+              <FieldLabel htmlFor="create-depot-name">Depot Name *</FieldLabel>
               <Input
                 id="create-depot-name"
                 value={createName}
@@ -738,35 +674,30 @@ export function DepotsPage() {
                   if (createNameError) setCreateNameError("");
                 }}
                 placeholder="e.g. Depot 28 - Hebbal"
-                className={cn(
-                  "h-9 text-xs",
-                  createNameError && "border-destructive focus-visible:ring-destructive/20"
-                )}
+                aria-invalid={!!createNameError}
                 autoFocus
               />
-              {createNameError && (
-                <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                  <AlertCircle className="h-3 w-3 shrink-0" />
-                  <span>{createNameError}</span>
-                </p>
-              )}
-            </div>
+              {createNameError && <FieldError>{createNameError}</FieldError>}
+            </Field>
 
-            <DialogFooter className="pt-3 border-t border-border">
+            <DialogFooter>
               <Button
-                type="submit"
-                size="sm"
+                type="button"
+                variant="outline"
+                onClick={() => setIsCreateOpen(false)}
                 disabled={isCreating}
-                className="text-xs font-semibold gap-1.5"
               >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isCreating}>
                 {isCreating ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                     Creating...
                   </>
                 ) : (
                   <>
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus data-icon="inline-start" />
                     Create Depot
                   </>
                 )}
@@ -779,12 +710,9 @@ export function DepotsPage() {
       {/* Edit Depot Dialog */}
       <Dialog
         open={Boolean(editingDepot)}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setEditingDepot(null);
@@ -792,15 +720,15 @@ export function DepotsPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <Pencil className="h-4 w-4" />
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Pencil className="size-4" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">Edit Depot</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Edit Depot</DialogTitle>
+                <DialogDescription>
                   Update terminal name or reassign parent region.
                 </DialogDescription>
               </div>
@@ -808,10 +736,9 @@ export function DepotsPage() {
           </DialogHeader>
 
           {editingDepot && (
-            <form onSubmit={handleEditSubmit} className="space-y-4 py-2">
-              {/* Region Selector */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Assigned Region *</Label>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <Field data-invalid={!!editRegionError || undefined}>
+                <FieldLabel htmlFor="edit-depot-region">Assigned Region *</FieldLabel>
                 <Select
                   value={editRegionId}
                   onValueChange={(val) => {
@@ -821,10 +748,9 @@ export function DepotsPage() {
                   items={regionItems}
                 >
                   <SelectTrigger
-                    className={cn(
-                      "h-9 text-xs w-full",
-                      editRegionError && "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    id="edit-depot-region"
+                    aria-invalid={!!editRegionError}
+                    className="w-full"
                   >
                     <SelectValue placeholder="Select parent region...">
                       {(val: string | null) => {
@@ -834,26 +760,20 @@ export function DepotsPage() {
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {regions.map((reg) => (
-                      <SelectItem key={reg.id} value={reg.id}>
-                        {reg.name}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {regions.map((reg) => (
+                        <SelectItem key={reg.id} value={reg.id}>
+                          {reg.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
-                {editRegionError && (
-                  <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                    <span>{editRegionError}</span>
-                  </p>
-                )}
-              </div>
+                {editRegionError && <FieldError>{editRegionError}</FieldError>}
+              </Field>
 
-              {/* Depot Name Input */}
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-depot-name" className="text-xs font-semibold">
-                  Depot Name *
-                </Label>
+              <Field data-invalid={!!editNameError || undefined}>
+                <FieldLabel htmlFor="edit-depot-name">Depot Name *</FieldLabel>
                 <Input
                   id="edit-depot-name"
                   value={editName}
@@ -862,30 +782,25 @@ export function DepotsPage() {
                     if (editNameError) setEditNameError("");
                   }}
                   placeholder="e.g. Depot 28 - Hebbal"
-                  className={cn(
-                    "h-9 text-xs",
-                    editNameError && "border-destructive focus-visible:ring-destructive/20"
-                  )}
+                  aria-invalid={!!editNameError}
                   autoFocus
                 />
-                {editNameError && (
-                  <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                    <span>{editNameError}</span>
-                  </p>
-                )}
-              </div>
+                {editNameError && <FieldError>{editNameError}</FieldError>}
+              </Field>
 
-              <DialogFooter className="pt-3 border-t border-border">
+              <DialogFooter>
                 <Button
-                  type="submit"
-                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingDepot(null)}
                   disabled={isUpdating}
-                  className="text-xs font-semibold gap-1.5"
                 >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isUpdating}>
                   {isUpdating ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       Saving...
                     </>
                   ) : (
@@ -899,67 +814,30 @@ export function DepotsPage() {
       </Dialog>
 
       {/* Delete Depot Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingDepot)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setDeletingDepot(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setDeletingDepot(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">Delete Depot</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              {isLoadingImpact ? (
-                <span className="flex items-center gap-1.5 text-muted-foreground italic">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Calculating deletion impact...
-                </span>
-              ) : (
-                <span className="block text-destructive/90 font-medium">
-                  {deleteImpactMsg ||
-                    "This action cannot be undone. All routes and stops allocated to this depot will be affected."}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting || isLoadingImpact}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Depot
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        tone="destructive"
+        title="Delete Depot"
+        description={
+          isLoadingImpact ? (
+            <span className="inline-flex items-center gap-2 text-muted-foreground">
+              <Spinner />
+              Calculating deletion impact...
+            </span>
+          ) : (
+            deleteImpactMsg ||
+            "This action cannot be undone. All routes and stops allocated to this depot will be affected."
+          )
+        }
+        confirmLabel="Delete Depot"
+        loading={isDeleting}
+        disabled={isLoadingImpact}
+        onConfirm={handleDeleteConfirm}
+      />
+    </PageContainer>
   );
 }
 

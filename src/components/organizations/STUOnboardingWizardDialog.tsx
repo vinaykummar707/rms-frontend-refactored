@@ -16,26 +16,24 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Card } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-} from "@/components/ui/empty";
+import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import {
   Building2,
   Check,
@@ -44,7 +42,6 @@ import {
   Compass,
   Warehouse,
   KeyRound,
-  Loader2,
   Plus,
   Trash2,
   Radio,
@@ -75,12 +72,7 @@ export interface IDepotItem {
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 export function STUOnboardingWizardDialog({
@@ -524,1047 +516,849 @@ export function STUOnboardingWizardDialog({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal={true}>
-      <DialogContent className="sm:max-w-3xl p-6">
-        {/* Dialog Header */}
-        <DialogHeader className="pb-3 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Sparkles className="h-5 w-5" />
+      <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal={true}>
+        <DialogContent className="sm:max-w-3xl">
+          {/* Dialog Header */}
+          <DialogHeader className="border-b border-border pb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Sparkles className="size-5" />
+              </div>
+              <div>
+                <DialogTitle>Create Organization</DialogTitle>
+                <DialogDescription>
+                  Set up transit organization, administrative regions, bus depots, and master credentials.
+                </DialogDescription>
+              </div>
             </div>
-            <div>
-              <DialogTitle className="text-lg font-bold">
-                Create Organization
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                Set up transit organization, administrative regions, bus depots, and master credentials.
-              </DialogDescription>
-            </div>
-          </div>
 
-          {/* Stepper Wizard Bar */}
-          <div className="grid grid-cols-5 gap-2 pt-4">
-            {steps.map((step) => {
-              const Icon = step.icon;
-              const isPassed = step.num < currentStep;
-              const isCurrent = step.num === currentStep;
-              return (
-                <div
-                  key={step.num}
-                  className={cn(
-                    "flex flex-col items-center gap-1 pb-1.5 border-b-2 text-center transition-all",
-                    isCurrent
-                      ? "border-primary text-primary font-semibold"
-                      : isPassed
-                      ? "border-emerald-600 text-emerald-600"
-                      : "border-border text-muted-foreground opacity-60"
-                  )}
-                >
-                  <div className="flex items-center gap-1.5 text-xs">
-                    {isPassed ? (
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
-                    ) : (
-                      <Icon className="h-3.5 w-3.5" />
+            {/* Stepper Wizard Bar */}
+            <div className="grid grid-cols-5 gap-2 pt-4">
+              {steps.map((step) => {
+                const Icon = step.icon;
+                const isPassed = step.num < currentStep;
+                const isCurrent = step.num === currentStep;
+                return (
+                  <div
+                    key={step.num}
+                    className={cn(
+                      "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
+                      isCurrent
+                        ? "border-primary font-semibold text-primary"
+                        : isPassed
+                          ? "border-success text-success"
+                          : "border-border text-muted-foreground opacity-70"
                     )}
-                    <span className="hidden sm:inline text-[11px] font-medium">
-                      {step.title}
-                    </span>
+                  >
+                    <div className="flex items-center gap-1.5 text-xs">
+                      {isPassed ? (
+                        <Check className="size-3.5 stroke-[3]" />
+                      ) : (
+                        <Icon className="size-3.5" />
+                      )}
+                      <span className="hidden font-medium sm:inline">{step.title}</span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </DialogHeader>
-
-        {/* ========================================================================= */}
-        {/* Step 1: Customer & Organization Information */}
-        {/* ========================================================================= */}
-        {currentStep === 1 && (
-          <div className="space-y-4 py-2">
-            {/* Organization Name */}
-            <div className="space-y-1">
-              <Label htmlFor="stu-name" className="text-xs font-semibold">
-                Organization / Agency Name *
-              </Label>
-              <Input
-                id="stu-name"
-                type="text"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  clearError("name");
-                }}
-                onBlur={async () => {
-                  const trimmed = name.trim();
-                  if (trimmed && trimmed.length >= 2) {
-                    try {
-                      const isDup = await checkOrganizationNameDuplicate(trimmed);
-                      if (isDup) {
-                        setErrors((prev) => ({
-                          ...prev,
-                          name: `An organization with the name "${trimmed}" already exists.`,
-                        }));
-                      }
-                    } catch (err) {
-                      console.warn("Name duplicate check error:", err);
-                    }
-                  }
-                }}
-                placeholder="e.g. Karnataka State Road Transport Corporation (KSRTC)"
-                aria-invalid={Boolean(errors.name)}
-                autoFocus
-              />
-              <FieldErrorText message={errors.name} />
+                );
+              })}
             </div>
+          </DialogHeader>
 
-            {/* Contact Information */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="stu-email" className="text-xs font-semibold">
-                  Corporate Contact Email *
-                </Label>
+          {/* Step 1: Customer & Organization Information */}
+          {currentStep === 1 && (
+            <div className="space-y-4 py-1">
+              <Field data-invalid={Boolean(errors.name) || undefined}>
+                <FieldLabel htmlFor="stu-name">Organization / Agency Name *</FieldLabel>
                 <Input
-                  id="stu-email"
-                  type="email"
-                  value={email}
+                  id="stu-name"
+                  type="text"
+                  value={name}
                   onChange={(e) => {
-                    setEmail(e.target.value);
-                    clearError("email");
+                    setName(e.target.value);
+                    clearError("name");
                   }}
                   onBlur={async () => {
-                    const trimmed = email.trim();
-                    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-                    if (trimmed && emailRegex.test(trimmed)) {
-                      if (adminEmail.trim() && trimmed.toLowerCase() === adminEmail.trim().toLowerCase()) {
+                    const trimmed = name.trim();
+                    if (trimmed && trimmed.length >= 2) {
+                      try {
+                        const isDup = await checkOrganizationNameDuplicate(trimmed);
+                        if (isDup) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            name: `An organization with the name "${trimmed}" already exists.`,
+                          }));
+                        }
+                      } catch (err) {
+                        console.warn("Name duplicate check error:", err);
+                      }
+                    }
+                  }}
+                  placeholder="e.g. Karnataka State Road Transport Corporation (KSRTC)"
+                  aria-invalid={Boolean(errors.name)}
+                  autoFocus
+                />
+                <FieldErrorText message={errors.name} />
+              </Field>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.email) || undefined}>
+                  <FieldLabel htmlFor="stu-email">Corporate Contact Email *</FieldLabel>
+                  <Input
+                    id="stu-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
+                    onBlur={async () => {
+                      const trimmed = email.trim();
+                      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+                      if (trimmed && emailRegex.test(trimmed)) {
+                        if (adminEmail.trim() && trimmed.toLowerCase() === adminEmail.trim().toLowerCase()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            email: "Corporate email and administrative email cannot be the same.",
+                          }));
+                          return;
+                        }
+                        try {
+                          const isDup = await checkOrganizationEmailDuplicate(trimmed);
+                          if (isDup) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              email: `An organization with the email "${trimmed}" already exists.`,
+                            }));
+                          }
+                        } catch (err) {
+                          console.warn("Email duplicate check error:", err);
+                        }
+                      }
+                    }}
+                    placeholder="contact@agency.gov.in"
+                    aria-invalid={Boolean(errors.email)}
+                  />
+                  <FieldErrorText message={errors.email} />
+                </Field>
+
+                <Field data-invalid={Boolean(errors.phone) || undefined}>
+                  <FieldLabel htmlFor="stu-phone">Mobile Number *</FieldLabel>
+                  <Input
+                    id="stu-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => {
+                      const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                      setPhone(digitsOnly);
+                      clearError("phone");
+                    }}
+                    onBlur={async () => {
+                      const trimmed = phone.trim();
+                      if (!trimmed) {
+                        setErrors((prev) => ({ ...prev, phone: "Mobile number is required." }));
+                        return;
+                      }
+                      if (trimmed.length !== 10 || !/^\d{10}$/.test(trimmed)) {
                         setErrors((prev) => ({
                           ...prev,
-                          email: "Corporate email and administrative email cannot be the same.",
+                          phone: "Mobile number must be exactly 10 digits.",
                         }));
                         return;
                       }
                       try {
-                        const isDup = await checkOrganizationEmailDuplicate(trimmed);
+                        const isDup = await checkOrganizationPhoneDuplicate(trimmed);
                         if (isDup) {
                           setErrors((prev) => ({
                             ...prev,
-                            email: `An organization with the email "${trimmed}" already exists.`,
+                            phone: `An organization with the mobile number "${trimmed}" already exists.`,
                           }));
                         }
                       } catch (err) {
-                        console.warn("Email duplicate check error:", err);
+                        console.warn("Phone duplicate check error:", err);
                       }
-                    }
-                  }}
-                  placeholder="contact@agency.gov.in"
-                  aria-invalid={Boolean(errors.email)}
-                />
-                <FieldErrorText message={errors.email} />
+                    }}
+                    placeholder="e.g. 9876543210"
+                    aria-invalid={Boolean(errors.phone)}
+                  />
+                  <FieldErrorText message={errors.phone} />
+                </Field>
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="stu-phone" className="text-xs font-semibold">
-                  Mobile Number *
-                </Label>
+              <Field data-invalid={Boolean(errors.logo) || undefined}>
+                <FieldLabel htmlFor="stu-logo">Agency Logo URL (Optional)</FieldLabel>
                 <Input
-                  id="stu-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={phone}
+                  id="stu-logo"
+                  type="url"
+                  value={logo}
                   onChange={(e) => {
-                    const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
-                    setPhone(digitsOnly);
-                    clearError("phone");
+                    setLogo(e.target.value);
+                    clearError("logo");
                   }}
-                  onBlur={async () => {
-                    const trimmed = phone.trim();
-                    if (!trimmed) {
-                      setErrors((prev) => ({ ...prev, phone: "Mobile number is required." }));
-                      return;
-                    }
-                    if (trimmed.length !== 10 || !/^\d{10}$/.test(trimmed)) {
-                      setErrors((prev) => ({ ...prev, phone: "Mobile number must be exactly 10 digits." }));
-                      return;
-                    }
-                    try {
-                      const isDup = await checkOrganizationPhoneDuplicate(trimmed);
-                      if (isDup) {
-                        setErrors((prev) => ({
-                          ...prev,
-                          phone: `An organization with the mobile number "${trimmed}" already exists.`,
-                        }));
-                      }
-                    } catch (err) {
-                      console.warn("Phone duplicate check error:", err);
-                    }
-                  }}
-                  placeholder="e.g. 9876543210"
-                  aria-invalid={Boolean(errors.phone)}
+                  placeholder="https://cdn.agency.gov.in/logo.png"
+                  aria-invalid={Boolean(errors.logo)}
                 />
-                <FieldErrorText message={errors.phone} />
-              </div>
+                <FieldErrorText message={errors.logo} />
+              </Field>
             </div>
+          )}
 
-            {/* Optional Logo */}
-            <div className="space-y-1">
-              <Label htmlFor="stu-logo" className="text-xs font-semibold">
-                Agency Logo URL (Optional)
-              </Label>
-              <Input
-                id="stu-logo"
-                type="url"
-                value={logo}
-                onChange={(e) => {
-                  setLogo(e.target.value);
-                  clearError("logo");
-                }}
-                placeholder="https://cdn.agency.gov.in/logo.png"
-                aria-invalid={Boolean(errors.logo)}
-              />
-              <FieldErrorText message={errors.logo} />
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* Step 2: Transit Capabilities & Modules */}
-        {/* ========================================================================= */}
-        {currentStep === 2 && (
-          <div className="space-y-4 py-2">
-            {/* Section 1: Intelligent Transit Modules Header */}
-            <div>
-              <span className="text-xs font-semibold text-foreground block">
-                Intelligent Transit Modules
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Enable onboard hardware systems, telematics, and announcement technologies.
-              </p>
-            </div>
-
-            {/* Primary Intelligent Transit Modules */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-0.5">
-              {/* Card 1: PIS */}
-              <div
-                role="checkbox"
-                aria-checked={enablePIS}
-                tabIndex={0}
-                onClick={() => {
-                  const nextPIS = !enablePIS;
-                  setEnablePIS(nextPIS);
-                  if (nextPIS && !enableV1Routes && !enableV2Routes) {
-                    setEnableV2Routes(true);
-                  }
-                  clearError("modules");
-                  clearError("routes");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === " " || e.key === "Enter") {
-                    e.preventDefault();
-                    const nextPIS = !enablePIS;
-                    setEnablePIS(nextPIS);
-                    if (nextPIS && !enableV1Routes && !enableV2Routes) {
-                      setEnableV2Routes(true);
-                    }
-                    clearError("modules");
-                    clearError("routes");
-                  }
-                }}
-                className={cn(
-                  "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                  enablePIS
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                    : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                    <Radio className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span>PIS Displays</span>
-                  </div>
-                  <Checkbox
-                    checked={enablePIS}
-                    tabIndex={-1}
-                    className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                  Passenger Information System & destination LED signs
-                </p>
-              </div>
-
-              {/* Card 2: PAS */}
-              <div
-                role="checkbox"
-                aria-checked={enablePAS}
-                tabIndex={0}
-                onClick={() => {
-                  setEnablePAS(!enablePAS);
-                  clearError("modules");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === " " || e.key === "Enter") {
-                    e.preventDefault();
-                    setEnablePAS(!enablePAS);
-                    clearError("modules");
-                  }
-                }}
-                className={cn(
-                  "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                  enablePAS
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                    : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                    <Volume2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                    <span>PAS Audio</span>
-                  </div>
-                  <Checkbox
-                    checked={enablePAS}
-                    tabIndex={-1}
-                    className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                  Synthesized speech announcements & stop arrival chimes
-                </p>
-              </div>
-
-              {/* Card 3: ITMS */}
-              <div
-                role="checkbox"
-                aria-checked={enableITMS}
-                tabIndex={0}
-                onClick={() => {
-                  setEnableITMS(!enableITMS);
-                  clearError("modules");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === " " || e.key === "Enter") {
-                    e.preventDefault();
-                    setEnableITMS(!enableITMS);
-                    clearError("modules");
-                  }
-                }}
-                className={cn(
-                  "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                  enableITMS
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                    : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                    <Cpu className="h-4 w-4 text-cyan-600 shrink-0" />
-                    <span>ITMS Telematics</span>
-                  </div>
-                  <Checkbox
-                    checked={enableITMS}
-                    tabIndex={-1}
-                    className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                  Real-time GPS telemetry & schedule compliance tracking
-                </p>
-              </div>
-            </div>
-            <FieldErrorText message={errors.modules} />
-
-            {/* Section 2: PIS Features Header & Route Access (shown only if PIS is checked) */}
-            {enablePIS && (
-              <div className="space-y-3 pt-3 border-t border-border/80 animate-in fade-in-50 duration-200">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-foreground block">
-                      PIS Route Display Engines *
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-medium">
-                      PIS Sub-Features
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Select supported route format engines for LED destination boards and in-bus screens (select V1, V2, or both).
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-                  {/* Card: V2 Route Engine */}
-                  <div
-                    role="checkbox"
-                    aria-checked={enableV2Routes}
-                    tabIndex={0}
-                    onClick={() => {
-                      const nextV2 = !enableV2Routes;
-                      setEnableV2Routes(nextV2);
-                      if (nextV2 || enableV1Routes) {
-                        clearError("routes");
-                      } else {
-                        setErrors((prev) => ({
-                          ...prev,
-                          routes: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                        }));
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const nextV2 = !enableV2Routes;
-                        setEnableV2Routes(nextV2);
-                        if (nextV2 || enableV1Routes) {
-                          clearError("routes");
-                        } else {
-                          setErrors((prev) => ({
-                            ...prev,
-                            routes: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                          }));
-                        }
-                      }
-                    }}
-                    className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                      enableV2Routes
-                        ? "border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
-                        : errors.routes
-                        ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Sliders className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>V2 Route Engine (Modern)</span>
-                      </div>
-                      <Checkbox
-                        checked={enableV2Routes}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
-                      />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Multi-slide bilingual layouts & split-screen Unicode Kannada
-                    </p>
-                  </div>
-
-                  {/* Card: V1 Route Legacy */}
-                  <div
-                    role="checkbox"
-                    aria-checked={enableV1Routes}
-                    tabIndex={0}
-                    onClick={() => {
-                      const nextV1 = !enableV1Routes;
-                      setEnableV1Routes(nextV1);
-                      if (nextV1 || enableV2Routes) {
-                        clearError("routes");
-                      } else {
-                        setErrors((prev) => ({
-                          ...prev,
-                          routes: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                        }));
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const nextV1 = !enableV1Routes;
-                        setEnableV1Routes(nextV1);
-                        if (nextV1 || enableV2Routes) {
-                          clearError("routes");
-                        } else {
-                          setErrors((prev) => ({
-                            ...prev,
-                            routes: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                          }));
-                        }
-                      }
-                    }}
-                    className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
-                      enableV1Routes
-                        ? "border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
-                        : errors.routes
-                        ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Layers className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>V1 Route Legacy</span>
-                      </div>
-                      <Checkbox
-                        checked={enableV1Routes}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
-                      />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Backwards compatibility for legacy onboard LED microcontrollers
-                    </p>
-                  </div>
-                </div>
-                <FieldErrorText message={errors.routes} />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* Step 3: Administrative Regions - Full Width Horizontal Card List */}
-        {/* ========================================================================= */}
-        {currentStep === 3 && (
-          <div className="space-y-3 py-2">
-            <div>
-              <span className="text-xs font-semibold text-foreground block">
-                Administrative Regions
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Define the administrative operating regions governing this undertaking.
-              </p>
-            </div>
-
-            {/* Quick-Add Card */}
-            <Card className="p-3 border bg-muted/20 shadow-none">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
-                <div className="flex-1 min-w-0 space-y-1">
-                  <Label htmlFor="region-name-input" className="text-xs font-semibold">
-                    Region Name *
-                  </Label>
-                  <Input
-                    id="region-name-input"
-                    type="text"
-                    value={newRegionName}
-                    onChange={(e) => {
-                      setNewRegionName(e.target.value);
-                      clearError("newRegionName");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddRegion();
-                      }
-                    }}
-                    placeholder="e.g. Bangalore Central Region, Mysore Region..."
-                    aria-invalid={Boolean(errors.newRegionName)}
-                    autoFocus
-                    className="h-9 text-xs"
-                  />
-                  <FieldErrorText message={errors.newRegionName} />
-                </div>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleAddRegion}
-                  className="h-9 text-xs font-semibold gap-1 px-4 shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Region</span>
-                </Button>
-              </div>
-            </Card>
-
-            {/* Full-Width Horizontal Region Card List */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground px-0.5">
-                <span className="font-semibold text-foreground">
-                  Configured Regions ({regions.length})
+          {/* Step 2: Transit Capabilities & Modules */}
+          {currentStep === 2 && (
+            <div className="space-y-4 py-1">
+              <div>
+                <span className="block text-sm font-semibold text-foreground">
+                  Intelligent Transit Modules
                 </span>
-               
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Enable onboard hardware systems, telematics, and announcement technologies.
+                </p>
               </div>
 
-              {regions.length === 0 ? (
-                <Empty className="py-6 border rounded-lg bg-card">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Compass className="h-4 w-4" />
-                    </EmptyMedia>
-                    <EmptyTitle className="text-xs font-semibold">
-                      No administrative regions added
-                    </EmptyTitle>
-                    <EmptyDescription className="text-xs">
-                      Add at least one region to map child bus depots.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
-                  {regions.map((reg) => {
-                    const assignedDepotCount = depots.filter(
-                      (d) => d.regionName === reg.name
-                    ).length;
-                    return (
-                      <Card
-                        key={reg.name}
-                        className="w-full p-3 border shadow-2xs hover:border-border/80 transition-all flex flex-row items-center justify-between gap-3"
-                      >
-                        <div className="flex flex-row items-center gap-3 min-w-0">
-                          <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                            <Compass className="h-4.5 w-4.5" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                <label
+                  className={cn(
+                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
+                    enablePIS
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border bg-card hover:bg-muted/40"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Radio className="size-4 shrink-0 text-info" />
+                      <span>PIS Displays</span>
+                    </div>
+                    <Checkbox
+                      checked={enablePIS}
+                      onCheckedChange={(checked) => {
+                        const nextPIS = Boolean(checked);
+                        setEnablePIS(nextPIS);
+                        if (nextPIS && !enableV1Routes && !enableV2Routes) {
+                          setEnableV2Routes(true);
+                        }
+                        clearError("modules");
+                        clearError("routes");
+                      }}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Passenger Information System &amp; destination LED signs
+                  </p>
+                </label>
+
+                <label
+                  className={cn(
+                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
+                    enablePAS
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border bg-card hover:bg-muted/40"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Volume2 className="size-4 shrink-0 text-primary" />
+                      <span>PAS Audio</span>
+                    </div>
+                    <Checkbox
+                      checked={enablePAS}
+                      onCheckedChange={(checked) => {
+                        setEnablePAS(Boolean(checked));
+                        clearError("modules");
+                      }}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Synthesized speech announcements &amp; stop arrival chimes
+                  </p>
+                </label>
+
+                <label
+                  className={cn(
+                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
+                    enableITMS
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border bg-card hover:bg-muted/40"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Cpu className="size-4 shrink-0 text-info" />
+                      <span>ITMS Telematics</span>
+                    </div>
+                    <Checkbox
+                      checked={enableITMS}
+                      onCheckedChange={(checked) => {
+                        setEnableITMS(Boolean(checked));
+                        clearError("modules");
+                      }}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Real-time GPS telemetry &amp; schedule compliance tracking
+                  </p>
+                </label>
+              </div>
+              <FieldErrorText message={errors.modules} />
+
+              {enablePIS && (
+                <div className="space-y-3 border-t border-border pt-3">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        PIS Route Display Engines *
+                      </span>
+                      <Badge variant="outline">PIS Sub-Features</Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Select supported route format engines for LED destination boards and in-bus screens (select V1, V2, or both).
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label
+                      className={cn(
+                        "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
+                        enableV2Routes
+                          ? "border-success/60 bg-success/5 ring-1 ring-success/20"
+                          : errors.routes
+                            ? "border-destructive/60 bg-destructive/5"
+                            : "border-border bg-card hover:bg-muted/40"
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                          <Sliders className="size-4 shrink-0 text-success" />
+                          <span>V2 Route Engine (Modern)</span>
+                        </div>
+                        <Checkbox
+                          checked={enableV2Routes}
+                          onCheckedChange={(checked) => {
+                            const nextV2 = Boolean(checked);
+                            setEnableV2Routes(nextV2);
+                            if (nextV2 || enableV1Routes) {
+                              clearError("routes");
+                            } else {
+                              setErrors((prev) => ({
+                                ...prev,
+                                routes:
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
+                              }));
+                            }
+                          }}
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Multi-slide bilingual layouts &amp; split-screen Unicode Kannada
+                      </p>
+                    </label>
+
+                    <label
+                      className={cn(
+                        "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
+                        enableV1Routes
+                          ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
+                          : errors.routes
+                            ? "border-destructive/60 bg-destructive/5"
+                            : "border-border bg-card hover:bg-muted/40"
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                          <Layers className="size-4 shrink-0 text-warning" />
+                          <span>V1 Route Legacy</span>
+                        </div>
+                        <Checkbox
+                          checked={enableV1Routes}
+                          onCheckedChange={(checked) => {
+                            const nextV1 = Boolean(checked);
+                            setEnableV1Routes(nextV1);
+                            if (nextV1 || enableV2Routes) {
+                              clearError("routes");
+                            } else {
+                              setErrors((prev) => ({
+                                ...prev,
+                                routes:
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
+                              }));
+                            }
+                          }}
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Backwards compatibility for legacy onboard LED microcontrollers
+                      </p>
+                    </label>
+                  </div>
+                  <FieldErrorText message={errors.routes} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Step 3: Administrative Regions */}
+          {currentStep === 3 && (
+            <div className="space-y-3 py-1">
+              <div>
+                <span className="block text-sm font-semibold text-foreground">
+                  Administrative Regions
+                </span>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Define the administrative operating regions governing this undertaking.
+                </p>
+              </div>
+
+              <Card className="bg-muted/20 py-0 shadow-none">
+                <CardContent className="flex flex-col items-stretch gap-2.5 p-3 sm:flex-row sm:items-end">
+                  <Field className="min-w-0 flex-1" data-invalid={Boolean(errors.newRegionName) || undefined}>
+                    <FieldLabel htmlFor="region-name-input">Region Name *</FieldLabel>
+                    <Input
+                      id="region-name-input"
+                      type="text"
+                      value={newRegionName}
+                      onChange={(e) => {
+                        setNewRegionName(e.target.value);
+                        clearError("newRegionName");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddRegion();
+                        }
+                      }}
+                      placeholder="e.g. Bangalore Central Region, Mysore Region..."
+                      aria-invalid={Boolean(errors.newRegionName)}
+                      autoFocus
+                    />
+                    <FieldErrorText message={errors.newRegionName} />
+                  </Field>
+
+                  <Button type="button" onClick={handleAddRegion} className="shrink-0">
+                    <Plus data-icon="inline-start" />
+                    Add Region
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between px-0.5 text-xs">
+                  <span className="font-semibold text-foreground">
+                    Configured Regions ({regions.length})
+                  </span>
+                </div>
+
+                {regions.length === 0 ? (
+                  <EmptyState
+                    icon={<Compass className="size-4 text-muted-foreground" />}
+                    title="No administrative regions added"
+                    description="Add at least one region to map child bus depots."
+                    className="py-6"
+                  />
+                ) : (
+                  <div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto pr-1">
+                    {regions.map((reg) => {
+                      const assignedDepotCount = depots.filter(
+                        (d) => d.regionName === reg.name
+                      ).length;
+                      return (
+                        <div
+                          key={reg.name}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                              <Compass className="size-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block truncate text-xs font-semibold text-foreground">
+                                {reg.name}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+                                {assignedDepotCount} depot(s) mapped
+                              </span>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <span className="font-semibold text-xs text-foreground block truncate">
-                              {reg.name}
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => handleRemoveRegion(reg.name)}
+                            className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            aria-label={`Remove region ${reg.name}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <FieldErrorText message={errors.regionsList} />
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Depots & Operational Units */}
+          {currentStep === 4 && (
+            <div className="space-y-3 py-1">
+              <div>
+                <span className="block text-sm font-semibold text-foreground">
+                  Operational Bus Depots
+                </span>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Register bus depots and map each depot to its parent administrative region.
+                </p>
+              </div>
+
+              <Card className="bg-muted/20 py-0 shadow-none">
+                <CardContent className="flex flex-col items-stretch gap-2.5 p-3 sm:flex-row sm:items-end">
+                  <Field
+                    className="min-w-0 flex-1 sm:w-2/5"
+                    data-invalid={Boolean(errors.newDepotRegion) || undefined}
+                  >
+                    <FieldLabel htmlFor="depot-region-select">Parent Region *</FieldLabel>
+                    <Select
+                      value={newDepotRegion}
+                      onValueChange={(val) => {
+                        setNewDepotRegion(val || "");
+                        clearError("newDepotRegion");
+                      }}
+                    >
+                      <SelectTrigger
+                        id="depot-region-select"
+                        aria-invalid={Boolean(errors.newDepotRegion)}
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Select parent region" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {regions.map((r) => (
+                            <SelectItem key={r.name} value={r.name}>
+                              {r.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldErrorText message={errors.newDepotRegion} />
+                  </Field>
+
+                  <Field
+                    className="min-w-0 flex-1 sm:w-2/5"
+                    data-invalid={Boolean(errors.newDepotName) || undefined}
+                  >
+                    <FieldLabel htmlFor="depot-name-input">Depot Name *</FieldLabel>
+                    <Input
+                      id="depot-name-input"
+                      type="text"
+                      value={newDepotName}
+                      onChange={(e) => {
+                        setNewDepotName(e.target.value);
+                        clearError("newDepotName");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddDepot();
+                        }
+                      }}
+                      placeholder="e.g. Depot 28 - Hebbal"
+                      aria-invalid={Boolean(errors.newDepotName)}
+                      autoFocus
+                    />
+                    <FieldErrorText message={errors.newDepotName} />
+                  </Field>
+
+                  <Button type="button" onClick={handleAddDepot} className="shrink-0">
+                    <Plus data-icon="inline-start" />
+                    Add Depot
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between px-0.5 text-xs">
+                  <span className="font-semibold text-foreground">
+                    Configured Depots ({depots.length})
+                  </span>
+                </div>
+
+                {depots.length === 0 ? (
+                  <EmptyState
+                    icon={<Warehouse className="size-4 text-muted-foreground" />}
+                    title="No bus depots configured yet"
+                    description="Register at least one depot to proceed with provisioning."
+                    className="py-6"
+                  />
+                ) : (
+                  <div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto pr-1">
+                    {depots.map((dep) => (
+                      <div
+                        key={dep.name}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <Warehouse className="size-4" />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <span className="block truncate text-xs font-semibold text-foreground">
+                              {dep.name}
                             </span>
-                            <span className="text-[11px] text-muted-foreground block mt-0.5">
-                              {assignedDepotCount} depot(s) mapped
-                            </span>
+                            <Badge variant="secondary">Region: {dep.regionName}</Badge>
                           </div>
                         </div>
 
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveRegion(reg.name)}
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                          aria-label={`Remove region ${reg.name}`}
+                          size="icon-sm"
+                          onClick={() => handleRemoveDepot(dep.name)}
+                          className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`Remove depot ${dep.name}`}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="size-4" />
                         </Button>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-
-              <FieldErrorText message={errors.regionsList} />
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* Step 4: Depots & Operational Units - Using shadcn Select */}
-        {/* ========================================================================= */}
-        {currentStep === 4 && (
-          <div className="space-y-3 py-2">
-            <div>
-              <span className="text-xs font-semibold text-foreground block">
-                Operational Bus Depots
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Register bus depots and map each depot to its parent administrative region.
-              </p>
-            </div>
-
-            {/* Quick-Add Card */}
-            <Card className="p-3 border bg-muted/20 shadow-none">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
-                <div className="flex-1 sm:w-2/5 min-w-0 space-y-1">
-                  <Label htmlFor="depot-region-select" className="text-xs font-semibold">
-                    Parent Region *
-                  </Label>
-                  <Select
-                    value={newDepotRegion}
-                    onValueChange={(val) => {
-                      setNewDepotRegion(val || "");
-                      clearError("newDepotRegion");
-                    }}
-                  >
-                    <SelectTrigger
-                      id="depot-region-select"
-                      aria-invalid={Boolean(errors.newDepotRegion)}
-                      className="h-9 w-full text-xs"
-                    >
-                      <SelectValue placeholder="Select parent region" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {regions.map((r) => (
-                        <SelectItem key={r.name} value={r.name}>
-                          {r.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldErrorText message={errors.newDepotRegion} />
-                </div>
-
-                <div className="flex-1 sm:w-2/5 min-w-0 space-y-1">
-                  <Label htmlFor="depot-name-input" className="text-xs font-semibold">
-                    Depot Name *
-                  </Label>
-                  <Input
-                    id="depot-name-input"
-                    type="text"
-                    value={newDepotName}
-                    onChange={(e) => {
-                      setNewDepotName(e.target.value);
-                      clearError("newDepotName");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddDepot();
-                      }
-                    }}
-                    placeholder="e.g. Depot 28 - Hebbal"
-                    aria-invalid={Boolean(errors.newDepotName)}
-                    autoFocus
-                    className="h-9 text-xs"
-                  />
-                  <FieldErrorText message={errors.newDepotName} />
-                </div>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleAddDepot}
-                  className="h-9 text-xs font-semibold gap-1 px-4 shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Depot</span>
-                </Button>
-              </div>
-            </Card>
-
-            {/* Full-Width Horizontal Depot Card List */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground px-0.5">
-                <span className="font-semibold text-foreground">
-                  Configured Depots ({depots.length})
-                </span>
-                <span className="text-[11px]">Horizontal full-width cards</span>
-              </div>
-
-              {depots.length === 0 ? (
-                <Empty className="py-6 border rounded-lg bg-card">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Warehouse className="h-4 w-4" />
-                    </EmptyMedia>
-                    <EmptyTitle className="text-xs font-semibold">
-                      No bus depots configured yet
-                    </EmptyTitle>
-                    <EmptyDescription className="text-xs">
-                      Register at least one depot to proceed with provisioning.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
-                  {depots.map((dep) => (
-                    <Card
-                      key={dep.name}
-                      className="w-full p-3 border shadow-2xs hover:border-border/80 transition-all flex flex-row items-center justify-between gap-3"
-                    >
-                      <div className="flex flex-row items-center gap-3 min-w-0">
-                        <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                          <Warehouse className="h-4.5 w-4.5" />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="font-semibold text-xs text-foreground block truncate">
-                            {dep.name}
-                          </span>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] py-0 px-1.5 text-muted-foreground"
-                            >
-                              Region: {dep.regionName}
-                            </Badge>
-                          </div>
-                        </div>
                       </div>
+                    ))}
+                  </div>
+                )}
 
+                <FieldErrorText message={errors.depotsList} />
+              </div>
+            </div>
+          )}
+
+          {/* Step 5: Administrator Account & Review */}
+          {currentStep === 5 && (
+            <div className="space-y-4 py-1">
+              <div>
+                <span className="block text-sm font-semibold text-foreground">
+                  Master Administrator Credentials &amp; Review
+                </span>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Configure initial Organization Admin login credentials and review tenant setup details.
+                </p>
+              </div>
+
+              <Card className="bg-muted/20 py-0 shadow-none">
+                <CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
+                  <Field data-invalid={Boolean(errors.adminEmail) || undefined}>
+                    <FieldLabel htmlFor="admin-email-input">Administrator Email *</FieldLabel>
+                    <Input
+                      id="admin-email-input"
+                      type="email"
+                      value={adminEmail}
+                      onChange={(e) => {
+                        setAdminEmail(e.target.value);
+                        clearError("adminEmail");
+                      }}
+                      onBlur={async () => {
+                        const trimmed = adminEmail.trim();
+                        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+                        if (trimmed && emailRegex.test(trimmed)) {
+                          if (trimmed.toLowerCase() === email.trim().toLowerCase()) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              adminEmail:
+                                "Administrative email and corporate email cannot be the same.",
+                            }));
+                            return;
+                          }
+                          try {
+                            const { data: existingUser } = await supabase
+                              .from("users")
+                              .select("id, organization_id, deleted")
+                              .eq("email", trimmed)
+                              .maybeSingle();
+
+                            if (existingUser && existingUser.organization_id && !existingUser.deleted) {
+                              setErrors((prev) => ({
+                                ...prev,
+                                adminEmail: `A user with email "${trimmed}" is already registered to another organization.`,
+                              }));
+                            }
+                          } catch (err) {
+                            console.warn("Admin email pre-check warning:", err);
+                          }
+                        }
+                      }}
+                      placeholder="admin@agency.gov.in"
+                      autoComplete="off"
+                      aria-invalid={Boolean(errors.adminEmail)}
+                      autoFocus
+                    />
+                    <FieldErrorText message={errors.adminEmail} />
+                  </Field>
+
+                  <Field data-invalid={Boolean(errors.adminPassword) || undefined}>
+                    <FieldLabel htmlFor="admin-pwd-input">Password *</FieldLabel>
+                    <div className="relative">
+                      <Input
+                        id="admin-pwd-input"
+                        type={showPassword ? "text" : "password"}
+                        value={adminPassword}
+                        onChange={(e) => {
+                          setAdminPassword(e.target.value);
+                          clearError("adminPassword");
+                        }}
+                        placeholder="Enter your password"
+                        autoComplete="new-password"
+                        className="pr-9"
+                        aria-invalid={Boolean(errors.adminPassword)}
+                      />
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveDepot(dep.name)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                        aria-label={`Remove depot ${dep.name}`}
+                        size="icon-sm"
+                        className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                       </Button>
-                    </Card>
-                  ))}
-                </div>
+                    </div>
+                    <FieldErrorText message={errors.adminPassword} />
+                  </Field>
+                </CardContent>
+              </Card>
+
+              <Card className="py-0 shadow-none">
+                <CardContent className="space-y-2 p-4">
+                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    Provisioning Summary Preview
+                  </span>
+
+                  <div className="grid grid-cols-1 gap-3 pt-1 text-xs sm:grid-cols-3">
+                    <div className="space-y-1 sm:border-r sm:border-border/60 sm:pr-3">
+                      <span className="block text-muted-foreground">Agency</span>
+                      <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                        <Building2 className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">{name || "—"}</span>
+                      </div>
+                      <span className="block truncate text-muted-foreground">
+                        Contact: {email || "—"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 sm:border-r sm:border-border/60 sm:pr-3">
+                      <span className="block text-muted-foreground">Hierarchy Structure</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="secondary">
+                          <Compass data-icon="inline-start" />
+                          {regions.length} Regions
+                        </Badge>
+                        <Badge variant="secondary">
+                          <Warehouse data-icon="inline-start" />
+                          {depots.length} Depots
+                        </Badge>
+                      </div>
+                      <span className="block truncate text-muted-foreground tabular-nums">
+                        Mobile: {phone || "—"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="block text-muted-foreground">Enabled Capabilities</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {enablePIS && (
+                          <Badge variant="info">
+                            {enableV2Routes && enableV1Routes && "PIS - V1 & V2"}
+                            {enableV2Routes && !enableV1Routes && "PIS - V2"}
+                            {!enableV2Routes && enableV1Routes && "PIS - V1"}
+                          </Badge>
+                        )}
+                        {enablePAS && <Badge variant="secondary">PAS</Badge>}
+                        {enableITMS && <Badge variant="outline">ITMS</Badge>}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {errors.submit && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertTitle>Provisioning Failed</AlertTitle>
+                  <AlertDescription>{errors.submit}</AlertDescription>
+                </Alert>
               )}
-
-              <FieldErrorText message={errors.depotsList} />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ========================================================================= */}
-        {/* Step 5: Administrator Account & Review */}
-        {/* ========================================================================= */}
-        {currentStep === 5 && (
-          <div className="space-y-4 py-2">
+          {/* Wizard Footer Controls */}
+          <DialogFooter className="sm:items-center sm:justify-between">
             <div>
-              <span className="text-xs font-semibold text-foreground block">
-                Master Administrator Credentials & Review
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Configure initial Organization Admin login credentials and review tenant setup details.
-              </p>
+              {currentStep > 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleBack}
+                  disabled={isSubmitting}
+                >
+                  <ChevronLeft data-icon="inline-start" />
+                  Back
+                </Button>
+              )}
             </div>
 
-            {/* Admin Credentials Card */}
-            <Card className="p-4 border bg-muted/20 shadow-none space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="admin-email-input" className="text-xs font-semibold">
-                    Administrator Email *
-                  </Label>
-                  <Input
-                    id="admin-email-input"
-                    type="email"
-                    value={adminEmail}
-                    onChange={(e) => {
-                      setAdminEmail(e.target.value);
-                      clearError("adminEmail");
-                    }}
-                    onBlur={async () => {
-                      const trimmed = adminEmail.trim();
-                      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-                      if (trimmed && emailRegex.test(trimmed)) {
-                        if (trimmed.toLowerCase() === email.trim().toLowerCase()) {
-                          setErrors((prev) => ({
-                            ...prev,
-                            adminEmail: "Administrative email and corporate email cannot be the same.",
-                          }));
-                          return;
-                        }
-                        try {
-                          const { data: existingUser } = await supabase
-                            .from("users")
-                            .select("id, organization_id, deleted")
-                            .eq("email", trimmed)
-                            .maybeSingle();
+            <div className="flex items-center gap-2">
+              {currentStep < 5 ? (
+                <Button
+                  type="button"
+                  onClick={handleNext}
+                  disabled={isValidatingStep}
+                >
+                  {isValidatingStep ? (
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      <span>Checking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Continue</span>
+                      <ChevronRight data-icon="inline-end" />
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleSubmitProvisioning}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles data-icon="inline-start" />
+                      Submit
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-                          if (existingUser && existingUser.organization_id && !existingUser.deleted) {
-                            setErrors((prev) => ({
-                              ...prev,
-                              adminEmail: `A user with email "${trimmed}" is already registered to another organization.`,
-                            }));
-                          }
-                        } catch (err) {
-                          console.warn("Admin email pre-check warning:", err);
-                        }
-                      }
-                    }}
-                    placeholder="admin@agency.gov.in"
-                    autoComplete="off"
-                    aria-invalid={Boolean(errors.adminEmail)}
-                    autoFocus
-                  />
-                  <FieldErrorText message={errors.adminEmail} />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="admin-pwd-input" className="text-xs font-semibold">
-                Password *
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="admin-pwd-input"
-                      type={showPassword ? "text" : "password"}
-                      value={adminPassword}
-                      onChange={(e) => {
-                        setAdminPassword(e.target.value);
-                        clearError("adminPassword");
-                      }}
-                      placeholder="Enter your password"
-                      autoComplete="new-password"
-                      className="pr-8"
-                      aria-invalid={Boolean(errors.adminPassword)}
-                    />
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      title={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                  <FieldErrorText message={errors.adminPassword} />
-                </div>
-              </div>
-            </Card>
-
-            {/* Comprehensive Review Card */}
-            <Card className="p-3.5 border shadow-2xs space-y-2">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                Provisioning Summary Preview
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
-                <div className="space-y-1 border-r border-border/60 pr-2">
-                  <span className="text-muted-foreground text-[11px] block">Agency</span>
-                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                    <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="truncate">{name || "—"}</span>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground block truncate">
-                    Contact: {email || "—"}
-                  </span>
-                </div>
-
-                <div className="space-y-1 border-r border-border/60 pr-2">
-                  <span className="text-muted-foreground text-[11px] block">Hierarchy Structure</span>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="text-xs py-0.5">
-                      <Compass className="h-3 w-3 mr-1" />
-                      {regions.length} Regions
-                    </Badge>
-                    <Badge variant="secondary" className="text-xs py-0.5">
-                      <Warehouse className="h-3 w-3 mr-1" />
-                      {depots.length} Depots
-                    </Badge>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground block truncate">
-                    Mobile: {phone || "—"}
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-muted-foreground text-[11px] block">Enabled Capabilities</span>
-                  <div className="flex flex-wrap gap-1">
-                    {enablePIS && (
-                      <Badge variant="outline" className="text-[10px] py-0 px-1 bg-blue-500/10 text-blue-600 border-blue-200">
-                            {(enableV2Routes && enableV1Routes) && 'PIS - V1 & V2'} 
-                            {(enableV2Routes && !enableV1Routes) && 'PIS -V2'}
-                            {(!enableV2Routes && enableV1Routes) && 'PIS -V1'}
-                      </Badge>
-                    )}
-                    {enablePAS && (
-                      <Badge variant="outline" className="text-[10px] py-0 px-1 bg-indigo-500/10 text-indigo-600 border-indigo-200">
-                        PAS
-                      </Badge>
-                    )}
-                    {enableITMS && (
-                      <Badge variant="outline" className="text-[10px] py-0 px-1 bg-cyan-500/10 text-cyan-600 border-cyan-200">
-                        ITMS
-                      </Badge>
-                    )}
-                    
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Error Message if API fails */}
-            {errors.submit && (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold block">Provisioning Failed</span>
-                  <span>{errors.submit}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Wizard Footer Controls */}
-        <DialogFooter className="flex items-center justify-between sm:justify-between border-t border-border pt-4">
-          <div className="flex items-center gap-2">
-            {currentStep > 1 && (
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleBack}
-                disabled={isSubmitting}
-                className="text-xs font-semibold gap-1"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Back
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {currentStep < 5 ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleNext}
-                disabled={isValidatingStep}
-                className="text-xs font-semibold gap-1"
-              >
-                {isValidatingStep ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Checking...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Continue</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </>
-                )}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSubmitProvisioning}
-                disabled={isSubmitting}
-                className="text-xs font-semibold gap-1.5"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Submit
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
-    {/* Discard Confirmation Dialog */}
-    <Dialog open={showDiscardAlert} onOpenChange={setShowDiscardAlert}>
-      <DialogContent className="sm:max-w-md p-6">
-        <DialogHeader>
-          <div className="h-10 w-10 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2">
-            <AlertCircle className="h-5 w-5" />
-          </div>
-          <DialogTitle className="text-base font-bold">
-            Discard Organization Setup?
-          </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground pt-1">
-            You have unsaved changes in the setup wizard. Closing now will discard all entered organization details, regions, and depots.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="pt-4 border-t border-border flex items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowDiscardAlert(false)}
-            className="text-xs"
-          >
-            Continue Setup
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleConfirmDiscard}
-            className="text-xs font-semibold"
-          >
-            Discard & Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <ConfirmAlertDialog
+        open={showDiscardAlert}
+        onOpenChange={setShowDiscardAlert}
+        tone="warning"
+        title="Discard Organization Setup?"
+        description="You have unsaved changes in the setup wizard. Closing now will discard all entered organization details, regions, and depots."
+        cancelLabel="Continue Setup"
+        confirmLabel="Discard & Close"
+        onConfirm={handleConfirmDiscard}
+      />
     </>
   );
 }

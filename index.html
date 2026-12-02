@@ -1,10 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="premium-enterprise" class="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Navitronix RMS</title>
+    <script>
+      (function () {
+        var STORAGE_KEY = "navitronix-rms-theme";
+        var LEGACY_KEY = "theme";
+        var VALID = {
+          "premium-enterprise": "light",
+          "vivid-saas": "light",
+          "rich-automotive": "light",
+          "dark-premium": "dark",
+          "ocean-blue": "light",
+          "royal-amethyst": "light",
+          "forest-sage": "light",
+          "solar-amber": "light",
+          "rose-quartz": "light",
+          "nordic-frost": "light",
+          "graphite-pro": "dark",
+          "cyber-indigo": "dark",
+          "terracotta-studio": "light",
+          "electric-cobalt": "light",
+          "champagne-luxe": "light",
+          "midnight-aurora": "dark",
+        };
+        var theme = "premium-enterprise";
+        try {
+          var saved = window.localStorage.getItem(STORAGE_KEY);
+          if (saved && VALID[saved]) {
+            theme = saved;
+          } else {
+            var legacy = window.localStorage.getItem(LEGACY_KEY);
+            if (legacy === "dark") {
+              theme = "dark-premium";
+            } else if (legacy === "light") {
+              theme = "premium-enterprise";
+            } else if (
+              legacy === "system" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+            ) {
+              theme = "dark-premium";
+            }
+          }
+        } catch (e) {}
+        var mode = VALID[theme] || "light";
+        var root = document.documentElement;
+        root.setAttribute("data-theme", theme);
+        root.classList.remove("light", "dark");
+        root.classList.add(mode);
+        root.style.colorScheme = mode;
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />

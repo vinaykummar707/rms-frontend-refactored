@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
 import { notify } from "@/core/notifications/notificationService";
-import { useTheme } from "@/components/theme-provider";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
   Card,
   CardHeader,
@@ -12,8 +12,9 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,6 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   BusFront,
@@ -29,16 +29,12 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Sun,
-  Moon,
-  Loader2,
   KeyRound,
 } from "lucide-react";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { signIn, resetPassword, readRememberedEmail } = useAuth();
-  const { theme, setTheme } = useTheme();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -106,191 +102,171 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 bg-gradient-to-b from-background via-muted/20 to-background overflow-hidden">
-      {/* Background Subtle Transit Grid Decoration */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
-
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken bg-[radial-gradient(ellipse_at_top,var(--brand-subtle)_0%,transparent_58%)] p-4 sm:p-6">
       {/* Top Controls: Theme Switcher */}
       <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="rounded-full h-9 w-9 text-muted-foreground hover:text-foreground"
-          aria-label="Toggle theme"
-        >
-          {theme === "dark" ? (
-            <Sun className="h-4 w-4 transition-transform rotate-0 scale-100" />
-          ) : (
-            <Moon className="h-4 w-4 transition-transform rotate-0 scale-100" />
-          )}
-        </Button>
+        <ThemeSwitcher compact />
       </div>
 
-      <div className="w-full max-w-[420px] z-10 flex flex-col gap-6">
+      <div className="z-10 flex w-full max-w-[420px] flex-col gap-6">
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="h-12 w-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg shadow-primary/25 ring-4 ring-primary/10">
-            <BusFront className="h-6 w-6 stroke-[2.2]" />
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="flex size-13 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground shadow-elevated ring-4 ring-brand-subtle">
+            <BusFront className="size-6.5 stroke-[2.2]" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center justify-center gap-2">
+          <div className="space-y-1">
+            <h1 className="flex items-center justify-center gap-2 text-2xl font-bold tracking-tight text-foreground">
               Navitronix RMS
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Route Management & Intelligent Passenger Information System
+            <p className="text-xs font-medium text-muted-foreground">
+              Route Management &amp; Intelligent Passenger Information System
             </p>
           </div>
         </div>
 
         {/* Login Card */}
-        <Card className="border-border/80 shadow-xl shadow-black/5 bg-card/90 backdrop-blur-md">
-          <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-lg font-semibold tracking-tight">Sign In</CardTitle>
-            <CardDescription className="text-xs">
+        <Card variant="elevated" className="pt-0">
+          <div aria-hidden="true" className="h-1.5 w-full bg-brand-gradient" />
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold">Sign In</CardTitle>
+            <CardDescription>
               Enter your corporate credentials to access the fleet control portal
             </CardDescription>
           </CardHeader>
 
           <form onSubmit={handleLogin}>
-            <CardContent className="space-y-4 pb-4">
-              {/* Email Field */}
-              <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-xs font-medium text-foreground">
-                  Email Address
-                </Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@transport.gov.in"
-                    autoComplete="email"
-                    disabled={isSubmitting}
-                    className="pl-9 text-sm h-10"
-                    required
-                  />
-                </div>
-              </div>
+            <CardContent className="pb-4">
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="email">Email Address</FieldLabel>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@transport.gov.in"
+                      autoComplete="email"
+                      disabled={isSubmitting}
+                      className="h-10 pl-9 text-sm"
+                      required
+                    />
+                  </div>
+                </Field>
 
-              {/* Password Field */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password" className="text-xs font-medium text-foreground">
-                    Password
-                  </Label>
-                  <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
-                    <DialogTrigger
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <Button
                       type="button"
+                      variant="link"
+                      size="xs"
                       onClick={() => {
                         setResetEmail(email);
                         setIsResetOpen(true);
                       }}
-                      className="text-[11px] text-primary hover:underline font-medium"
+                      className="h-auto px-0 text-xs"
                     >
                       Forgot password?
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-md">
-                      <DialogHeader>
-                        <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-2">
-                          <KeyRound className="h-5 w-5" />
-                        </div>
-                        <DialogTitle>Reset Password</DialogTitle>
-                        <DialogDescription className="text-xs text-muted-foreground">
-                          Enter your account email to receive a secure link to create a new password.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <form onSubmit={handlePasswordReset} className="space-y-4 py-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="reset-email" className="text-xs">
-                            Account Email
-                          </Label>
-                          <Input
-                            id="reset-email"
-                            type="email"
-                            value={resetEmail}
-                            onChange={(e) => setResetEmail(e.target.value)}
-                            placeholder="name@transport.gov.in"
-                            required
-                          />
-                        </div>
-                        <DialogFooter className="pt-2">
-                          <Button type="submit" disabled={isResetting}>
-                            {isResetting ? (
-                              <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Sending...
-                              </>
-                            ) : (
-                              "Send Reset Link"
-                            )}
-                          </Button>
-                        </DialogFooter>
-                      </form>
-                    </DialogContent>
-                  </Dialog>
-                </div>
+                    </Button>
+                  </div>
 
-                <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    disabled={isSubmitting}
-                    className="pl-9 pr-10 text-sm h-10"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground focus:outline-none"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Remember Me Option */}
-         
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      disabled={isSubmitting}
+                      className="h-10 pr-10 pl-9 text-sm"
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
+                  </div>
+                </Field>
+              </FieldGroup>
             </CardContent>
 
-            <CardFooter className="pt-2 pb-5 flex flex-col gap-3">
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full h-10 font-medium text-sm transition-all"
-              >
+            <CardFooter className="flex-col gap-3">
+              <Button type="submit" disabled={isSubmitting} className="h-10 w-full">
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                     Authenticating...
                   </>
                 ) : (
-                  "Sign In "
+                  "Sign In"
                 )}
               </Button>
-
-             
             </CardFooter>
           </form>
         </Card>
 
         {/* Footnote */}
-        <p className="text-center text-[11px] text-muted-foreground">
+        <p className="text-center text-xs text-muted-foreground">
           &copy; {new Date().getFullYear()} Navitronix. All rights reserved.
         </p>
       </div>
+
+      <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mb-2 flex size-10 items-center justify-center rounded-xl border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground shadow-2xs">
+              <KeyRound className="size-5" />
+            </div>
+            <DialogTitle>Reset Password</DialogTitle>
+            <DialogDescription>
+              Enter your account email to receive a secure link to create a new password.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handlePasswordReset} className="space-y-4">
+            <Field>
+              <FieldLabel htmlFor="reset-email">Account Email</FieldLabel>
+              <Input
+                id="reset-email"
+                type="email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="name@transport.gov.in"
+                required
+              />
+            </Field>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsResetOpen(false)}
+                disabled={isResetting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isResetting}>
+                {isResetting ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Sending...
+                  </>
+                ) : (
+                  "Send Reset Link"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

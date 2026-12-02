@@ -8,15 +8,24 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default:
+          "bg-primary text-primary-foreground shadow-2xs [a]:hover:bg-brand-emphasis",
+        brand:
+          "bg-brand-subtle text-brand-subtle-foreground border-brand-border/80 [a]:hover:bg-selection",
         secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground border-border/50 [a]:hover:bg-accent",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "bg-destructive-subtle text-destructive border-destructive/25 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+        success:
+          "bg-success-subtle text-success border-success/30 focus-visible:ring-success/20 [a]:hover:bg-success/20",
+        warning:
+          "bg-warning-subtle text-warning border-warning/30 focus-visible:ring-warning/20 [a]:hover:bg-warning/20",
+        info:
+          "bg-info-subtle text-info border-info/30 focus-visible:ring-info/20 [a]:hover:bg-info/20",
         outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+          "border-border bg-card text-foreground [a]:hover:bg-hover-surface [a]:hover:border-brand-border/70",
         ghost:
-          "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
+          "hover:bg-hover-surface hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
     },

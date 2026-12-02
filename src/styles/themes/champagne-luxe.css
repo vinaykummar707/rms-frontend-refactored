@@ -1,0 +1,87 @@
+/* Theme 15: Champagne Luxe
+ * Category: Luxury | Mode: Light | Density: Balanced | Radius: 6px
+ */
+[data-theme="champagne-luxe"] {
+    --background: #F7F3EA;
+    --foreground: #40362A;
+    --card: #FFFDF8;
+    --card-foreground: #40362A;
+    --popover: #FFFDF8;
+    --popover-foreground: #40362A;
+
+    /* #7D602E ensures >=5.5:1 WCAG AA contrast with #FFFFFF primary foreground */
+    --primary: #7D602E;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F0E8D6;
+    --secondary-foreground: #40362A;
+    --muted: #EFE9DD;
+    --muted-foreground: #615342;
+    --accent: #E9DDBD;
+    --accent-foreground: #362D22;
+    --destructive: #B91C1C;
+    --destructive-foreground: #FFFFFF;
+    --border: #DED3BC;
+    --input: #CDC0A4;
+    --ring: #A68A50;
+
+    --surface: #FBF8F1;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #EDE5D5;
+    --surface-tinted: #F5EFE2;
+    --surface-brand: #302B23;
+    --surface-brand-foreground: #F5EAD5;
+    --surface-hover: #EFE7D6;
+    --surface-selected: #E8DCC1;
+    --surface-selected-foreground: #2F261C;
+    --surface-overlay: rgba(48, 43, 35, 0.3);
+
+    --brand: #8A6B35;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #F0E6CE;
+    --brand-subtle-foreground: #5C461F;
+    --brand-emphasis: #664E24;
+    --brand-emphasis-foreground: #FFFFFF;
+    --brand-border: #CBB68C;
+
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #E6F7F0;
+    --success-subtle-foreground: #065F46;
+    --warning: #B45309;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FEF3C7;
+    --warning-subtle-foreground: #92400E;
+    --info: #0369A1;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #E0F2FE;
+    --info-subtle-foreground: #075985;
+    --destructive-subtle: #FEE2E2;
+    --destructive-subtle-foreground: #991B1B;
+
+    --chart-1: #8A6B35;
+    --chart-2: #0F766E;
+    --chart-3: #0369A1;
+    --chart-4: #B45335;
+    --chart-5: #6D28D9;
+
+    --sidebar: #302B23;
+    --sidebar-foreground: #F5EAD5;
+    --sidebar-primary: #DFC388;
+    --sidebar-primary-foreground: #252019;
+    --sidebar-accent: #423B30;
+    --sidebar-accent-foreground: #FBF5EA;
+    --sidebar-border: #524A3C;
+    --sidebar-ring: #DFC388;
+
+    --radius: 0.375rem;
+    --page-padding: 1.5rem;
+    --section-gap: 1.375rem;
+    --card-padding: 1rem;
+    --table-cell-y: 0.625rem;
+    --font-weight-heading: 600;
+    --letter-spacing-heading: -0.015em;
+    --transition-fast: 155ms;
+    --shadow-color: rgba(64, 54, 42, 0.07);
+    --shadow-surface: 0 1px 3px 0 rgba(64, 54, 42, 0.06), 0 3px 8px -2px rgba(64, 54, 42, 0.04);
+    --shadow-elevated: 0 5px 14px -3px rgba(64, 54, 42, 0.1), 0 12px 24px -6px rgba(64, 54, 42, 0.07);
+}

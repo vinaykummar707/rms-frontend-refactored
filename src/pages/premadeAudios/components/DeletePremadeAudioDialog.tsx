@@ -1,14 +1,6 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { FileAudio } from "lucide-react";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
-import { AlertTriangle, Loader2, Trash2, FileAudio } from "lucide-react";
 
 function formatFileSize(bytes?: number): string {
   if (!bytes) return "0 KB";
@@ -35,35 +27,26 @@ export function DeletePremadeAudioDialog({
   if (!audio) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-6">
-        <DialogHeader className="pb-2">
-          <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-bold text-destructive">
-                Delete Premade Audio
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                This action is permanent and cannot be undone.
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        <div className="space-y-3 py-2 text-xs">
-          <p className="text-muted-foreground">
-            Are you sure you want to delete this audio asset? It will be permanently removed from Supabase storage and inventory:
+    <ConfirmAlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && isDeleting) return;
+        onOpenChange(next);
+      }}
+      tone="destructive"
+      title="Delete Premade Audio"
+      description={
+        <div className="space-y-3 text-left">
+          <p>
+            Are you sure you want to delete this audio asset? It will be permanently
+            removed from storage and inventory:
           </p>
-
-          <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5">
-            <div className="font-semibold text-foreground text-sm flex items-start gap-1.5">
-              <FileAudio className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+          <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+            <div className="flex items-start gap-1.5 text-sm font-semibold text-foreground">
+              <FileAudio className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span className="line-clamp-2">"{audio.reference_text}"</span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
               <span>{audio.file_name}</span>
               <span>•</span>
               <span>{formatFileSize(audio.file_size)}</span>
@@ -76,33 +59,14 @@ export function DeletePremadeAudioDialog({
             </div>
           </div>
         </div>
-
-        <DialogFooter className="pt-3 border-t border-border flex items-center justify-end sm:justify-end">
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={onConfirm}
-            disabled={isDeleting}
-            className="text-xs font-semibold gap-1.5 shadow-xs"
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Deleting Audio...</span>
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete Audio</span>
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      }
+      confirmLabel="Delete Audio"
+      loading={isDeleting}
+      onConfirm={() => {
+        void onConfirm();
+      }}
+    />
   );
 }
 
 export default DeletePremadeAudioDialog;
-

@@ -5,10 +5,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, X, Check, Grid } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { Check, Grid } from "lucide-react";
 import {
   ALL_MATERIAL_SYMBOLS,
   type MaterialSymbolItem,
@@ -100,97 +103,78 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl w-[95vw] p-0 gap-0 overflow-hidden bg-background border-border">
-        {/* Header */}
-        <DialogHeader className="p-4 pb-3 border-b border-border">
-          <div className="flex items-center justify-between">
+      <DialogContent className="w-[95vw] sm:max-w-2xl">
+        <DialogHeader className="flex-row items-start justify-between gap-4 pr-8">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Grid className="h-5 w-5 text-primary" />
-              <DialogTitle className="text-base font-semibold">
-                Select Signboard Symbol
-              </DialogTitle>
+              <Grid className="size-5 text-primary" />
+              <DialogTitle>Select Signboard Symbol</DialogTitle>
             </div>
-            {selectedIcon && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleClear}
-                className="text-xs text-destructive hover:bg-destructive/10 h-7 px-2"
-              >
-                Clear Symbol
-              </Button>
-            )}
+            <DialogDescription>
+              Search over 4,000 transit icons, arrows, facilities, and destination glyphs.
+            </DialogDescription>
           </div>
-          <DialogDescription className="text-xs text-muted-foreground">
-            Search over 4,000 transit icons, arrows, facilities, and destination glyphs.
-          </DialogDescription>
+          {selectedIcon && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleClear}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              Clear Symbol
+            </Button>
+          )}
         </DialogHeader>
 
-        {/* Search & Category Filter */}
-        <div className="p-3 border-b border-border space-y-2.5 bg-muted/30">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              placeholder="Search symbols by name (e.g. bus, arrow, train, airport)..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setVisibleCount(INITIAL_RENDER_COUNT);
-              }}
-              className="pl-8 text-xs h-9"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+        <div className="space-y-2.5 border-y border-border -mx-4 bg-muted/25 px-4 py-3">
+          <SearchInput
+            ref={searchInputRef}
+            placeholder="Search symbols by name (e.g. bus, arrow, train, airport)..."
+            value={search}
+            onChange={(nextValue) => {
+              setSearch(nextValue);
+              setVisibleCount(INITIAL_RENDER_COUNT);
+            }}
+          />
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-            {CATEGORIES.map((cat) => (
-              <Button
-                key={cat}
-                type="button"
-                variant={selectedCategory === cat ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  setSelectedCategory(cat);
+          <div className="overflow-x-auto pb-0.5">
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              value={[selectedCategory]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (next) {
+                  setSelectedCategory(next);
                   setVisibleCount(INITIAL_RENDER_COUNT);
-                }}
-                className={cn(
-                  "h-6 text-[11px] px-2.5 rounded-full shrink-0",
-                  selectedCategory === cat
-                    ? "font-semibold shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {cat}
-              </Button>
-            ))}
+                }
+              }}
+              aria-label="Symbol categories"
+            >
+              {CATEGORIES.map((cat) => (
+                <ToggleGroupItem key={cat} value={cat} className="shrink-0">
+                  {cat}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
         </div>
 
-        {/* Symbols Grid */}
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="p-3 overflow-y-auto max-h-[380px] min-h-[260px]"
+          className="max-h-[380px] min-h-[260px] overflow-y-auto py-1"
         >
           {displayedSymbols.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-              <Grid className="h-8 w-8 mb-2 opacity-30" />
-              <p className="text-xs font-medium">No symbols found</p>
-              <p className="text-[11px] opacity-70">
-                Try searching with a different keyword or category.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Grid className="size-5 text-muted-foreground" />}
+              title="No symbols found"
+              description="Try searching with a different keyword or category."
+              className="min-h-[240px]"
+            />
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
               {displayedSymbols.map((item) => {
                 const isSelected = selectedIcon === item.name;
                 return (
@@ -198,23 +182,24 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
                     key={item.name}
                     type="button"
                     onClick={() => handleSelect(item.name)}
+                    aria-pressed={isSelected}
                     className={cn(
-                      "group relative flex flex-col items-center justify-center p-2 rounded-lg border min-h-[72px] overflow-hidden transition-all text-center cursor-pointer",
+                      "group relative flex min-h-[72px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
-                        ? "border-primary bg-primary/10 text-primary ring-1 ring-primary shadow-xs"
-                        : "border-border/60 hover:border-primary/50 hover:bg-muted/50 text-foreground"
+                        ? "border-primary bg-primary/10 text-primary ring-1 ring-primary"
+                        : "border-border/70 text-foreground hover:border-primary/50 hover:bg-muted/50"
                     )}
                     title={item.label}
                   >
-                    <span className="material-symbols-outlined text-2xl leading-none transition-transform group-hover:scale-110 shrink-0 select-none">
+                    <span className="material-symbols-outlined shrink-0 text-2xl leading-none select-none transition-transform group-hover:scale-110">
                       {item.name}
                     </span>
-                    <span className="text-[10px] mt-1.5 line-clamp-1 w-full text-muted-foreground font-medium group-hover:text-foreground truncate block">
+                    <span className="mt-1.5 block w-full truncate text-xs font-medium text-muted-foreground group-hover:text-foreground">
                       {item.label}
                     </span>
                     {isSelected && (
-                      <span className="absolute top-1 right-1 h-3.5 w-3.5 bg-primary text-primary-foreground rounded-full flex items-center justify-center">
-                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Check className="size-2.5 stroke-[3]" />
                       </span>
                     )}
                   </button>
@@ -224,21 +209,14 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-3 border-t border-border bg-muted/20 flex items-center justify-between text-xs text-muted-foreground">
-          <span>
+        <DialogFooter className="sm:items-center sm:justify-between">
+          <span className="text-xs text-muted-foreground tabular-nums">
             Showing {displayedSymbols.length} of {filteredSymbols.length} symbols
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            className="h-7 text-xs"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

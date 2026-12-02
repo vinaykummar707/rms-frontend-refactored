@@ -13,18 +13,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActionTooltip } from "@/components/common/ActionTooltip";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { formatDate } from "@/shared/utils/dateUtils";
 import type { IRoute } from "@/shared/types/route";
 import {
@@ -39,28 +37,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Route as RouteIcon,
 } from "lucide-react";
-
-const ActionTooltip: React.FC<{
-  content: React.ReactNode;
-  children: React.ReactElement;
-  side?: "top" | "bottom" | "left" | "right";
-  align?: "start" | "center" | "end";
-}> = ({ content, children, side = "top", align = "center" }) => {
-  if (!content) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent
-        side={side}
-        align={align}
-        className="text-[11px] font-medium py-1 px-2 z-50 shadow-sm"
-      >
-        {content}
-      </TooltipContent>
-    </Tooltip>
-  );
-};
 
 const PAGE_SIZE_OPTIONS = [
   { label: "10", value: "10" },
@@ -168,14 +146,14 @@ export function RouteTable({
   return (
     <div
       className={cn(
-        "w-full rounded-xl border border-border bg-card shadow-xs overflow-hidden",
+        "w-full rounded-xl border border-border bg-card shadow-surface overflow-hidden",
         className
       )}
     >
       <div className="relative w-full overflow-x-auto">
         <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow className="hover:bg-transparent border-b border-border/80">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
               {/* Checkbox Column */}
               <TableHead className="w-10 pl-3.5 pr-1">
                 <Checkbox
@@ -274,11 +252,13 @@ export function RouteTable({
               ))
             ) : routes.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={9}
-                  className="h-32 text-center text-xs text-muted-foreground"
-                >
-                  No routes to display.
+                <TableCell colSpan={9} className="p-6">
+                  <EmptyState
+                    icon={<RouteIcon className="size-5 text-muted-foreground" />}
+                    title="No routes to display"
+                    description="Try clearing your search or switching version filters."
+                    className="border-none bg-transparent py-6"
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -298,10 +278,8 @@ export function RouteTable({
                     id={`route-row-${route.id}`}
                     data-state={isSelected ? "selected" : undefined}
                     className={cn(
-                      "transition-colors duration-150 border-b border-border/60 hover:bg-muted/40",
-                      isSelected && "bg-muted/30",
                       isHighlighted &&
-                        "bg-primary/5 ring-1 ring-inset ring-primary/30 border-l-4 !border-l-primary"
+                        "bg-brand-subtle/50 ring-1 ring-inset ring-brand-border border-l-4 !border-l-primary"
                     )}
                   >
                     {/* Checkbox */}
@@ -325,9 +303,7 @@ export function RouteTable({
                           {routeDisplayNumber}
                         </span>
                         {isHighlighted && (
-                          <Badge className="h-4 px-1.5 text-[10px] bg-primary text-primary-foreground font-semibold rounded shrink-0">
-                            Selected
-                          </Badge>
+                          <Badge variant="brand" className="shrink-0">Selected</Badge>
                         )}
                       </div>
                     </TableCell>
@@ -335,7 +311,7 @@ export function RouteTable({
                     {/* Source */}
                     <TableCell className="min-w-[130px] py-3">
                       <span
-                        className="text-xs text-muted-foreground font-medium truncate block max-w-[160px]"
+                        className="block max-w-[160px] truncate text-xs font-medium text-muted-foreground"
                         title={route.source}
                       >
                         {route.source || "—"}
@@ -345,7 +321,7 @@ export function RouteTable({
                     {/* Destination */}
                     <TableCell className="min-w-[130px] py-3">
                       <span
-                        className="text-xs text-muted-foreground font-medium truncate block max-w-[160px]"
+                        className="block max-w-[160px] truncate text-xs font-medium text-muted-foreground"
                         title={route.destination}
                       >
                         {route.destination || "—"}
@@ -355,7 +331,7 @@ export function RouteTable({
                     {/* Via */}
                     <TableCell className="min-w-[130px] py-3">
                       <span
-                        className="text-xs text-muted-foreground font-medium truncate block max-w-[160px]"
+                        className="block max-w-[160px] truncate text-xs font-medium text-muted-foreground"
                         title={route.via || undefined}
                       >
                         {route.via || "—"}
@@ -363,23 +339,16 @@ export function RouteTable({
                     </TableCell>
 
                     {/* Version */}
-                    <TableCell className="hidden sm:table-cell min-w-[85px] text-center py-3">
-                      <Badge
-                        variant={route.version === "1.0" ? "secondary" : "default"}
-                        className={cn(
-                          "gap-1 font-semibold text-[11px] h-5 px-2",
-                          route.version === "1.0" &&
-                            "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                        )}
-                      >
+                    <TableCell className="hidden min-w-[85px] py-3 text-center sm:table-cell">
+                      <Badge variant={route.version === "1.0" ? "warning" : "brand"}>
                         {route.version === "1.0" ? (
                           <>
-                            <Tag className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                            <Tag data-icon="inline-start" />
                             <span>V1</span>
                           </>
                         ) : (
                           <>
-                            <Layers className="h-3 w-3" />
+                            <Layers data-icon="inline-start" />
                             <span>V2</span>
                           </>
                         )}
@@ -387,23 +356,23 @@ export function RouteTable({
                     </TableCell>
 
                     {/* Created At */}
-                    <TableCell className="hidden lg:table-cell min-w-[120px] py-3">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <TableCell className="hidden min-w-[120px] py-3 lg:table-cell">
+                      <div className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                        <Calendar className="size-3.5 shrink-0" />
                         <span>{formatDate(route.created_at)}</span>
                       </div>
                     </TableCell>
 
                     {/* Created By */}
-                    <TableCell className="hidden xl:table-cell min-w-[160px] py-3">
-                      <div className="flex items-center gap-2 max-w-[170px]">
-                        <Avatar className="h-5 w-5 shrink-0 rounded-full">
-                          <AvatarFallback className="text-[9px] font-bold bg-primary/10 text-primary">
+                    <TableCell className="hidden min-w-[160px] py-3 xl:table-cell">
+                      <div className="flex max-w-[170px] items-center gap-2">
+                        <Avatar className="size-5 shrink-0 rounded-full">
+                          <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
                             {initials}
                           </AvatarFallback>
                         </Avatar>
                         <span
-                          className="truncate text-xs text-foreground font-medium"
+                          className="truncate text-xs font-medium text-foreground"
                           title={email}
                         >
                           {email}
@@ -412,54 +381,54 @@ export function RouteTable({
                     </TableCell>
 
                     {/* Actions Column */}
-                    <TableCell className="w-[148px] min-w-[148px] pr-4 text-right py-2">
+                    <TableCell className="w-[148px] min-w-[148px] py-2 pr-4 text-right">
                       {canManage && (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <ActionTooltip content="Edit Route" side="top">
+                        <div className="flex items-center justify-end gap-1">
+                          <ActionTooltip label="Edit Route" side="top">
                             <Button
-                              variant="secondary"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onEdit?.(route.id)}
-                              className="h-7 w-7 text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-500/15 shadow-2xs"
+                              className="text-info hover:bg-info/10 hover:text-info"
                               aria-label={`Edit route ${route.route_number}`}
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="size-3.5" />
                             </Button>
                           </ActionTooltip>
 
-                          <ActionTooltip content="Duplicate Route" side="top">
+                          <ActionTooltip label="Duplicate Route" side="top">
                             <Button
-                              variant="secondary"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onDuplicate?.(route.id, "D")}
-                              className="h-7 w-7 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-500/15 shadow-2xs"
+                              className="text-success hover:bg-success/10 hover:text-success"
                               aria-label={`Duplicate route ${route.route_number}`}
                             >
-                              <Copy className="h-3.5 w-3.5" />
+                              <Copy className="size-3.5" />
                             </Button>
                           </ActionTooltip>
 
-                          <ActionTooltip content="Create Return Route" side="top">
+                          <ActionTooltip label="Create Return Route" side="top">
                             <Button
-                              variant="secondary"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onReturn?.(route.id, "(Return)")}
-                              className="h-7 w-7 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/15 shadow-2xs"
+                              className="text-primary hover:bg-primary/10 hover:text-primary"
                               aria-label={`Create return route for ${route.route_number}`}
                             >
-                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                              <ArrowLeftRight className="size-3.5" />
                             </Button>
                           </ActionTooltip>
 
-                          <ActionTooltip content="Delete Route" side="top">
+                          <ActionTooltip label="Delete Route" side="top">
                             <Button
-                              variant="destructive"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onDelete?.(route)}
-                              className="h-7 w-7 shadow-2xs"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                               aria-label={`Delete route ${route.route_number}`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="size-3.5" />
                             </Button>
                           </ActionTooltip>
                         </div>
@@ -516,10 +485,12 @@ export function RouteTable({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                  <SelectItem value="100">100</SelectItem>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>

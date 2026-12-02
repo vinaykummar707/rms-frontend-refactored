@@ -1,0 +1,94 @@
+/* Theme 03: Rich Automotive
+ * Personality: Precision-engineered, compact, crisp instrument borders, high contrast, minimal shadows.
+ */
+[data-theme="rich-automotive"] {
+    /* Canvas & Core Surfaces */
+    --background: #E9F3F1;
+    --foreground: #102F2D;
+    --card: #F8FCFB;
+    --card-foreground: #102F2D;
+    --popover: #F8FCFB;
+    --popover-foreground: #102F2D;
+
+    /* Primary & Supporting Palette */
+    --primary: #0F766E;
+    --primary-foreground: #FFFFFF;
+    --secondary: #D4E9E5;
+    --secondary-foreground: #102F2D;
+    --muted: #DCEAE7;
+    --muted-foreground: #405B57;
+    --accent: #99F6E4;
+    --accent-foreground: #0D3835;
+    --destructive: #B91C1C;
+    --destructive-foreground: #FFFFFF;
+    --border: #B9D2CD;
+    --input: #9EC0B9;
+    --ring: #0F766E;
+
+    /* Surface Hierarchy */
+    --surface: #F2F9F8;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #DCEAE7;
+    --surface-tinted: #E4F5F2;
+    --surface-brand: #042F2E;
+    --surface-brand-foreground: #D5F4EF;
+    --surface-hover: #D4EAE6;
+    --surface-selected: #BCEFE5;
+    --surface-selected-foreground: #092B29;
+    --surface-overlay: rgba(4, 47, 46, 0.35);
+
+    /* Brand Accents */
+    --brand: #0F766E;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #C2F2E8;
+    --brand-subtle-foreground: #0E4A45;
+    --brand-emphasis: #0D5C56;
+    --brand-emphasis-foreground: #FFFFFF;
+    --brand-border: #78BFB5;
+
+    /* Semantic Status Colors */
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #D5F2E6;
+    --success-subtle-foreground: #064E3B;
+    --warning: #A15208;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FCEAD0;
+    --warning-subtle-foreground: #78350F;
+    --info: #0369A1;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #DBEFFE;
+    --info-subtle-foreground: #0C4A6E;
+    --destructive-subtle: #FAD9D9;
+    --destructive-subtle-foreground: #7F1D1D;
+
+    /* Coordinated Charts */
+    --chart-1: #0F766E;
+    --chart-2: #0369A1;
+    --chart-3: #047857;
+    --chart-4: #C2410C;
+    --chart-5: #6D28D9;
+
+    /* Deep Petrol Teal Instrument Rail */
+    --sidebar: #042F2E;
+    --sidebar-foreground: #D5F4EF;
+    --sidebar-primary: #14B8A6;
+    --sidebar-primary-foreground: #042F2E;
+    --sidebar-accent: #0B4643;
+    --sidebar-accent-foreground: #F0FDFA;
+    --sidebar-border: #135450;
+    --sidebar-ring: #2DD4BF;
+
+    /* Crisp Automotive Radii, Compact Operational Density & Minimal Shadows */
+    --radius: 0.3125rem;
+    --page-padding: 1.125rem;
+    --section-gap: 1rem;
+    --card-padding: 0.875rem;
+    --table-cell-y: 0.475rem;
+    --font-weight-heading: 700;
+    --letter-spacing-heading: -0.015em;
+    --transition-fast: 110ms;
+    --shadow-color: rgba(16, 47, 45, 0.08);
+    --shadow-surface: 0 1px 1px 0 rgba(16, 47, 45, 0.08);
+    --shadow-elevated: 0 2px 6px 0 rgba(16, 47, 45, 0.14);
+}

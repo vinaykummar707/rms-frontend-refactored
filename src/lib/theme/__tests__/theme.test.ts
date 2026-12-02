@@ -1,0 +1,449 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_THEME_ID,
+  LEGACY_THEME_STORAGE_KEY,
+  THEME_ATTRIBUTE,
+  THEME_CATEGORIES_ORDER,
+  THEME_COLLECTIONS_ORDER,
+  THEME_STORAGE_KEY,
+  VALID_THEME_IDS,
+} from "../theme.constants";
+import { THEME_MAP, THEME_REGISTRY } from "../theme.registry";
+import {
+  clearStoredTheme,
+  isValidThemeId,
+  migrateLegacyThemeValue,
+  readStoredTheme,
+  writeStoredTheme,
+} from "../theme.storage";
+import {
+  applyThemeToDocument,
+  filterThemes,
+  getThemeDefinition,
+} from "../theme.utils";
+
+function createMemoryStorage(initial: Record<string, string> = {}): Storage {
+  const store = new Map<string, string>(Object.entries(initial));
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? (store.get(key) ?? null) : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
+
+function createMockRootElement() {
+  const attrs = new Map<string, string>();
+  const classes = new Set<string>(["light"]);
+
+  return {
+    attrs,
+    classes,
+    style: { colorScheme: "" } as CSSStyleDeclaration,
+    classList: {
+      add(...tokens: string[]) {
+        tokens.forEach((t) => classes.add(t));
+      },
+      remove(...tokens: string[]) {
+        tokens.forEach((t) => classes.delete(t));
+      },
+    },
+    setAttribute(name: string, value: string) {
+      attrs.set(name, value);
+    },
+    getAttribute(name: string) {
+      return attrs.get(name) ?? null;
+    },
+  };
+}
+
+function parseCssTokens(css: string): Map<string, string> {
+  const tokens = new Map<string, string>();
+  const matches = css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi);
+  for (const match of matches) {
+    tokens.set(match[1], match[2].trim());
+  }
+  return tokens;
+}
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+
+  const linearize = (channel: number) =>
+    channel <= 0.04045
+      ? channel / 12.92
+      : Math.pow((channel + 0.055) / 1.055, 2.4);
+
+  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe("Multi-Theme Registry & Validation", () => {
+  it("registers all 16 curated theme presets with complete metadata and collection coverage", () => {
+    expect(VALID_THEME_IDS).toEqual([
+      "premium-enterprise",
+      "vivid-saas",
+      "rich-automotive",
+      "dark-premium",
+      "ocean-blue",
+      "royal-amethyst",
+      "forest-sage",
+      "solar-amber",
+      "rose-quartz",
+      "nordic-frost",
+      "graphite-pro",
+      "cyber-indigo",
+      "terracotta-studio",
+      "electric-cobalt",
+      "champagne-luxe",
+      "midnight-aurora",
+    ]);
+    expect(THEME_REGISTRY).toHaveLength(16);
+
+    const collectionCounts = new Map<string, number>();
+
+    for (const def of THEME_REGISTRY) {
+      expect(THEME_MAP[def.id]).toEqual(def);
+      expect(def.name.length).toBeGreaterThan(0);
+      expect(def.description.length).toBeGreaterThan(0);
+      expect(["light", "dark"]).toContain(def.mode);
+      expect(THEME_CATEGORIES_ORDER).toContain(def.category);
+      expect(THEME_COLLECTIONS_ORDER).toContain(def.collection);
+      expect(def.tags.length).toBeGreaterThan(0);
+      expect(def.elevationLabel.length).toBeGreaterThan(0);
+      expect(def.typographyLabel.length).toBeGreaterThan(0);
+      expect(def.preview.background).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(def.preview.primary).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(def.preview.sidebar).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(def.preview.accent).toMatch(/^#[0-9A-Fa-f]{6}$/);
+
+      collectionCounts.set(
+        def.collection,
+        (collectionCounts.get(def.collection) ?? 0) + 1
+      );
+    }
+
+    expect(collectionCounts.get("Signature")).toBe(4);
+    expect(collectionCounts.get("Professional")).toBe(2);
+    expect(collectionCounts.get("Expressive")).toBe(4);
+    expect(collectionCounts.get("Natural")).toBe(2);
+    expect(collectionCounts.get("Technical")).toBe(2);
+    expect(collectionCounts.get("Luxury")).toBe(2);
+
+    for (const themeId of VALID_THEME_IDS) {
+      expect(isValidThemeId(themeId)).toBe(true);
+    }
+    expect(isValidThemeId("invalid-theme")).toBe(false);
+    expect(isValidThemeId(null)).toBe(false);
+  });
+
+  it("filters themes accurately by search query, appearance mode, and category", () => {
+    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(16);
+
+    const lightThemes = filterThemes(THEME_REGISTRY, { mode: "light" });
+    expect(lightThemes).toHaveLength(12);
+    expect(lightThemes.every((t) => t.mode === "light")).toBe(true);
+
+    const darkThemes = filterThemes(THEME_REGISTRY, { mode: "dark" });
+    expect(darkThemes.map((t) => t.id)).toEqual([
+      "dark-premium",
+      "graphite-pro",
+      "cyber-indigo",
+      "midnight-aurora",
+    ]);
+
+    const technicalThemes = filterThemes(THEME_REGISTRY, {
+      category: "Technical",
+    });
+    expect(technicalThemes.map((t) => t.id)).toEqual([
+      "rich-automotive",
+      "graphite-pro",
+      "cyber-indigo",
+    ]);
+
+    const indigoMatches = filterThemes(THEME_REGISTRY, { query: "indigo" });
+    expect(indigoMatches.some((t) => t.id === "cyber-indigo")).toBe(true);
+
+    const botanicalMatches = filterThemes(THEME_REGISTRY, {
+      query: "botanical",
+    });
+    expect(botanicalMatches.map((t) => t.id)).toEqual(["forest-sage"]);
+
+    const combined = filterThemes(THEME_REGISTRY, {
+      mode: "dark",
+      category: "Luxury",
+      query: "aurora",
+    });
+    expect(combined.map((t) => t.id)).toEqual(["midnight-aurora"]);
+
+    expect(
+      filterThemes(THEME_REGISTRY, { query: "nonexistent-theme-query" })
+    ).toHaveLength(0);
+  });
+});
+
+describe("Theme Storage Persistence & Migration", () => {
+  it("falls back to default theme when storage is empty or contains invalid values", () => {
+    expect(readStoredTheme(createMemoryStorage())).toBe("premium-enterprise");
+    expect(
+      readStoredTheme(createMemoryStorage({ [THEME_STORAGE_KEY]: "nonexistent" }))
+    ).toBe("premium-enterprise");
+  });
+
+  it("restores valid original and new theme presets and persists updates cleanly", () => {
+    const storage = createMemoryStorage();
+
+    for (const id of [
+      "rich-automotive",
+      "dark-premium",
+      "ocean-blue",
+      "cyber-indigo",
+      "champagne-luxe",
+      "midnight-aurora",
+    ] as const) {
+      expect(writeStoredTheme(id, storage)).toBe(true);
+      expect(readStoredTheme(storage)).toBe(id);
+    }
+
+    expect(clearStoredTheme(storage)).toBe(true);
+    expect(readStoredTheme(storage)).toBe("premium-enterprise");
+  });
+
+  it("migrates legacy light/dark saved theme preferences cleanly", () => {
+    expect(migrateLegacyThemeValue("dark")).toBe("dark-premium");
+    expect(migrateLegacyThemeValue("light")).toBe("premium-enterprise");
+    expect(migrateLegacyThemeValue("unknown")).toBeNull();
+
+    const legacyDarkStorage = createMemoryStorage({
+      [LEGACY_THEME_STORAGE_KEY]: "dark",
+    });
+    expect(readStoredTheme(legacyDarkStorage)).toBe("dark-premium");
+  });
+
+  it("handles unavailable or throwing localStorage without crashing", () => {
+    const throwingStorage: Storage = {
+      length: 0,
+      clear() {
+        throw new Error("Blocked");
+      },
+      getItem() {
+        throw new Error("Blocked");
+      },
+      key() {
+        return null;
+      },
+      removeItem() {
+        throw new Error("Blocked");
+      },
+      setItem() {
+        throw new Error("Blocked");
+      },
+    };
+
+    expect(readStoredTheme(throwingStorage)).toBe("premium-enterprise");
+    expect(writeStoredTheme("vivid-saas", throwingStorage)).toBe(false);
+    expect(clearStoredTheme(throwingStorage)).toBe(false);
+  });
+});
+
+describe("Document Theme Application & Dark Mode Sync", () => {
+  it("synchronizes data-theme, light/dark root classes, and colorScheme across all 16 themes", () => {
+    const root = createMockRootElement();
+
+    for (const def of THEME_REGISTRY) {
+      applyThemeToDocument(def.id, {
+        disableTransitionOnChange: false,
+        root: root as unknown as HTMLElement,
+      });
+      expect(root.getAttribute(THEME_ATTRIBUTE)).toBe(def.id);
+      expect(root.classes.has(def.mode)).toBe(true);
+      expect(root.classes.has(def.mode === "dark" ? "light" : "dark")).toBe(
+        false
+      );
+      expect(root.style.colorScheme).toBe(def.mode);
+    }
+  });
+
+  it("falls back to default definition if an unknown theme id is passed at runtime", () => {
+    // @ts-expect-error runtime guard verification
+    const def = getThemeDefinition("unknown-id");
+    expect(def.id).toBe(DEFAULT_THEME_ID);
+  });
+});
+
+describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
+  const REQUIRED_VARS = [
+    "--background",
+    "--foreground",
+    "--card",
+    "--card-foreground",
+    "--popover",
+    "--popover-foreground",
+    "--primary",
+    "--primary-foreground",
+    "--secondary",
+    "--secondary-foreground",
+    "--muted",
+    "--muted-foreground",
+    "--accent",
+    "--accent-foreground",
+    "--destructive",
+    "--destructive-foreground",
+    "--border",
+    "--input",
+    "--ring",
+    "--surface",
+    "--surface-raised",
+    "--surface-sunken",
+    "--surface-tinted",
+    "--surface-brand",
+    "--surface-brand-foreground",
+    "--surface-hover",
+    "--surface-selected",
+    "--surface-selected-foreground",
+    "--surface-overlay",
+    "--brand",
+    "--brand-foreground",
+    "--brand-subtle",
+    "--brand-subtle-foreground",
+    "--brand-emphasis",
+    "--brand-emphasis-foreground",
+    "--brand-border",
+    "--success",
+    "--success-foreground",
+    "--success-subtle",
+    "--success-subtle-foreground",
+    "--warning",
+    "--warning-foreground",
+    "--warning-subtle",
+    "--warning-subtle-foreground",
+    "--info",
+    "--info-foreground",
+    "--info-subtle",
+    "--info-subtle-foreground",
+    "--destructive-subtle",
+    "--destructive-subtle-foreground",
+    "--chart-1",
+    "--chart-2",
+    "--chart-3",
+    "--chart-4",
+    "--chart-5",
+    "--sidebar",
+    "--sidebar-foreground",
+    "--sidebar-primary",
+    "--sidebar-primary-foreground",
+    "--sidebar-accent",
+    "--sidebar-accent-foreground",
+    "--sidebar-border",
+    "--sidebar-ring",
+    "--radius",
+    "--page-padding",
+    "--section-gap",
+    "--card-padding",
+    "--table-cell-y",
+    "--font-weight-heading",
+    "--letter-spacing-heading",
+    "--transition-fast",
+    "--shadow-color",
+    "--shadow-surface",
+    "--shadow-elevated",
+  ];
+
+  const WCAG_AA_PAIRS: ReadonlyArray<readonly [string, string]> = [
+    ["--foreground", "--background"],
+    ["--card-foreground", "--card"],
+    ["--popover-foreground", "--popover"],
+    ["--primary-foreground", "--primary"],
+    ["--secondary-foreground", "--secondary"],
+    ["--muted-foreground", "--muted"],
+    ["--destructive-foreground", "--destructive"],
+    ["--brand-subtle-foreground", "--brand-subtle"],
+    ["--sidebar-foreground", "--sidebar"],
+    ["--sidebar-primary-foreground", "--sidebar-primary"],
+    ["--success-foreground", "--success"],
+    ["--warning-foreground", "--warning"],
+    ["--info-foreground", "--info"],
+    ["--success-subtle-foreground", "--success-subtle"],
+    ["--warning-subtle-foreground", "--warning-subtle"],
+    ["--info-subtle-foreground", "--info-subtle"],
+    ["--destructive-subtle-foreground", "--destructive-subtle"],
+  ];
+
+  it("defines the complete token contract and passes WCAG AA text contrast across all 16 CSS files", () => {
+    const themesDir = path.resolve(import.meta.dirname, "../../../styles/themes");
+    const contrastFailures: string[] = [];
+
+    for (const def of THEME_REGISTRY) {
+      const css = fs.readFileSync(path.join(themesDir, `${def.id}.css`), "utf8");
+      expect(css).toContain(`[data-theme="${def.id}"]`);
+
+      const tokens = parseCssTokens(css);
+      for (const token of REQUIRED_VARS) {
+        expect(tokens.has(token), `${def.id} missing ${token}`).toBe(true);
+      }
+
+      for (const [fgToken, bgToken] of WCAG_AA_PAIRS) {
+        const fg = tokens.get(fgToken) ?? "";
+        const bg = tokens.get(bgToken) ?? "";
+        expect(fg, `${def.id} ${fgToken} must be hex`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+        expect(bg, `${def.id} ${bgToken} must be hex`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+        const ratio = contrastRatio(fg, bg);
+        if (ratio < 4.5) {
+          contrastFailures.push(
+            `${def.id}: ${fgToken} (${fg}) on ${bgToken} (${bg}) contrast ${ratio.toFixed(2)} < 4.5`
+          );
+        }
+      }
+    }
+
+    expect(contrastFailures).toEqual([]);
+  });
+
+  it("imports every theme stylesheet inside src/styles/themes/index.css", () => {
+    const indexPath = path.resolve(
+      import.meta.dirname,
+      "../../../styles/themes/index.css"
+    );
+    const indexCss = fs.readFileSync(indexPath, "utf8");
+
+    for (const themeId of VALID_THEME_IDS) {
+      expect(indexCss).toContain(`@import "./${themeId}.css";`);
+    }
+  });
+
+  it("keeps index.html early theme bootstrap aligned with storage keys and all 16 theme modes", () => {
+    const htmlPath = path.resolve(import.meta.dirname, "../../../../index.html");
+    const html = fs.readFileSync(htmlPath, "utf8");
+    expect(html).toContain(THEME_STORAGE_KEY);
+    expect(html).toContain(LEGACY_THEME_STORAGE_KEY);
+    for (const def of THEME_REGISTRY) {
+      expect(html).toContain(`"${def.id}": "${def.mode}"`);
+    }
+  });
+});

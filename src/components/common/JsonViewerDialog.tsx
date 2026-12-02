@@ -15,7 +15,7 @@ interface JsonViewerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title?: string;
-  data: any;
+  data: unknown;
 }
 
 export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
@@ -43,52 +43,40 @@ export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl w-[95vw] p-0 gap-0 overflow-hidden bg-background border-border">
-        <DialogHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
-          <div>
+      <DialogContent className="w-[95vw] sm:max-w-3xl">
+        <DialogHeader className="flex-row items-start justify-between gap-4 pr-8">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Code2 className="h-4 w-4 text-primary" />
-              <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
+              <Code2 className="size-4 text-primary" />
+              <DialogTitle>{title}</DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+            <DialogDescription>
               Raw route configuration payload inspected for simulator and hardware export.
             </DialogDescription>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleCopy}
-            className="h-8 gap-1.5 text-xs mr-6 font-medium"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="text-success" data-icon="inline-start" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" />
+                <Copy data-icon="inline-start" />
                 <span>Copy JSON</span>
               </>
             )}
           </Button>
         </DialogHeader>
 
-        <div className="p-4 max-h-[500px] overflow-auto bg-muted/30 font-mono text-xs">
-          <pre className="text-foreground whitespace-pre-wrap break-all select-all">
+        <div className="max-h-[480px] overflow-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs">
+          <pre className="whitespace-pre-wrap break-all text-foreground select-all">
             {formattedJson}
           </pre>
         </div>
 
-        <DialogFooter className="p-3 border-t border-border bg-muted/20">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            className="h-7 text-xs"
-          >
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
         </DialogFooter>
@@ -98,4 +86,3 @@ export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
 };
 
 export default JsonViewerDialog;
-

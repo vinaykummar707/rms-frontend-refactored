@@ -1,0 +1,86 @@
+/* Theme 05: Ocean Blue
+ * Category: Professional | Mode: Light | Density: Balanced | Radius: 8px
+ */
+[data-theme="ocean-blue"] {
+    --background: #EFF6FC;
+    --foreground: #0C3456;
+    --card: #FFFFFF;
+    --card-foreground: #0C3456;
+    --popover: #FFFFFF;
+    --popover-foreground: #0C3456;
+
+    --primary: #0369A1;
+    --primary-foreground: #FFFFFF;
+    --secondary: #DBEAFE;
+    --secondary-foreground: #0C3456;
+    --muted: #E4EDF5;
+    --muted-foreground: #425F7A;
+    --accent: #BAE6FD;
+    --accent-foreground: #0C3456;
+    --destructive: #C81E1E;
+    --destructive-foreground: #FFFFFF;
+    --border: #CADCEB;
+    --input: #B4CDE2;
+    --ring: #0284C7;
+
+    --surface: #F7FBFE;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #E2EEF7;
+    --surface-tinted: #EBF5FD;
+    --surface-brand: #0C3456;
+    --surface-brand-foreground: #E0F2FE;
+    --surface-hover: #E0EFFA;
+    --surface-selected: #D2EBFC;
+    --surface-selected-foreground: #082945;
+    --surface-overlay: rgba(12, 52, 86, 0.28);
+
+    --brand: #0284C7;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #DBEAFE;
+    --brand-subtle-foreground: #075985;
+    --brand-emphasis: #075985;
+    --brand-emphasis-foreground: #FFFFFF;
+    --brand-border: #93C5FD;
+
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #E6F7F0;
+    --success-subtle-foreground: #065F46;
+    --warning: #B45309;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FEF5E6;
+    --warning-subtle-foreground: #92400E;
+    --info: #0F766E;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #CCFBF1;
+    --info-subtle-foreground: #115E59;
+    --destructive-subtle: #FDECEC;
+    --destructive-subtle-foreground: #991B1B;
+
+    --chart-1: #0369A1;
+    --chart-2: #0D9488;
+    --chart-3: #4F46E5;
+    --chart-4: #D97706;
+    --chart-5: #059669;
+
+    --sidebar: #0C3456;
+    --sidebar-foreground: #E0F2FE;
+    --sidebar-primary: #38BDF8;
+    --sidebar-primary-foreground: #082F49;
+    --sidebar-accent: #14446D;
+    --sidebar-accent-foreground: #F0F9FF;
+    --sidebar-border: #1C517D;
+    --sidebar-ring: #38BDF8;
+
+    --radius: 0.5rem;
+    --page-padding: 1.5rem;
+    --section-gap: 1.375rem;
+    --card-padding: 1rem;
+    --table-cell-y: 0.625rem;
+    --font-weight-heading: 650;
+    --letter-spacing-heading: -0.02em;
+    --transition-fast: 150ms;
+    --shadow-color: rgba(12, 52, 86, 0.08);
+    --shadow-surface: 0 1px 2px 0 rgba(12, 52, 86, 0.06), 0 3px 10px -2px rgba(12, 52, 86, 0.05);
+    --shadow-elevated: 0 4px 12px -2px rgba(12, 52, 86, 0.1), 0 12px 28px -6px rgba(12, 52, 86, 0.08);
+}

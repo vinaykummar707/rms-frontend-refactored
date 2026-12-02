@@ -72,25 +72,27 @@ export function PasswordViewerCell({ password, className }: PasswordViewerCellPr
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+          size="icon-xs"
+          className="shrink-0 text-muted-foreground hover:text-foreground"
           onClick={handleToggle}
+          aria-label={revealed ? "Hide password" : "Show password"}
           title={revealed ? "Hide password" : "Show password (auto-hides after 15s)"}
         >
-          {revealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+          {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
         </Button>
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+          size="icon-xs"
+          className="shrink-0 text-muted-foreground hover:text-foreground"
           onClick={handleCopy}
+          aria-label="Copy password"
           title="Copy password"
         >
           {copied ? (
-            <Check className="h-3 w-3 text-emerald-600" />
+            <Check className="size-3.5 text-success" />
           ) : (
-            <Copy className="h-3 w-3" />
+            <Copy className="size-3.5" />
           )}
         </Button>
       </div>

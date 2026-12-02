@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { cn } from "cn";
 import {
   Dialog,
   DialogContent,
@@ -10,13 +9,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import {
@@ -44,11 +46,9 @@ import {
   Pause,
   FileAudio,
   X,
-  Loader2,
   Save,
   Languages,
   Gauge,
-  AlertCircle,
   Pencil,
   FileText,
 } from "lucide-react";
@@ -384,8 +384,7 @@ export function PremadeAudioStudioDialog({
       }}
       disablePointerDismissal={true}
     >
-      <DialogContent className="sm:max-w-3xl p-5 max-h-[90vh] overflow-y-auto">
-        {/* Hidden file input strictly restricted to .mp3 and .wav */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <input
           type="file"
           ref={fileInputRef}
@@ -394,16 +393,16 @@ export function PremadeAudioStudioDialog({
           onChange={handleFileChange}
         />
 
-        <DialogHeader className="pb-2.5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              {isEdit ? <Pencil className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        <DialogHeader className="border-b border-border pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning">
+              {isEdit ? <Pencil className="size-4" /> : <Volume2 className="size-4" />}
             </div>
             <div>
-              <DialogTitle className="text-base font-bold">
+              <DialogTitle>
                 {isEdit ? "Edit Premade Audio" : "Generate or Upload Premade Audio"}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogDescription>
                 {isEdit
                   ? "Update reference identification, announcement speech text, or regenerate audio."
                   : "Synthesize public address announcements using Edge-TTS or upload pre-recorded audio."}
@@ -412,15 +411,14 @@ export function PremadeAudioStudioDialog({
           </div>
         </DialogHeader>
 
-        <div className="space-y-3.5 py-2.5">
-          {/* Reference Text (Title used for inventory identification & file naming) */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="ref-text" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-primary" />
+        <div className="space-y-4">
+          <Field data-invalid={Boolean(referenceTextError) || undefined}>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="ref-text" className="flex items-center gap-1.5">
+                <FileText className="size-3.5 text-primary" />
                 <span>Reference Title / Name *</span>
-              </Label>
-              <span className="text-[10px] text-muted-foreground">
+              </FieldLabel>
+              <span className="text-xs text-muted-foreground">
                 Used for table inventory record and file name
               </span>
             </div>
@@ -432,28 +430,19 @@ export function PremadeAudioStudioDialog({
                 if (referenceTextError) setReferenceTextError("");
               }}
               placeholder="e.g. Majestic Arrival Announcement or Route 335E Interchange"
-              className={cn(
-                "h-8 text-xs font-medium",
-                referenceTextError && "border-destructive focus-visible:ring-destructive/20"
-              )}
+              aria-invalid={Boolean(referenceTextError)}
               autoFocus
             />
-            {referenceTextError && (
-              <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1">
-                <AlertCircle className="h-3 w-3 shrink-0" />
-                <span>{referenceTextError}</span>
-              </p>
-            )}
-          </div>
+            {referenceTextError && <FieldError>{referenceTextError}</FieldError>}
+          </Field>
 
-          {/* Announcement Speech Text (Actual words synthesized into audio) */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="announce-text" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <Volume2 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+          <Field data-invalid={Boolean(announcementTextError) || undefined}>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="announce-text" className="flex items-center gap-1.5">
+                <Volume2 className="size-3.5 text-warning" />
                 <span>Announcement Speech Text (Spoken by Edge-TTS) *</span>
-              </Label>
-              <span className="text-[10px] text-muted-foreground">
+              </FieldLabel>
+              <span className="text-xs text-muted-foreground">
                 Actual speech text synthesized into audio
               </span>
             </div>
@@ -466,43 +455,34 @@ export function PremadeAudioStudioDialog({
                 if (announcementTextError) setAnnouncementTextError("");
               }}
               placeholder="e.g. Attention passengers, the next stop is Majestic Bus Station. Please alight towards the left."
-              className={cn(
-                "text-xs font-medium resize-none",
-                announcementTextError && "border-destructive focus-visible:ring-destructive/20"
-              )}
+              className="resize-none"
+              aria-invalid={Boolean(announcementTextError)}
             />
-            {announcementTextError && (
-              <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1">
-                <AlertCircle className="h-3 w-3 shrink-0" />
-                <span>{announcementTextError}</span>
-              </p>
-            )}
-          </div>
+            {announcementTextError && <FieldError>{announcementTextError}</FieldError>}
+          </Field>
 
-          {/* Edge-TTS Studio Configuration Box (Single Row) */}
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
-              <div className="h-6 w-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <Sparkles className="h-3.5 w-3.5" />
+          {/* Edge-TTS Studio Configuration Box */}
+          <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/5 p-3.5">
+            <div className="flex items-center gap-2 border-b border-warning/20 pb-2.5">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-warning/15 text-warning">
+                <Sparkles className="size-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-foreground">
+                <h4 className="text-xs font-semibold text-foreground">
                   Edge-TTS Speech Synthesis Engine
                 </h4>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Select dialect, neural voice gender, and transit pacing rate.
                 </p>
               </div>
             </div>
 
-            {/* Single Row Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 pt-0.5">
-              {/* Language Dropdown */}
-              <div className="flex-1 min-w-[170px] space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                  <Languages className="h-3 w-3" />
+            <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-end">
+              <Field className="min-w-[170px] flex-1">
+                <FieldLabel htmlFor="premade-tts-lang" className="flex items-center gap-1 text-xs">
+                  <Languages className="size-3" />
                   <span>Language</span>
-                </label>
+                </FieldLabel>
                 <Select
                   value={ttsLanguage}
                   onValueChange={(val) => {
@@ -510,63 +490,47 @@ export function PremadeAudioStudioDialog({
                   }}
                   items={languageItems}
                 >
-                  <SelectTrigger className="h-8 text-xs w-full">
+                  <SelectTrigger id="premade-tts-lang" className="w-full">
                     <SelectValue placeholder="Select Language" />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
-                    {INDIAN_LANGUAGES.map((lang) => (
-                      <SelectItem key={lang.code} value={lang.code}>
-                        <div className="flex items-center justify-between w-full gap-2">
-                          <span>{lang.name}</span>
-                          <span className="text-[10px] text-muted-foreground font-normal">
-                            {lang.nativeName}
-                          </span>
-                        </div>
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {INDIAN_LANGUAGES.map((lang) => (
+                        <SelectItem key={lang.code} value={lang.code}>
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span>{lang.name}</span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {lang.nativeName}
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
 
-              {/* Voice Gender Toggle */}
-              <div className="w-full sm:w-[110px] shrink-0 space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground">
-                  Voice Gender
-                </label>
-                <div className="flex items-center rounded-lg border border-border bg-background p-0.5 h-8">
-                  <button
-                    type="button"
-                    onClick={() => setTtsGender("female")}
-                    className={cn(
-                      "flex-1 text-xs py-1 rounded-md font-medium transition-all",
-                      ttsGender === "female"
-                        ? "bg-primary text-primary-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Female
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTtsGender("male")}
-                    className={cn(
-                      "flex-1 text-xs py-1 rounded-md font-medium transition-all",
-                      ttsGender === "male"
-                        ? "bg-primary text-primary-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Male
-                  </button>
-                </div>
-              </div>
+              <Field className="w-full shrink-0 sm:w-auto">
+                <FieldLabel className="text-xs">Voice Gender</FieldLabel>
+                <ToggleGroup
+                  variant="outline"
+                  value={[ttsGender]}
+                  onValueChange={(vals) => {
+                    const next = vals[0];
+                    if (next === "female" || next === "male") setTtsGender(next);
+                  }}
+                  aria-label="Voice gender"
+                >
+                  <ToggleGroupItem value="female">Female</ToggleGroupItem>
+                  <ToggleGroupItem value="male">Male</ToggleGroupItem>
+                </ToggleGroup>
+              </Field>
 
-              {/* Speed / Pacing */}
-              <div className="w-full sm:w-[130px] shrink-0 space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                  <Gauge className="h-3 w-3" />
+              <Field className="w-full shrink-0 sm:w-[130px]">
+                <FieldLabel htmlFor="premade-tts-speed" className="flex items-center gap-1 text-xs">
+                  <Gauge className="size-3" />
                   <span>Speed</span>
-                </label>
+                </FieldLabel>
                 <Select
                   value={ttsRate}
                   onValueChange={(val) => {
@@ -574,81 +538,74 @@ export function PremadeAudioStudioDialog({
                   }}
                   items={speedItems}
                 >
-                  <SelectTrigger className="h-8 text-xs w-full">
+                  <SelectTrigger id="premade-tts-speed" className="w-full">
                     <SelectValue placeholder="Select Speed" />
                   </SelectTrigger>
                   <SelectContent>
-                    {speedItems.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>
-                        {s.label}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {speedItems.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
 
-              {/* Generate Button */}
-              <div className="shrink-0 space-y-1">
-                <span className="text-[11px] font-semibold invisible hidden sm:block">
-                  Action
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleGenerate}
-                  disabled={isSynthesizing}
-                  className="h-8 text-xs gap-1.5 font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs px-3 w-full sm:w-auto"
-                >
-                  {isSynthesizing ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Synthesizing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Generate</span>
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                onClick={handleGenerate}
+                disabled={isSynthesizing}
+                className="w-full shrink-0 sm:w-auto"
+              >
+                {isSynthesizing ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    <span>Synthesizing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles data-icon="inline-start" />
+                    <span>Generate</span>
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 
-          {/* Case 1: Newly Generated or Selected File */}
           {selectedFile && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-2.5 flex items-center justify-between gap-2 shadow-2xs animate-in fade-in-50">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/5 p-3">
               <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="h-8 w-8 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <FileAudio className="h-4 w-4" />
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success/15 text-success">
+                  <FileAudio className="size-4" />
                 </div>
                 <div className="truncate">
-                  <span className="text-xs font-medium text-foreground truncate block">
+                  <span className="block truncate text-xs font-medium text-foreground">
                     {selectedFile.name}
                   </span>
-                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xs text-success tabular-nums">
                     {formatFileSize(selectedFile.size)} • Ready to save
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {previewUrl && (
                   <Button
                     type="button"
                     size="sm"
                     variant={isPlayingAudio ? "default" : "outline"}
-                    className="h-8 text-xs px-2.5 gap-1.5 font-medium"
                     onClick={() => togglePlayAudio(previewUrl)}
                   >
                     {isPlayingAudio ? (
                       <>
-                        <Pause className="h-3.5 w-3.5" />
+                        <Pause data-icon="inline-start" />
                         <span>Stop</span>
                       </>
                     ) : (
                       <>
-                        <Play className="h-3.5 w-3.5" />
+                        <Play data-icon="inline-start" />
                         <span>Preview</span>
                       </>
                     )}
@@ -657,9 +614,10 @@ export function PremadeAudioStudioDialog({
 
                 <Button
                   type="button"
-                  size="sm"
+                  size="icon-sm"
                   variant="ghost"
-                  className="h-8 text-xs px-2 text-muted-foreground hover:text-destructive"
+                  className="text-muted-foreground hover:text-destructive"
+                  aria-label="Remove selection"
                   title="Remove selection"
                   onClick={() => {
                     if (audioPlayerRef.current) audioPlayerRef.current.pause();
@@ -668,84 +626,80 @@ export function PremadeAudioStudioDialog({
                     if (fileInputRef.current) fileInputRef.current.value = "";
                   }}
                 >
-                  <X className="h-4 w-4" />
+                  <X className="size-4" />
                 </Button>
               </div>
             </div>
           )}
 
-          {/* Case 2: Existing Audio in Edit Mode (if no new file generated yet) */}
           {isEdit && audio && !selectedFile && (
-            <div className="rounded-lg border border-border bg-card p-2.5 flex items-center justify-between gap-2 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
               <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="h-8 w-8 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <FileAudio className="h-4 w-4" />
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-info/15 text-info">
+                  <FileAudio className="size-4" />
                 </div>
                 <div className="truncate">
-                  <span className="text-xs font-medium text-foreground truncate block">
+                  <span className="block truncate text-xs font-medium text-foreground">
                     {displayExistingFileName}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {formatFileSize(audio.file_size)} • Current saved announcement audio
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isPlayingAudio ? "default" : "outline"}
-                  className="h-8 text-xs px-2.5 gap-1.5 font-medium"
-                  onClick={() => togglePlayAudio(audio.url)}
-                >
-                  {isPlayingAudio ? (
-                    <>
-                      <Pause className="h-3.5 w-3.5" />
-                      <span>Stop</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3.5 w-3.5" />
-                      <span>Play</span>
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={isPlayingAudio ? "default" : "outline"}
+                onClick={() => togglePlayAudio(audio.url)}
+              >
+                {isPlayingAudio ? (
+                  <>
+                    <Pause data-icon="inline-start" />
+                    <span>Stop</span>
+                  </>
+                ) : (
+                  <>
+                    <Play data-icon="inline-start" />
+                    <span>Play</span>
+                  </>
+                )}
+              </Button>
             </div>
           )}
 
-          {/* Upload Custom Audio Bar */}
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-border/50">
+          <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
             <div className="flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs gap-1.5 font-medium shadow-2xs"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload data-icon="inline-start" />
                 <span>Upload Custom Audio (.mp3, .wav)</span>
               </Button>
-              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+              <span className="hidden text-xs text-muted-foreground sm:inline">
                 Max 20MB. Audio file is stored in public inventory.
               </span>
             </div>
           </div>
 
-          {generalError && (
-            <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-              <AlertCircle className="h-3 w-3 shrink-0" />
-              <span>{generalError}</span>
-            </p>
-          )}
+          {generalError && <FieldError>{generalError}</FieldError>}
         </div>
 
-        <DialogFooter className="pt-3 border-t border-border flex items-center justify-end sm:justify-end">
+        <DialogFooter>
           <Button
             type="button"
-            size="sm"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving || isSynthesizing || isCheckingDuplicate}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
             onClick={handleSave}
             disabled={
               isSaving ||
@@ -754,21 +708,20 @@ export function PremadeAudioStudioDialog({
               (!isEdit && !selectedFile) ||
               !referenceText.trim()
             }
-            className="text-xs font-semibold gap-1.5 shadow-xs"
           >
             {isCheckingDuplicate ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Spinner data-icon="inline-start" />
                 <span>Checking Duplicates...</span>
               </>
             ) : isSaving ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Spinner data-icon="inline-start" />
                 <span>Saving...</span>
               </>
             ) : (
               <>
-                <Save className="h-3.5 w-3.5" />
+                <Save data-icon="inline-start" />
                 <span>{isEdit ? "Save Changes" : "Save to Audio Inventory"}</span>
               </>
             )}

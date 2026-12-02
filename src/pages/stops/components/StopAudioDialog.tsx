@@ -94,52 +94,54 @@ export function StopAudioDialog({
       }}
       disablePointerDismissal={true}
     >
-      <DialogContent className="sm:max-w-3xl p-5 max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="pb-2.5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Volume2 className="h-4 w-4" />
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader className="border-b border-border pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-warning/15 text-warning">
+              <Volume2 className="size-4" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold">
-                Audio Announcement — {stop.name}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogTitle>Audio Announcement — {stop.name}</DialogTitle>
+              <DialogDescription>
                 Configure and generate on-demand public address audio using Microsoft Edge-TTS or upload a custom file.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="py-2.5">
-          <StopAudioStudio
-            stopName={stop.name || ""}
-            existingAudio={existingAudio}
-            selectedAudioFile={selectedAudioFile}
-            onSelectAudioFile={setSelectedAudioFile}
-            markedDeleteExistingAudio={markedDeleteExistingAudio}
-            onSetMarkedDeleteExistingAudio={setMarkedDeleteExistingAudio}
-            audioFileError={audioFileError}
-            onSetAudioFileError={setAudioFileError}
-          />
-        </div>
+        <StopAudioStudio
+          stopName={stop.name || ""}
+          existingAudio={existingAudio}
+          selectedAudioFile={selectedAudioFile}
+          onSelectAudioFile={setSelectedAudioFile}
+          markedDeleteExistingAudio={markedDeleteExistingAudio}
+          onSetMarkedDeleteExistingAudio={setMarkedDeleteExistingAudio}
+          audioFileError={audioFileError}
+          onSetAudioFileError={setAudioFileError}
+        />
 
-        <DialogFooter className="pt-3 border-t border-border flex items-center justify-end sm:justify-end">
+        <DialogFooter>
           <Button
             type="button"
-            size="sm"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
             onClick={handleSave}
             disabled={isSaving || (!selectedAudioFile && !markedDeleteExistingAudio)}
-            className="text-xs font-semibold gap-1.5 shadow-xs"
           >
             {isSaving ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="animate-spin" data-icon="inline-start" />
                 <span>Saving Announcement...</span>
               </>
             ) : (
               <>
-                <Save className="h-3.5 w-3.5" />
+                <Save data-icon="inline-start" />
                 <span>Save Announcement</span>
               </>
             )}

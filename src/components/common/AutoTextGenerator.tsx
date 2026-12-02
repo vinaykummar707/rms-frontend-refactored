@@ -299,7 +299,7 @@ export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
     <div className="flex flex-col max-h-[360px] overflow-y-auto divide-y divide-border/40 pr-1">
       {loading && (
         <div className="px-3 py-2 text-xs text-muted-foreground flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+          <span className="h-2 w-2 rounded-full bg-warning animate-pulse" />
           Transliterating suggestions...
         </div>
       )}

@@ -10,8 +10,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { StopAudioStudio } from "./StopAudioStudio";
 import { checkStopNameDuplicate } from "@/features/stops/services/stopService";
 import type { IStopWithAudio, IStopCreate, IStopUpdate, IStopAudio } from "@/shared/types/stop";
@@ -19,8 +20,6 @@ import {
   MapPin,
   Compass,
   Volume2,
-  AlertCircle,
-  Loader2,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -30,12 +29,7 @@ import {
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 interface StopDialogProps {
@@ -315,17 +309,15 @@ export function StopDialog({
       }}
       disablePointerDismissal={true}
     >
-      <DialogContent className="sm:max-w-3xl p-5 max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="pb-3 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-              {isEdit ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader className="border-b border-border pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              {isEdit ? <Pencil className="size-4" /> : <Plus className="size-4" />}
             </div>
             <div>
-              <DialogTitle className="text-base font-bold">
-                {isEdit ? "Edit Transit Stop" : "Add Transit Stop"}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogTitle>{isEdit ? "Edit Transit Stop" : "Add Transit Stop"}</DialogTitle>
+              <DialogDescription>
                 {isEdit
                   ? "Modify stop coordinates, operational status, and announcement audio."
                   : "Provision a new transit stop with coordinate waypoints and public address audio."}
@@ -333,8 +325,12 @@ export function StopDialog({
             </div>
           </div>
 
-          {/* Stepper Wizard Bar */}
-          <div className={cn("grid gap-2 pt-3", canManageAudio ? "grid-cols-2" : "grid-cols-1")}>
+          <div
+            className={cn(
+              "grid gap-2 pt-3",
+              canManageAudio ? "grid-cols-2" : "grid-cols-1"
+            )}
+          >
             {steps.map((step) => {
               const Icon = step.icon;
               const isPassed = step.num < currentStep;
@@ -343,19 +339,19 @@ export function StopDialog({
                 <div
                   key={step.num}
                   className={cn(
-                    "flex flex-col items-center gap-1 pb-1.5 border-b-2 text-center transition-all",
+                    "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
                     isCurrent
-                      ? "border-primary text-primary font-semibold"
+                      ? "border-primary font-semibold text-primary"
                       : isPassed
-                      ? "border-emerald-600 text-emerald-600"
-                      : "border-border text-muted-foreground opacity-60"
+                        ? "border-success text-success"
+                        : "border-border text-muted-foreground opacity-70"
                   )}
                 >
                   <div className="flex items-center gap-1.5 text-xs">
                     {isPassed ? (
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
+                      <Check className="size-3.5 stroke-[3]" />
                     ) : (
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="size-3.5" />
                     )}
                     <span>
                       Step {step.num}: {step.title}
@@ -367,15 +363,11 @@ export function StopDialog({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {/* Step 1: Stop Information & Coordinates */}
+        <form onSubmit={handleSubmit} className="space-y-4">
           {currentStep === 1 && (
             <div className="space-y-4">
-              {/* Stop Name */}
-              <div className="space-y-1.5">
-                <Label htmlFor="stop-name" className="text-xs font-semibold">
-                  Stop Name *
-                </Label>
+              <Field data-invalid={Boolean(formNameError) || undefined}>
+                <FieldLabel htmlFor="stop-name">Stop Name *</FieldLabel>
                 <Input
                   id="stop-name"
                   value={formName}
@@ -384,35 +376,28 @@ export function StopDialog({
                     if (formNameError) setFormNameError("");
                   }}
                   placeholder="e.g. Majestic Bus Station"
-                  className={cn(
-                    "h-9 text-xs",
-                    formNameError && "border-destructive focus-visible:ring-destructive/20"
-                  )}
+                  aria-invalid={Boolean(formNameError)}
                   autoFocus
                 />
                 <FieldErrorText message={formNameError} />
-              </div>
+              </Field>
 
-              {/* Directional GPS Coordinates */}
-              <div className="rounded-lg border border-border/80 p-3 bg-muted/20 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <Compass className="h-4 w-4 text-primary shrink-0" />
+              <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3.5">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Compass className="size-4 shrink-0 text-primary" />
                   <span>Directional GPS Coordinates</span>
-                  <span className="text-[10px] font-normal text-muted-foreground ml-auto">
+                  <span className="ml-auto text-xs font-normal text-muted-foreground">
                     Numbers only (e.g. 90.2112, 12.971598)
                   </span>
                 </div>
 
-                {/* Upward Direction */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="space-y-2">
+                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Upward Direction
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <Label htmlFor="up-lat" className="text-[11px] font-semibold text-foreground">
-                        Up Latitude *
-                      </Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(upLatError) || undefined}>
+                      <FieldLabel htmlFor="up-lat">Up Latitude *</FieldLabel>
                       <Input
                         id="up-lat"
                         value={upLat}
@@ -423,17 +408,13 @@ export function StopDialog({
                           if (!upLat.trim()) setUpLatError("Up Latitude is required.");
                         }}
                         placeholder="e.g. 12.971598 or 90.2112"
-                        className={cn(
-                          "h-8 text-xs font-mono mt-0.5",
-                          upLatError && "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        className="font-mono"
+                        aria-invalid={Boolean(upLatError)}
                       />
                       <FieldErrorText message={upLatError} />
-                    </div>
-                    <div>
-                      <Label htmlFor="up-lon" className="text-[11px] font-semibold text-foreground">
-                        Up Longitude *
-                      </Label>
+                    </Field>
+                    <Field data-invalid={Boolean(upLonError) || undefined}>
+                      <FieldLabel htmlFor="up-lon">Up Longitude *</FieldLabel>
                       <Input
                         id="up-lon"
                         value={upLon}
@@ -444,26 +425,21 @@ export function StopDialog({
                           if (!upLon.trim()) setUpLonError("Up Longitude is required.");
                         }}
                         placeholder="e.g. 77.594566"
-                        className={cn(
-                          "h-8 text-xs font-mono mt-0.5",
-                          upLonError && "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        className="font-mono"
+                        aria-invalid={Boolean(upLonError)}
                       />
                       <FieldErrorText message={upLonError} />
-                    </div>
+                    </Field>
                   </div>
                 </div>
 
-                {/* Downward Direction */}
-                <div className="space-y-1.5 pt-1 border-t border-border/60">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="space-y-2 border-t border-border/60 pt-2">
+                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Downward Direction (Return)
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <Label htmlFor="down-lat" className="text-[11px] font-semibold text-foreground">
-                        Down Latitude *
-                      </Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(downLatError) || undefined}>
+                      <FieldLabel htmlFor="down-lat">Down Latitude *</FieldLabel>
                       <Input
                         id="down-lat"
                         value={downLat}
@@ -474,17 +450,13 @@ export function StopDialog({
                           if (!downLat.trim()) setDownLatError("Down Latitude is required.");
                         }}
                         placeholder="e.g. 12.971650 or 90.2112"
-                        className={cn(
-                          "h-8 text-xs font-mono mt-0.5",
-                          downLatError && "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        className="font-mono"
+                        aria-invalid={Boolean(downLatError)}
                       />
                       <FieldErrorText message={downLatError} />
-                    </div>
-                    <div>
-                      <Label htmlFor="down-lon" className="text-[11px] font-semibold text-foreground">
-                        Down Longitude *
-                      </Label>
+                    </Field>
+                    <Field data-invalid={Boolean(downLonError) || undefined}>
+                      <FieldLabel htmlFor="down-lon">Down Longitude *</FieldLabel>
                       <Input
                         id="down-lon"
                         value={downLon}
@@ -495,35 +467,32 @@ export function StopDialog({
                           if (!downLon.trim()) setDownLonError("Down Longitude is required.");
                         }}
                         placeholder="e.g. 77.594610"
-                        className={cn(
-                          "h-8 text-xs font-mono mt-0.5",
-                          downLonError && "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        className="font-mono"
+                        aria-invalid={Boolean(downLonError)}
                       />
                       <FieldErrorText message={downLonError} />
-                    </div>
+                    </Field>
                   </div>
                 </div>
               </div>
 
-              {/* Active Switch */}
-              <div className="flex items-center justify-between rounded-lg border border-border/80 p-3">
+              <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-semibold">Active Status</Label>
-                  <p className="text-[11px] text-muted-foreground">
+                  <FieldLabel htmlFor="stop-active-switch">Active Status</FieldLabel>
+                  <p className="text-xs text-muted-foreground">
                     Enable or disable this stop for route scheduling and destination displays.
                   </p>
                 </div>
                 <Switch
+                  id="stop-active-switch"
                   checked={formActive}
                   onCheckedChange={setFormActive}
-                  className="data-checked:bg-emerald-600"
+                  className="data-checked:bg-success"
                 />
               </div>
             </div>
           )}
 
-          {/* Step 2: Public Address Audio */}
           {currentStep === 2 && (
             <StopAudioStudio
               stopName={formName}
@@ -537,51 +506,51 @@ export function StopDialog({
             />
           )}
 
-          {/* Stepper Footer Buttons */}
           {currentStep === 1 ? (
-            <DialogFooter className="flex items-center justify-end sm:justify-end pt-4 border-t border-border">
+            <DialogFooter>
               <Button
                 type="button"
-                size="sm"
+                variant="outline"
+                onClick={handleClose}
+                disabled={isSubmitting || isCheckingStep}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
                 onClick={handleNext}
                 disabled={isSubmitting || isCheckingStep}
-                className="text-xs font-semibold gap-1"
               >
                 {isCheckingStep ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                     <span>Checking...</span>
                   </>
                 ) : (
                   <>
-                    <span>{canManageAudio ? "Continue" : isEdit ? "Save Changes" : "Create Stop"}</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <span>
+                      {canManageAudio ? "Continue" : isEdit ? "Save Changes" : "Create Stop"}
+                    </span>
+                    <ChevronRight data-icon="inline-end" />
                   </>
                 )}
               </Button>
             </DialogFooter>
           ) : (
-            <DialogFooter className="flex items-center justify-between sm:justify-between pt-4 border-t border-border">
+            <DialogFooter className="sm:items-center sm:justify-between">
               <Button
                 type="button"
-                variant="default"
-                size="sm"
+                variant="outline"
                 onClick={handleBack}
                 disabled={isSubmitting}
-                className="text-xs font-semibold gap-1"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft data-icon="inline-start" />
                 <span>Back</span>
               </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isSubmitting}
-                className="text-xs font-semibold gap-1.5"
-              >
+              <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                     <span>Saving...</span>
                   </>
                 ) : (

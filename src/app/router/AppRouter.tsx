@@ -1,4 +1,14 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, Link } from "react-router-dom";
+import { FileQuestion } from "lucide-react";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
 import { AuthGuard } from "../guards/AuthGuard";
 import { PublicGuard } from "../guards/PublicGuard";
 import { RoleGuard } from "../guards/RoleGuard";
@@ -310,17 +320,23 @@ export function AppRouter() {
       <Route
         path="*"
         element={
-          <div className="flex min-h-screen flex-col items-center justify-center p-6 text-center">
-            <h1 className="text-3xl font-bold">404 - Page Not Found</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              The requested route does not exist.
-            </p>
-            <a
-              href={ROUTES.HOME}
-              className="mt-4 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-            >
-              Return Home
-            </a>
+          <div className="flex min-h-screen items-center justify-center bg-background p-6">
+            <Empty className="max-w-md border border-dashed bg-muted/15 py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FileQuestion className="size-5 text-muted-foreground" />
+                </EmptyMedia>
+                <EmptyTitle className="text-xl">404 - Page Not Found</EmptyTitle>
+                <EmptyDescription>
+                  The requested route does not exist.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button render={<Link to={ROUTES.HOME} />} nativeButton={false}>
+                  Return Home
+                </Button>
+              </EmptyContent>
+            </Empty>
           </div>
         }
       />

@@ -14,16 +14,13 @@ import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IRoute } from "@/shared/types/route";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { RouteTable } from "@/pages/routes/components/RouteTable";
 import { MixedVersionExportDialog } from "@/pages/routes/components/MixedVersionExportDialog";
 import {
@@ -39,10 +36,14 @@ import {
   Trash2,
   Search,
   User as UserIcon,
-  AlertTriangle,
-  Loader2,
   X,
 } from "lucide-react";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 
 export function RegularRoutesPage() {
   const navigate = useNavigate();
@@ -392,278 +393,215 @@ export function RegularRoutesPage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <Navigation className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            {isRegular ? "My Routes" : "Regular Customer Routes"}
-          </h1>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {isRegular
+    <PageContainer>
+      <PageHeader
+        title={isRegular ? "My Routes" : "Regular Customer Routes"}
+        icon={<Navigation />}
+        count={filteredRoutes.length}
+        description={
+          isRegular
             ? "Create and manage your standalone custom transit routes."
-            : "View and manage standalone transit routes created by regular customers across the platform."}
-        </p>
-      </div>
+            : "View and manage standalone transit routes created by regular customers across the platform."
+        }
+        actions={
+          <>
+            {canWifiTransfer && <WifiTransferStatusBadge />}
 
-      {/* Action Toolbar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        {/* Search Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl flex-wrap">
-          {/* Main Search */}
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search route number, terminal, stop..."
-              className="pl-9 pr-8 h-9 text-xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Admin Created By Search */}
-          {!isRegular && (
-            <div className="relative w-full sm:w-[220px]">
-              <UserIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                value={createdBySearch}
-                onChange={(e) => setCreatedBySearch(e.target.value)}
-                placeholder="Search creator email..."
-                className="pl-9 pr-8 h-9 text-xs"
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
               />
-              {createdBySearch && (
-                <button
-                  type="button"
+              Refresh
+            </Button>
+
+            {canManage && canV1 && (
+              <Button
+                variant={canV2 ? "soft" : "default"}
+                size="sm"
+                onClick={handleAddV1Route}
+              >
+                <Plus data-icon="inline-start" />
+                {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
+              </Button>
+            )}
+
+            {canManage && canV2 && (
+              <Button size="sm" onClick={handleAddV2Route}>
+                <Plus data-icon="inline-start" />
+                {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
+              </Button>
+            )}
+
+            {selectedRouteIds.length > 0 && (
+              <>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={handleExportSelectedRoutes}
+                  disabled={isExporting}
+                >
+                  {isExporting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Download data-icon="inline-start" />
+                  )}
+                  <span className="tabular-nums">Export ({selectedRouteIds.length})</span>
+                </Button>
+
+                {canManage && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setIsBulkDeleteOpen(true)}
+                  >
+                    <Trash2 data-icon="inline-start" />
+                    <span className="tabular-nums">
+                      Delete ({selectedRouteIds.length})
+                    </span>
+                  </Button>
+                )}
+              </>
+            )}
+          </>
+        }
+      />
+
+      {/* Search Controls */}
+      <div className="flex flex-col items-stretch gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center">
+        <SearchInput
+          containerClassName="min-w-[240px] flex-1"
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search route number, terminal, stop..."
+        />
+
+        {!isRegular && (
+          <InputGroup className="w-full sm:w-[230px]">
+            <InputGroupAddon align="inline-start">
+              <UserIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={createdBySearch}
+              onChange={(e) => setCreatedBySearch(e.target.value)}
+              placeholder="Search creator email..."
+            />
+            {createdBySearch && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  variant="ghost"
                   onClick={() => setCreatedBySearch("")}
-                  className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
                   aria-label="Clear creator search"
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {canWifiTransfer && <WifiTransferStatusBadge />}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-            />
-            <span>Refresh</span>
-          </Button>
-
-          {canManage && canV1 && (
-            <Button
-              variant={canV2 ? "outline" : "default"}
-              size="sm"
-              onClick={handleAddV1Route}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>
-                {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
-              </span>
-            </Button>
-          )}
-
-          {canManage && canV2 && (
-            <Button
-              size="sm"
-              onClick={handleAddV2Route}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>
-                {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
-              </span>
-            </Button>
-          )}
-
-          {selectedRouteIds.length > 0 && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportSelectedRoutes}
-                disabled={isExporting}
-                className="h-9 gap-1.5 text-xs font-medium"
-              >
-                {isExporting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5 text-primary" />
-                )}
-                <span>Export ({selectedRouteIds.length})</span>
-              </Button>
-
-              {canManage && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setIsBulkDeleteOpen(true)}
-                  className="h-9 gap-1.5 text-xs font-semibold"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Delete ({selectedRouteIds.length})</span>
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+                  <X className="size-3.5" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
+        )}
       </div>
 
       {/* Meta Bar: Record Count & Version Pills */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground pt-1">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col justify-between gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3 tabular-nums">
           <span>
             Showing <strong className="text-foreground">{filteredRoutes.length}</strong> of{" "}
             <strong className="text-foreground">{rawRoutes.length}</strong> records
           </span>
 
           {selectedRouteIds.length > 0 && (
-            <Badge variant="secondary" className="text-[11px] h-5 font-medium">
+            <Badge variant="secondary" className="tabular-nums">
               {selectedRouteIds.length} selected
             </Badge>
           )}
         </div>
 
-        {/* Dual User / Super Admin Version Segmented Pills */}
         {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
-          <div className="inline-flex items-center rounded-lg bg-muted p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setVersionFilter("all")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "all"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            value={[versionFilter]}
+            onValueChange={(vals) => {
+              const next = vals[0];
+              if (next === "all" || next === "v1" || next === "v2") {
+                setVersionFilter(next);
+              }
+            }}
+            aria-label="Filter routes by version"
+          >
+            <ToggleGroupItem value="all" className="tabular-nums">
               All ({rawRoutes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setVersionFilter("v1")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "v1"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="v1" className="tabular-nums">
               V1 ({v1Count})
-            </button>
-            <button
-              type="button"
-              onClick={() => setVersionFilter("v2")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "v2"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="v2" className="tabular-nums">
               V2 ({v2Count})
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
       </div>
 
       {/* Content Area */}
       {rawRoutes.length === 0 && !isRoutesLoading ? (
-        /* Empty Routes State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Navigation className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Routes Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {isRegular
+        <EmptyState
+          icon={<Navigation className="size-5 text-muted-foreground" />}
+          title="No Routes Found"
+          description={
+            isRegular
               ? "You haven't created any standalone routes yet. Get started by creating your first route."
-              : "No regular customer routes have been created on the system yet."}
-          </p>
-          {canManage && (
-            <div className="flex items-center gap-2 mt-4">
-              {canV1 && (
-                <Button
-                  size="sm"
-                  variant={canV2 ? "outline" : "default"}
-                  onClick={handleAddV1Route}
-                  className="text-xs font-semibold gap-1.5 shadow-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
+              : "No regular customer routes have been created on the system yet."
+          }
+          action={
+            canManage ? (
+              <div className="flex items-center gap-2">
+                {canV1 && (
+                  <Button
+                    size="sm"
+                    variant={canV2 ? "outline" : "default"}
+                    onClick={handleAddV1Route}
+                  >
+                    <Plus data-icon="inline-start" />
                     {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
-                  </span>
-                </Button>
-              )}
-              {canV2 && (
-                <Button
-                  size="sm"
-                  onClick={handleAddV2Route}
-                  className="text-xs font-semibold gap-1.5 shadow-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
+                  </Button>
+                )}
+                {canV2 && (
+                  <Button size="sm" onClick={handleAddV2Route}>
+                    <Plus data-icon="inline-start" />
                     {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
-                  </span>
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+                  </Button>
+                )}
+              </div>
+            ) : undefined
+          }
+        />
       ) : filteredRoutes.length === 0 && !isRoutesLoading ? (
-        /* No Matching Search Results */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Search className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Matching Routes
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            No routes matched "{[searchTerm, createdBySearch].filter(Boolean).join(" / ")}".
-            Try searching for a different keyword or reset the filter.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSearchTerm("");
-              setCreatedBySearch("");
-            }}
-            className="mt-4 text-xs"
-          >
-            Clear Search
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Search className="size-5 text-muted-foreground" />}
+          title="No Matching Routes"
+          description={`No routes matched "${[searchTerm, createdBySearch]
+            .filter(Boolean)
+            .join(" / ")}". Try searching for a different keyword or reset the filter.`}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchTerm("");
+                setCreatedBySearch("");
+              }}
+            >
+              Clear Search
+            </Button>
+          }
+        />
       ) : (
-        /* Routes Table */
         <RouteTable
           routes={filteredRoutes}
           selectedRouteIds={selectedRouteIds}
@@ -679,110 +617,48 @@ export function RegularRoutesPage() {
         />
       )}
 
-      {/* Delete Single Route Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingRoute)}
         onOpenChange={(open) => !open && setDeletingRoute(null)}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Route
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                This action cannot be undone. Are you sure you want to permanently delete route{" "}
-                <strong className="text-foreground">
-                  "{deletingRoute?.route_number}"
-                </strong>
-                ?
-              </span>
-            </DialogDescription>
-          </DialogHeader>
+        tone="destructive"
+        title="Delete Route"
+        description={
+          <>
+            This action cannot be undone. Are you sure you want to permanently delete route{" "}
+            <strong className="text-foreground">"{deletingRoute?.route_number}"</strong>?
+          </>
+        }
+        confirmLabel="Delete Route"
+        loading={isDeletingSingle}
+        onConfirm={handleConfirmDeleteRoute}
+      />
 
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmDeleteRoute}
-              disabled={isDeletingSingle}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeletingSingle ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Route
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmAlertDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        tone="destructive"
+        title="Delete Selected Routes"
+        description={
+          <>
+            This action cannot be undone. Are you sure you want to permanently delete{" "}
+            <strong className="text-foreground">
+              {selectedRouteIds.length} selected route(s)
+            </strong>
+            ?
+          </>
+        }
+        confirmLabel={`Delete (${selectedRouteIds.length}) Routes`}
+        loading={isDeletingBulk}
+        onConfirm={handleConfirmBulkDelete}
+      />
 
-      {/* Delete Multiple Routes Dialog */}
-      <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Selected Routes
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                This action cannot be undone. Are you sure you want to permanently delete{" "}
-                <strong className="text-foreground">
-                  {selectedRouteIds.length} selected route(s)
-                </strong>
-                ?
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmBulkDelete}
-              disabled={isDeletingBulk}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeletingBulk ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete ({selectedRouteIds.length}) Routes
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Mixed Version Export Conflict Dialog */}
       <MixedVersionExportDialog
         open={isMixedVersionDialogOpen}
         onOpenChange={setIsMixedVersionDialogOpen}
       />
 
-      {/* Signboard Wi-Fi Transfer Dialog */}
       {canWifiTransfer && <WifiTransferDialog />}
-    </div>
+    </PageContainer>
   );
 }
 

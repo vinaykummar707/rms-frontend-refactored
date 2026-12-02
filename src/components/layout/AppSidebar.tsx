@@ -5,6 +5,7 @@ import type { NavGroupKey } from "@/core/access/types";
 import {
   Sidebar,
   SidebarHeader,
+  SidebarFooter,
   SidebarContent,
   SidebarGroup,
   SidebarGroupLabel,
@@ -20,6 +21,7 @@ import {
   Box,
   Warehouse,
   Bus,
+  BusFront,
   Route,
   Users,
   MapPin,
@@ -95,20 +97,21 @@ export function AppSidebar() {
   })).filter((section) => section.items.length > 0);
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-border">
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       {/* Brand Header */}
-      <SidebarHeader className="border-b h-14 border-sidebar-border px-3.5 py-3">
+      <SidebarHeader className="h-14 border-b border-sidebar-border/80 px-3 py-2.5 justify-center">
         <Link
           to="/home"
-          className="flex items-center gap-3 transition-opacity hover:opacity-90"
+          className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
-          <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden">
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-sm tracking-tight text-foreground">
-                Navitronix RMS
-              </span>
-            </div>
-            <span className="text-[10px] text-muted-foreground truncate">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40">
+            <BusFront className="size-4.5 stroke-[2.2]" />
+          </div>
+          <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-sm font-bold tracking-tight text-sidebar-foreground">
+              Navitronix RMS
+            </span>
+            <span className="truncate text-xs text-sidebar-foreground/70">
               {isRegularCustomer ? "Enterprise Portal" : "STU Transit Hub"}
             </span>
           </div>
@@ -116,16 +119,16 @@ export function AppSidebar() {
       </SidebarHeader>
 
       {/* Nav Content Groups driven directly by Central Access Registry */}
-      <SidebarContent className="gap-2 px-2 py-3">
+      <SidebarContent className="gap-3 px-2 py-3">
         {visibleSections.map((section) => (
           <SidebarGroup key={section.key} className="p-0">
             {section.title && (
-              <SidebarGroupLabel className="text-[10px] font-semibold text-muted-foreground/80 tracking-wider uppercase px-2 mb-0.5">
+              <SidebarGroupLabel className="mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/55 uppercase">
                 {section.title}
               </SidebarGroupLabel>
             )}
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {section.items.map((item) => {
                   const isActive =
                     location.pathname === item.fullPath ||
@@ -137,11 +140,7 @@ export function AppSidebar() {
                         render={<Link to={item.fullPath} />}
                         isActive={isActive}
                         tooltip={item.displayTitle}
-                        className={`h-8.5 gap-2.5 rounded-lg px-2.5 transition-colors cursor-pointer select-none ${
-                          isActive
-                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                        }`}
+                        className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground/85 transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
                       >
                         <Icon className="shrink-0" />
                         <span className="truncate">{item.displayTitle}</span>
@@ -154,6 +153,13 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border/80 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
+        <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent/70 px-2.5 py-2 text-xs text-sidebar-foreground/80">
+          <span className="size-2 shrink-0 rounded-full bg-sidebar-primary" />
+          <span className="truncate font-medium">PIS / PAS Control Suite</span>
+        </div>
+      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>

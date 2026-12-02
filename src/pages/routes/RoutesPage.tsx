@@ -20,23 +20,21 @@ import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
 import type { IRoute } from "@/shared/types/route";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { RouteTable } from "./components/RouteTable";
 import { MixedVersionExportDialog } from "./components/MixedVersionExportDialog";
 import {
@@ -53,10 +51,6 @@ import {
   Warehouse,
   Building2,
   Box,
-  AlertTriangle,
-  Loader2,
-  X,
-  Search,
 } from "lucide-react";
 import { Field, FieldLabel } from "@/components/ui/field";
 
@@ -586,393 +580,288 @@ export function RoutesPage() {
   // ─── Render Layout ──────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <RouteIcon className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            Routes
-          </h1>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage transit routes, display configurations, and fleet exports for{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>
-          {selectedDepot ? (
-            <>
-              {" "}—{" "}
-              <span className="font-semibold text-foreground">
-                {selectedDepot.name}
-              </span>
-            </>
-          ) : null}
-          .
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Routes"
+        icon={<RouteIcon />}
+        count={filteredRoutes.length}
+        description={`Manage transit routes, display configurations, and fleet exports for ${activeOrgName}${
+          selectedDepot ? ` — ${selectedDepot.name}` : ""
+        }.`}
+        actions={
+          <>
+            {canWifiTransfer && <WifiTransferStatusBadge />}
 
-      {/* Action Toolbar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-end gap-3">
-        
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
 
-        {/* Right Side: Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* Signboard Wi-Fi Transfer Badge */}
-          {canWifiTransfer && <WifiTransferStatusBadge />}
-
-          {/* Refresh Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-            />
-            <span>Refresh</span>
-          </Button>
-
-          {/* Add Route Buttons (Roles & Feature Toggle Restricted) */}
-          {canManage && (
-            <>
-              {canV1 && (
-                <Button
-                  variant={canV2 ? "outline" : "default"}
-                  size="sm"
-                  onClick={handleAddV1Route}
-                  disabled={!selectedDepot}
-                  className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-                  title={!selectedDepot ? "Select a depot first" : undefined}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
-                    {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
-                  </span>
-                </Button>
-              )}
-
-              {canV2 && (
-                <Button
-                  size="sm"
-                  onClick={handleAddV2Route}
-                  disabled={!selectedDepot}
-                  className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-                  title={!selectedDepot ? "Select a depot first" : undefined}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
-                    {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
-                  </span>
-                </Button>
-              )}
-            </>
-          )}
-
-          {/* Bulk Action Buttons (When rows are selected) */}
-          {selectedRouteIds.length > 0 && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportSelectedRoutes}
-                disabled={isExporting}
-                className="h-9 gap-1.5 text-xs font-medium"
-              >
-                {isExporting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5 text-primary" />
-                )}
-                <span>Export ({selectedRouteIds.length})</span>
-              </Button>
-
-              {canManage && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setIsBulkDeleteOpen(true)}
-                  className="h-9 gap-1.5 text-xs font-semibold"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Delete All ({selectedRouteIds.length})</span>
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-        {/* Action Toolbar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        {/* Left Side: Search & Filter Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-3xl flex-wrap">
-          {/* Search Input */}
-          <div className="min-w-[220px]">
-            <Field>
-              <FieldLabel>Search</FieldLabel>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                <Input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by route number, source, destination, or creator..."
-                  className="pl-9 pr-8 h-9 text-xs"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm("")}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                    aria-label="Clear search"
+            {canManage && (
+              <>
+                {canV1 && (
+                  <Button
+                    variant={canV2 ? "soft" : "default"}
+                    size="sm"
+                    onClick={handleAddV1Route}
+                    disabled={!selectedDepot}
+                    title={!selectedDepot ? "Select a depot first" : undefined}
                   >
-                    <X className="h-4 w-4" />
-                  </button>
+                    <Plus data-icon="inline-start" />
+                    {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
+                  </Button>
                 )}
-              </div>
-            </Field>
-          </div>
 
-          {/* Region Select */}
-          {hasRegions && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Region</FieldLabel>
-                <Select
-                  value={selectedRegion?.id ?? ""}
-                  onValueChange={handleRegionChange}
-                  items={regionItems}
-                  disabled={isRegionOrDepotAdmin}
+                {canV2 && (
+                  <Button
+                    size="sm"
+                    onClick={handleAddV2Route}
+                    disabled={!selectedDepot}
+                    title={!selectedDepot ? "Select a depot first" : undefined}
+                  >
+                    <Plus data-icon="inline-start" />
+                    {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
+                  </Button>
+                )}
+              </>
+            )}
+
+            {selectedRouteIds.length > 0 && (
+              <>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={handleExportSelectedRoutes}
+                  disabled={isExporting}
                 >
-                  <SelectTrigger className="h-9 text-xs w-full">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Box className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <SelectValue placeholder="Select region...">
-                        {(val: string | null) => {
-                          if (!val) return null;
-                          return regionMap.get(val) || val;
-                        }}
-                      </SelectValue>
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
+                  {isExporting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Download data-icon="inline-start" />
+                  )}
+                  <span className="tabular-nums">Export ({selectedRouteIds.length})</span>
+                </Button>
+
+                {canManage && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setIsBulkDeleteOpen(true)}
+                  >
+                    <Trash2 data-icon="inline-start" />
+                    <span className="tabular-nums">
+                      Delete All ({selectedRouteIds.length})
+                    </span>
+                  </Button>
+                )}
+              </>
+            )}
+          </>
+        }
+      />
+
+      {/* Filter Toolbar */}
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-end">
+        <div className="flex max-w-3xl flex-1 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <Field className="min-w-[220px] flex-1">
+            <FieldLabel htmlFor="routes-search">Search</FieldLabel>
+            <SearchInput
+              id="routes-search"
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search by route number, source, destination, or creator..."
+            />
+          </Field>
+
+          {hasRegions && (
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="routes-region-select">Select Region</FieldLabel>
+              <Select
+                value={selectedRegion?.id ?? ""}
+                onValueChange={handleRegionChange}
+                items={regionItems}
+                disabled={isRegionOrDepotAdmin}
+              >
+                <SelectTrigger id="routes-region-select" className="w-full">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <Box className="size-3.5 shrink-0 text-muted-foreground" />
+                    <SelectValue placeholder="Select region...">
+                      {(val: string | null) => {
+                        if (!val) return null;
+                        return regionMap.get(val) || val;
+                      }}
+                    </SelectValue>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleRegions.map((reg) => (
                       <SelectItem key={reg.id} value={reg.id}>
                         {reg.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
 
-          {/* Depot Select */}
           {hasDepots && (
-            <div className="w-full sm:w-[190px] shrink-0">
-              <Field>
-                <FieldLabel>Select Depot</FieldLabel>
-                <Select
-                  value={selectedDepot?.id ?? ""}
-                  onValueChange={handleDepotChange}
-                  items={depotItems}
-                  disabled={isDepotAdmin}
-                >
-                  <SelectTrigger className="h-9 text-xs w-full">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Warehouse className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <SelectValue placeholder="Select depot...">
-                        {(val: string | null) => {
-                          if (!val) return null;
-                          return depotMap.get(val) || val;
-                        }}
-                      </SelectValue>
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
+            <Field className="w-full shrink-0 sm:w-[190px]">
+              <FieldLabel htmlFor="routes-depot-select">Select Depot</FieldLabel>
+              <Select
+                value={selectedDepot?.id ?? ""}
+                onValueChange={handleDepotChange}
+                items={depotItems}
+                disabled={isDepotAdmin}
+              >
+                <SelectTrigger id="routes-depot-select" className="w-full">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <Warehouse className="size-3.5 shrink-0 text-muted-foreground" />
+                    <SelectValue placeholder="Select depot...">
+                      {(val: string | null) => {
+                        if (!val) return null;
+                        return depotMap.get(val) || val;
+                      }}
+                    </SelectValue>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {visibleDepots.map((depot) => (
                       <SelectItem key={depot.id} value={depot.id}>
                         {depot.name}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
           )}
         </div>
-
-       
       </div>
 
       {/* Meta Bar: Record Count & Version Pills */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground pt-1">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col justify-between gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3 tabular-nums">
           <span>
             Showing <strong className="text-foreground">{filteredRoutes.length}</strong> of{" "}
             <strong className="text-foreground">{rawRoutes.length}</strong> records
           </span>
 
           {selectedRouteIds.length > 0 && (
-            <Badge variant="secondary" className="text-[11px] h-5 font-medium">
+            <Badge variant="brand" className="tabular-nums">
               {selectedRouteIds.length} selected
             </Badge>
           )}
         </div>
 
-        {/* Dual User / Super Admin Version Segmented Pills */}
         {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
-          <div className="inline-flex items-center rounded-lg bg-muted p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setVersionFilter("all")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "all"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            value={[versionFilter]}
+            onValueChange={(vals) => {
+              const next = vals[0];
+              if (next === "all" || next === "v1" || next === "v2") {
+                setVersionFilter(next);
+              }
+            }}
+            aria-label="Filter routes by version"
+          >
+            <ToggleGroupItem value="all" className="tabular-nums">
               All ({rawRoutes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setVersionFilter("v1")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "v1"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="v1" className="tabular-nums">
               V1 ({v1Count})
-            </button>
-            <button
-              type="button"
-              onClick={() => setVersionFilter("v2")}
-              className={cn(
-                "px-2.5 py-1 rounded-md transition-colors",
-                versionFilter === "v2"
-                  ? "bg-background text-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground font-medium"
-              )}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="v2" className="tabular-nums">
               V2 ({v2Count})
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
       </div>
 
       {/* Main Content Area */}
       {!activeOrgId ? (
-        /* No Organization Selected Prompt */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Organization Selected
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose an active organization from the top bar selector to manage its transit routes.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please choose an active organization from the top bar selector to manage its transit routes."
+        />
       ) : regions.length === 0 && !isRegionsLoading ? (
-        /* No Regions Found */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <Box className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Administrative Regions Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Routes belong to operational depots inside administrative regions.
-            Please configure at least one region first.
-          </p>
-          <Link to="/home/regions">
-            <Button size="sm" className="mt-4 text-xs font-semibold gap-1.5 shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Configure Regions First</span>
+        <EmptyState
+          icon={<Box className="size-5 text-warning" />}
+          title="No Administrative Regions Found"
+          description="Routes belong to operational depots inside administrative regions. Please configure at least one region first."
+          action={
+            <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+              <Plus data-icon="inline-start" />
+              Configure Regions First
             </Button>
-          </Link>
-        </div>
+          }
+        />
       ) : depots.length === 0 && !isDepotsLoading ? (
-        /* No Depots Found */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <Warehouse className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Depots Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            No operational depots have been created for {selectedRegion?.name || "this region"}.
-            Routes must belong to a depot facility.
-          </p>
-          <Link to="/home/depots">
-            <Button size="sm" className="mt-4 text-xs font-semibold gap-1.5 shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Configure Depots First</span>
+        <EmptyState
+          icon={<Warehouse className="size-5 text-warning" />}
+          title="No Depots Found"
+          description={`No operational depots have been created for ${
+            selectedRegion?.name || "this region"
+          }. Routes must belong to a depot facility.`}
+          action={
+            <Button render={<Link to="/home/depots" />} nativeButton={false} size="sm">
+              <Plus data-icon="inline-start" />
+              Configure Depots First
             </Button>
-          </Link>
-        </div>
+          }
+        />
       ) : !hasRoutes && !isRoutesLoading ? (
-        /* Empty Routes State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <RouteIcon className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Routes Found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm
+        <EmptyState
+          icon={<RouteIcon className="size-5 text-muted-foreground" />}
+          title="No Routes Found"
+          description={
+            searchTerm
               ? `No routes match "${searchTerm}" in this depot.`
               : versionFilter !== "all"
                 ? `No ${versionFilter.toUpperCase()} routes found for this depot.`
-                : `No routes have been created for ${selectedDepot?.name || "this depot"} yet.`}
-          </p>
-          {searchTerm ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSearchTerm("")}
-              className="mt-4 text-xs"
-            >
-              Clear Search Filter
-            </Button>
-          ) : canManage && selectedDepot ? (
-            <div className="flex items-center gap-2 mt-4">
-              {canV1 && (
-                <Button
-                  size="sm"
-                  variant={canV2 ? "outline" : "default"}
-                  onClick={handleAddV1Route}
-                  className="text-xs font-semibold gap-1.5 shadow-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
+                : `No routes have been created for ${selectedDepot?.name || "this depot"} yet.`
+          }
+          action={
+            searchTerm ? (
+              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+                Clear Search Filter
+              </Button>
+            ) : canManage && selectedDepot ? (
+              <div className="flex items-center gap-2">
+                {canV1 && (
+                  <Button
+                    size="sm"
+                    variant={canV2 ? "outline" : "default"}
+                    onClick={handleAddV1Route}
+                  >
+                    <Plus data-icon="inline-start" />
                     {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
-                  </span>
-                </Button>
-              )}
-              {canV2 && (
-                <Button
-                  size="sm"
-                  onClick={handleAddV2Route}
-                  className="text-xs font-semibold gap-1.5 shadow-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>
+                  </Button>
+                )}
+                {canV2 && (
+                  <Button size="sm" onClick={handleAddV2Route}>
+                    <Plus data-icon="inline-start" />
                     {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
-                  </span>
-                </Button>
-              )}
-            </div>
-          ) : null}
-        </div>
+                  </Button>
+                )}
+              </div>
+            ) : undefined
+          }
+        />
       ) : (
-        /* Routes Table */
         <RouteTable
           routes={filteredRoutes}
           selectedRouteIds={selectedRouteIds}
@@ -989,99 +878,41 @@ export function RoutesPage() {
       )}
 
       {/* Delete Single Route Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingRoute)}
         onOpenChange={(open) => !open && setDeletingRoute(null)}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Route
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                This action cannot be undone. Are you sure you want to permanently delete route{" "}
-                <strong className="text-foreground">
-                  "{deletingRoute?.route_number}"
-                </strong>
-                ?
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmDeleteRoute}
-              disabled={isDeletingSingle}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeletingSingle ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Route
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        tone="destructive"
+        title="Delete Route"
+        description={
+          <>
+            This action cannot be undone. Are you sure you want to permanently delete route{" "}
+            <strong className="text-foreground">"{deletingRoute?.route_number}"</strong>?
+          </>
+        }
+        confirmLabel="Delete Route"
+        loading={isDeletingSingle}
+        onConfirm={handleConfirmDeleteRoute}
+      />
 
       {/* Delete Multiple Routes Dialog */}
-      <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Selected Routes
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                This action cannot be undone. Are you sure you want to permanently delete{" "}
-                <strong className="text-foreground">
-                  {selectedRouteIds.length} selected route(s)
-                </strong>
-                ?
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmBulkDelete}
-              disabled={isDeletingBulk}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeletingBulk ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete ({selectedRouteIds.length}) Routes
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmAlertDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        tone="destructive"
+        title="Delete Selected Routes"
+        description={
+          <>
+            This action cannot be undone. Are you sure you want to permanently delete{" "}
+            <strong className="text-foreground">
+              {selectedRouteIds.length} selected route(s)
+            </strong>
+            ?
+          </>
+        }
+        confirmLabel={`Delete (${selectedRouteIds.length}) Routes`}
+        loading={isDeletingBulk}
+        onConfirm={handleConfirmBulkDelete}
+      />
 
       {/* Mixed Version Export Conflict Dialog */}
       <MixedVersionExportDialog
@@ -1091,7 +922,7 @@ export function RoutesPage() {
 
       {/* Signboard Wi-Fi Transfer Dialog */}
       {canWifiTransfer && <WifiTransferDialog />}
-    </div>
+    </PageContainer>
   );
 }
 

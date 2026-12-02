@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { StageAudioCell } from "./StageAudioCell";
 import { STAGE_TYPES } from "@/shared/types/stageAudio";
 import type {
@@ -33,7 +34,6 @@ export function StageAudiosMatrixTable({
   onEdit,
   onDelete,
 }: StageAudiosMatrixTableProps) {
-  // Filter rows by language name or native name
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return rows;
@@ -51,7 +51,7 @@ export function StageAudiosMatrixTable({
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
-            className="grid grid-cols-1 md:grid-cols-4 gap-3 p-3.5 rounded-xl border border-border/60 bg-card"
+            className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3.5 md:grid-cols-4"
           >
             <Skeleton className="h-24 w-full rounded-lg" />
             <Skeleton className="h-24 w-full rounded-lg" />
@@ -65,26 +65,20 @@ export function StageAudiosMatrixTable({
 
   if (filteredRows.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card">
-        <div className="h-12 w-12 rounded-full bg-muted/60 text-muted-foreground mx-auto flex items-center justify-center mb-3">
-          <Languages className="h-6 w-6" />
-        </div>
-        <h3 className="text-sm font-semibold text-foreground">
-          No matching languages found
-        </h3>
-        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-          No languages match your search filter "{searchQuery}". Try a different language name or clear the search.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Languages className="size-5 text-muted-foreground" />}
+        title="No matching languages found"
+        description={`No languages match your search filter "${searchQuery}". Try a different language name or clear the search.`}
+      />
     );
   }
 
   return (
-    <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-2xs">
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-surface">
       {/* Matrix Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
-        <div className="lg:col-span-3 p-3.5 flex items-center gap-1.5 border-b lg:border-b-0 lg:border-r border-border">
-          <Languages className="h-3.5 w-3.5 text-primary" />
+      <div className="grid grid-cols-1 border-b border-border bg-surface-sunken/85 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:grid-cols-12">
+        <div className="flex items-center gap-1.5 border-b border-border p-3.5 lg:col-span-3 lg:border-r lg:border-b-0">
+          <Languages className="size-3.5 text-primary" />
           <span>Language (Row)</span>
         </div>
 
@@ -92,20 +86,17 @@ export function StageAudiosMatrixTable({
           <div
             key={stage.type}
             className={cn(
-              "lg:col-span-3 p-3.5 flex items-center justify-between border-b lg:border-b-0",
-              idx < STAGE_TYPES.length - 1 && "lg:border-r border-border"
+              "flex items-center justify-between gap-2 border-b border-border p-3.5 lg:col-span-3 lg:border-b-0",
+              idx < STAGE_TYPES.length - 1 && "lg:border-r"
             )}
           >
             <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
-              <span className="font-semibold text-foreground text-xs">
+              <span className="size-2 shrink-0 rounded-full bg-primary" />
+              <span className="text-xs font-semibold text-foreground">
                 {stage.label}
               </span>
             </div>
-            <Badge
-              variant="outline"
-              className={cn("text-[10px] font-medium h-5 px-1.5", stage.color)}
-            >
+            <Badge variant="outline" className={stage.color}>
               {stage.shortLabel}
             </Badge>
           </div>
@@ -120,44 +111,34 @@ export function StageAudiosMatrixTable({
           return (
             <div
               key={row.language.code}
-              className="grid grid-cols-1 lg:grid-cols-12 hover:bg-muted/15 transition-colors"
+              className="grid grid-cols-1 transition-colors hover:bg-muted/15 lg:grid-cols-12"
             >
-              {/* Language Cell (Sticky Row Label) */}
-              <div className="lg:col-span-3 p-3.5 lg:border-r border-border/60 flex flex-col justify-between gap-2 bg-muted/5">
+              <div className="flex flex-col justify-between gap-2 border-border/60 bg-muted/10 p-3.5 lg:col-span-3 lg:border-r">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-foreground">
+                    <span className="text-sm font-semibold text-foreground">
                       {row.language.name}
                     </span>
-                    <Badge
-                      variant="secondary"
-                      className="text-[10px] font-mono h-4 px-1 py-0 uppercase"
-                    >
+                    <Badge variant="secondary" className="font-mono uppercase">
                       {row.language.code}
                     </Badge>
                   </div>
-                  <span className="text-xs font-medium text-muted-foreground mt-0.5 block">
+                  <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
                     {row.language.nativeName}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-border/40 text-[11px]">
+                <div className="flex items-center justify-between border-t border-border/50 pt-2 text-xs">
                   <span className="text-muted-foreground">Configured</span>
                   <Badge
-                    variant={configuredInRow === 3 ? "default" : "outline"}
-                    className={cn(
-                      "text-[10px] font-semibold h-4 px-1.5",
-                      configuredInRow === 3
-                        ? "bg-emerald-600 text-white"
-                        : "text-muted-foreground"
-                    )}
+                    variant={configuredInRow === 3 ? "success" : "outline"}
+                    className="tabular-nums"
                   >
                     {configuredInRow} / 3
                   </Badge>
                 </div>
               </div>
 
-              {/* 3 Stage Cells */}
               {STAGE_TYPES.map((stage, idx) => {
                 const cellAudio = row.cells[stage.type];
                 const isPlaying = Boolean(
@@ -168,8 +149,8 @@ export function StageAudiosMatrixTable({
                   <div
                     key={stage.type}
                     className={cn(
-                      "lg:col-span-3 p-2.5",
-                      idx < STAGE_TYPES.length - 1 && "lg:border-r border-border/60"
+                      "p-2.5 lg:col-span-3",
+                      idx < STAGE_TYPES.length - 1 && "lg:border-r lg:border-border/60"
                     )}
                   >
                     <StageAudioCell

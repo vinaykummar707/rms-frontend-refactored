@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import { notify } from "@/core/notifications/notificationService";
@@ -22,8 +25,6 @@ import {
   Play,
   Pause,
   Trash2,
-  AlertCircle,
-  Loader2,
   Sparkles,
   FileAudio,
   X,
@@ -41,12 +42,7 @@ function formatFileSize(bytes?: number): string {
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 export interface StopAudioStudioProps {
@@ -230,37 +226,36 @@ export function StopAudioStudio({
 
       {/* Case A: Already has existing audio and not marked deleted */}
       {existingAudio && !markedDeleteExistingAudio && !selectedAudioFile && (
-        <div className="rounded-lg border border-border bg-card p-3 flex items-center justify-between gap-2 shadow-2xs animate-in fade-in-50">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-9 w-9 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <FileAudio className="h-4 w-4" />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-info/15 text-info">
+              <FileAudio className="size-4" />
             </div>
             <div className="truncate">
-              <span className="text-xs font-medium text-foreground truncate block">
+              <span className="block truncate text-xs font-medium text-foreground">
                 {existingAudio.file_name || "stop-audio.mp3"}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {formatFileSize(existingAudio.file_size)} • Current announcement audio
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
               size="sm"
               variant={playingAudioUrl === existingAudio.url ? "default" : "outline"}
-              className="h-8 text-xs px-2.5 gap-1.5 font-medium"
               onClick={() => togglePlayAudio(existingAudio.url)}
             >
               {playingAudioUrl === existingAudio.url ? (
                 <>
-                  <Pause className="h-3.5 w-3.5" />
+                  <Pause data-icon="inline-start" />
                   <span>Stop</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5" />
+                  <Play data-icon="inline-start" />
                   <span>Play</span>
                 </>
               )}
@@ -269,18 +264,18 @@ export function StopAudioStudio({
               type="button"
               size="sm"
               variant="outline"
-              className="h-8 text-xs px-2.5"
               title="Replace Audio"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline ml-1">Replace</span>
+              <Upload data-icon="inline-start" />
+              <span className="hidden sm:inline">Replace</span>
             </Button>
             <Button
               type="button"
-              size="sm"
+              size="icon-sm"
               variant="ghost"
-              className="h-8 text-xs px-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              aria-label="Remove audio"
               title="Remove Audio"
               onClick={() => {
                 if (audioPlayerRef.current) audioPlayerRef.current.pause();
@@ -288,7 +283,7 @@ export function StopAudioStudio({
                 onSetMarkedDeleteExistingAudio(true);
               }}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="size-3.5" />
             </Button>
           </div>
         </div>
@@ -296,38 +291,37 @@ export function StopAudioStudio({
 
       {/* Case B: New audio file selected or synthesized */}
       {selectedAudioFile && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 flex items-center justify-between gap-2 shadow-2xs animate-in fade-in-50">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/5 p-3">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-9 w-9 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <FileAudio className="h-4 w-4" />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-success/15 text-success">
+              <FileAudio className="size-4" />
             </div>
             <div className="truncate">
-              <span className="text-xs font-medium text-foreground truncate block">
+              <span className="block truncate text-xs font-medium text-foreground">
                 {selectedAudioFile.name}
               </span>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs text-success tabular-nums">
                 {formatFileSize(selectedAudioFile.size)} • Ready to save
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             {selectedFileUrl && (
               <Button
                 type="button"
                 size="sm"
                 variant={playingAudioUrl === selectedFileUrl ? "default" : "outline"}
-                className="h-8 text-xs px-2.5 gap-1.5 font-medium"
                 onClick={() => togglePlayAudio(selectedFileUrl)}
               >
                 {playingAudioUrl === selectedFileUrl ? (
                   <>
-                    <Pause className="h-3.5 w-3.5" />
+                    <Pause data-icon="inline-start" />
                     <span>Stop</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-3.5 w-3.5" />
+                    <Play data-icon="inline-start" />
                     <span>Preview</span>
                   </>
                 )}
@@ -336,9 +330,10 @@ export function StopAudioStudio({
 
             <Button
               type="button"
-              size="sm"
+              size="icon-sm"
               variant="ghost"
-              className="h-8 text-xs px-2 text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive"
+              aria-label="Cancel file selection"
               title="Cancel file selection"
               onClick={() => {
                 if (audioPlayerRef.current) audioPlayerRef.current.pause();
@@ -347,7 +342,7 @@ export function StopAudioStudio({
                 if (fileInputRef.current) fileInputRef.current.value = "";
               }}
             >
-              <X className="h-4 w-4" />
+              <X className="size-4" />
             </Button>
           </div>
         </div>
@@ -355,15 +350,14 @@ export function StopAudioStudio({
 
       {/* Case C: Marked existing audio deleted */}
       {markedDeleteExistingAudio && !selectedAudioFile && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs flex items-center justify-between gap-2 animate-in fade-in-50">
-          <span className="text-[11px] text-destructive">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+          <span className="text-destructive">
             Existing audio file will be deleted upon saving.
           </span>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 text-xs px-2"
             onClick={() => onSetMarkedDeleteExistingAudio(false)}
           >
             Undo
@@ -372,45 +366,42 @@ export function StopAudioStudio({
       )}
 
       {/* Edge-TTS Studio Configuration Box */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-3">
-        <div className="flex items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
+      <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/5 p-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-warning/20 pb-2.5">
           <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-warning/15 text-warning">
+              <Sparkles className="size-4" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-foreground">
+              <h4 className="text-xs font-semibold text-foreground">
                 On-Demand AI Audio Generation (Microsoft Edge-TTS)
               </h4>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Configure voice and pronunciation to synthesize public address announcement audio.
               </p>
             </div>
           </div>
         </div>
 
-        {/* All fields in a single row */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
-          {/* Announcement Text */}
-          <div className="flex-1 min-w-[170px] space-y-1">
-            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Volume2 className="h-3 w-3" />
+        <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-end">
+          <Field className="min-w-[170px] flex-1">
+            <FieldLabel htmlFor="stop-tts-text" className="flex items-center gap-1 text-xs">
+              <Volume2 className="size-3" />
               <span>Announcement Text</span>
-            </label>
+            </FieldLabel>
             <Input
+              id="stop-tts-text"
               value={speechText}
               onChange={(e) => setSpeechText(e.target.value)}
               placeholder="e.g. Kempegowda Bus Station"
-              className="h-8 text-xs font-medium"
             />
-          </div>
+          </Field>
 
-          {/* Language Dropdown */}
-          <div className="w-full sm:w-[150px] shrink-0 space-y-1">
-            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Languages className="h-3 w-3" />
+          <Field className="w-full shrink-0 sm:w-[155px]">
+            <FieldLabel htmlFor="stop-tts-lang" className="flex items-center gap-1 text-xs">
+              <Languages className="size-3" />
               <span>Language</span>
-            </label>
+            </FieldLabel>
             <Select
               value={ttsLanguage}
               onValueChange={(val) => {
@@ -418,63 +409,47 @@ export function StopAudioStudio({
               }}
               items={languageItems}
             >
-              <SelectTrigger className="h-8 text-xs w-full">
+              <SelectTrigger id="stop-tts-lang" className="w-full">
                 <SelectValue placeholder="Select Language" />
               </SelectTrigger>
               <SelectContent className="max-h-56">
-                {INDIAN_LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code}>
-                    <div className="flex items-center justify-between w-full gap-2">
-                      <span>{lang.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-normal">
-                        {lang.nativeName}
-                      </span>
-                    </div>
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {INDIAN_LANGUAGES.map((lang) => (
+                    <SelectItem key={lang.code} value={lang.code}>
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span>{lang.name}</span>
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {lang.nativeName}
+                        </span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
-          {/* Voice Gender Toggle */}
-          <div className="w-full sm:w-[104px] shrink-0 space-y-1">
-            <label className="text-[11px] font-semibold text-muted-foreground">
-              Voice
-            </label>
-            <div className="flex items-center rounded-lg border border-border bg-background p-0.5 h-8">
-              <button
-                type="button"
-                onClick={() => setTtsGender("female")}
-                className={cn(
-                  "flex-1 text-xs py-1 rounded-md font-medium transition-all",
-                  ttsGender === "female"
-                    ? "bg-primary text-primary-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Female
-              </button>
-              <button
-                type="button"
-                onClick={() => setTtsGender("male")}
-                className={cn(
-                  "flex-1 text-xs py-1 rounded-md font-medium transition-all",
-                  ttsGender === "male"
-                    ? "bg-primary text-primary-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Male
-              </button>
-            </div>
-          </div>
+          <Field className="w-full shrink-0 sm:w-auto">
+            <FieldLabel className="text-xs">Voice</FieldLabel>
+            <ToggleGroup
+              variant="outline"
+              value={[ttsGender]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (next === "female" || next === "male") setTtsGender(next);
+              }}
+              aria-label="Voice gender"
+            >
+              <ToggleGroupItem value="female">Female</ToggleGroupItem>
+              <ToggleGroupItem value="male">Male</ToggleGroupItem>
+            </ToggleGroup>
+          </Field>
 
-          {/* Speed / Pacing */}
-          <div className="w-full sm:w-[125px] shrink-0 space-y-1">
-            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Gauge className="h-3 w-3" />
+          <Field className="w-full shrink-0 sm:w-[130px]">
+            <FieldLabel htmlFor="stop-tts-speed" className="flex items-center gap-1 text-xs">
+              <Gauge className="size-3" />
               <span>Speed</span>
-            </label>
+            </FieldLabel>
             <Select
               value={ttsRate}
               onValueChange={(val) => {
@@ -482,61 +457,55 @@ export function StopAudioStudio({
               }}
               items={speedItems}
             >
-              <SelectTrigger className="h-8 text-xs w-full">
+              <SelectTrigger id="stop-tts-speed" className="w-full">
                 <SelectValue placeholder="Select Speed" />
               </SelectTrigger>
               <SelectContent>
-                {speedItems.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {speedItems.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
-          {/* Generate Button */}
-          <div className="shrink-0 space-y-1">
-            <span className="text-[11px] font-semibold invisible hidden sm:block">
-              Action
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleGenerateAudioTts}
-              disabled={isSynthesizing || !speechText.trim()}
-              className="h-8 text-xs gap-1.5 font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs px-3 w-full sm:w-auto"
-            >
-              {isSynthesizing ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Generating...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Generate</span>
-                </>
-              )}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            onClick={handleGenerateAudioTts}
+            disabled={isSynthesizing || !speechText.trim()}
+            className="w-full shrink-0 sm:w-auto"
+          >
+            {isSynthesizing ? (
+              <>
+                <Spinner data-icon="inline-start" />
+                <span>Generating...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles data-icon="inline-start" />
+                <span>Generate</span>
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
       {/* Upload Custom Audio Bar */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-border/50">
+      <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
         <div className="flex items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 text-xs gap-1.5 font-medium shadow-2xs"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload data-icon="inline-start" />
             <span>Upload Custom Audio (.mp3, .wav)</span>
           </Button>
-          <span className="text-[11px] text-muted-foreground hidden sm:inline">
+          <span className="hidden text-xs text-muted-foreground sm:inline">
             Max 20MB. Audio announcement is optional.
           </span>
         </div>

@@ -47,6 +47,7 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -69,6 +70,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -83,15 +85,22 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldTitle,
 } from "@/components/ui/field";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { Spinner } from "@/components/ui/spinner";
 import { DisplayEditor } from "@/features/simulation/components/DisplayEditor";
 import { IMEInput } from "@/components/common/IMEInput";
 import { AutoTextGenerator } from "@/components/common/AutoTextGenerator";
@@ -264,7 +273,7 @@ const NumberField: React.FC<{
   disabled?: boolean;
   onChange: (value: number | undefined) => void;
 }> = ({ value, min, max, step, placeholder, disabled, onChange }) => (
-  <input
+  <Input
     type="number"
     min={min}
     max={max}
@@ -276,7 +285,7 @@ const NumberField: React.FC<{
       const raw = e.target.value;
       onChange(raw === "" ? undefined : Math.min(Math.max(min, Number(raw) || min), max));
     }}
-    className="h-8 w-full rounded-lg bg-muted px-2.5 text-xs font-mono text-foreground border border-input outline-none focus:ring-1 focus:ring-ring disabled:opacity-40"
+    className="font-mono text-xs tabular-nums"
   />
 );
 
@@ -2231,17 +2240,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* TOP APPLICATION BAR                                      */}
           {/* ========================================================= */}
-          <div className="relative flex h-12 w-full flex-none items-center justify-between border-b border-border bg-card px-4 gap-2 select-none">
+          <div className="relative flex min-h-12 w-full flex-none flex-wrap items-center justify-between border-b border-border bg-card px-3 sm:px-4 py-1.5 lg:py-0 gap-2 select-none">
             {/* Left: Back & Route Identity */}
-            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div className="flex items-center gap-2 min-w-0 shrink-0">
               <ActionTooltip content="Return to Routes list" side="bottom">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs font-medium px-2.5"
                   onClick={handleBackClick}
                 >
-                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  <ChevronLeft className="size-4" data-icon="inline-start" />
                   Back
                 </Button>
               </ActionTooltip>
@@ -2250,53 +2258,52 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 {displayRouteNum}
               </span>
 
-              <span className="hidden sm:inline-block text-xs font-bold text-foreground uppercase tracking-wide truncate max-w-[140px] md:max-w-[200px] lg:max-w-[280px]">
+              <span className="hidden sm:inline-block text-xs font-semibold text-foreground uppercase tracking-wide truncate max-w-[140px] md:max-w-[200px] lg:max-w-[260px]">
                 {source || "ORIGIN"} ⇄ {destination || "TERMINUS"}
               </span>
 
               {formState.isDirty && !hasBeenSaved ? (
-                <span
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-600 dark:text-amber-400 font-semibold shrink-0"
-                  title="Unsaved changes"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" /> Unsaved
-                </span>
+                <Badge variant="warning" title="Unsaved changes" className="gap-1.5 shrink-0">
+                  <span className="size-1.5 rounded-full bg-warning animate-pulse" />
+                  Unsaved
+                </Badge>
               ) : (
-                <span className="hidden md:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Saved
-                </span>
+                <Badge variant="success" className="hidden md:inline-flex gap-1.5 shrink-0">
+                  <span className="size-1.5 rounded-full bg-success" />
+                  Saved
+                </Badge>
               )}
             </div>
 
             {/* Center: Zoom & Reset Controls */}
             {simulations.length > 0 && currentSimulation && (
-              <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-muted/60 border border-border px-2 py-1 rounded-lg shadow-2xs z-10">
+              <div className="lg:absolute lg:left-1/2 lg:-translate-x-1/2 order-3 lg:order-none w-full lg:w-auto flex items-center justify-center gap-1 bg-muted/60 border border-border px-2 py-0.5 rounded-lg z-10">
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  size="icon-xs"
+                  aria-label="Zoom out signboard preview"
                   disabled={zoom <= 50}
                   onClick={() => setManualZoom(Math.max(10, zoom - 15))}
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="size-3.5" />
                 </Button>
-                <span className="font-mono text-xs text-muted-foreground font-semibold flex items-center gap-1 min-w-[50px] justify-center select-none">
-                  <Search className="h-3 w-3" /> {zoom}%
+                <span className="font-mono text-xs text-muted-foreground font-semibold flex items-center gap-1 min-w-[54px] justify-center tabular-nums select-none">
+                  <Search className="size-3" /> {zoom}%
                 </span>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  size="icon-xs"
+                  aria-label="Zoom in signboard preview"
                   disabled={zoom >= 100}
                   onClick={() => setManualZoom(Math.min(175, zoom + 15))}
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="size-3.5" />
                 </Button>
                 <ActionTooltip content="Reset display zoom to fit the available width" side="bottom">
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-6 text-[11px] font-medium px-2 ml-0.5"
+                    size="xs"
+                    className="ml-0.5"
                     onClick={() => setManualZoom(null)}
                   >
                     Reset
@@ -2306,7 +2313,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             )}
 
             {/* Right: Consolidated Studio Actions */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 ml-auto lg:ml-0">
               {selectedTab !== Tab.ROUTE_INFO && (
                 <>
                   {/* Amber / Red Color Toggle */}
@@ -2323,7 +2330,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       <ToggleGroupItem
                         value="#ffbf00"
                         aria-label="Set signboard LED color to Amber"
-                        className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-amber-500/20 data-[pressed]:text-amber-700 dark:data-[pressed]:text-amber-300 data-[pressed]:border-amber-500/40"
+                        className="font-semibold data-[pressed]:bg-warning/20 data-[pressed]:text-warning data-[pressed]:border-warning/40"
                       >
                         Amber
                       </ToggleGroupItem>
@@ -2332,7 +2339,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       <ToggleGroupItem
                         value="#ff2222"
                         aria-label="Set signboard LED color to Red"
-                        className="h-8 text-xs font-semibold px-2.5 data-[pressed]:bg-red-500/20 data-[pressed]:text-red-700 dark:data-[pressed]:text-red-300 data-[pressed]:border-red-500/40"
+                        className="font-semibold data-[pressed]:bg-destructive/20 data-[pressed]:text-destructive data-[pressed]:border-destructive/40"
                       >
                         Red
                       </ToggleGroupItem>
@@ -2347,10 +2354,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs font-medium px-2.5"
                       onClick={() => setIsPaused(!isPaused)}
                     >
-                      {isPaused ? <Play className="h-3.5 w-3.5 mr-1" /> : <Pause className="h-3.5 w-3.5 mr-1" />}
+                      {isPaused ? (
+                        <Play className="size-3.5" data-icon="inline-start" />
+                      ) : (
+                        <Pause className="size-3.5" data-icon="inline-start" />
+                      )}
                       {isPaused ? "Play" : "Pause"}
                     </Button>
                   </ActionTooltip>
@@ -2359,12 +2369,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
               {/* JSON Modal */}
               {isMasterUser && (
-                <ActionTooltip content="Inspect raw JSON configuration" side="bottom">
-                  <div>
+                <>
+                  <ActionTooltip content="Inspect raw JSON configuration" side="bottom">
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs font-medium px-2.5"
                       onClick={async () => {
                         try {
                           const genStopsPromise =
@@ -2400,30 +2409,30 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     >
                       JSON
                     </Button>
-                    <JsonViewerDialog
-                      open={isJsonOpen}
-                      onOpenChange={setIsJsonOpen}
-                      title="Route Configuration JSON"
-                      data={{
-                        ...sanitizeRouteBoards(getValues() as any),
-                        stops: simulationRouteStops.length === 0 ? [] : (getValues("stops" as any) || []),
-                        stage_audios:
-                          desiredLanguages.length === 0 ? [] : (getValues("stage_audios" as any) || []),
-                      }}
-                    />
-                  </div>
-                </ActionTooltip>
+                  </ActionTooltip>
+                  <JsonViewerDialog
+                    open={isJsonOpen}
+                    onOpenChange={setIsJsonOpen}
+                    title="Route Configuration JSON"
+                    data={{
+                      ...sanitizeRouteBoards(getValues() as any),
+                      stops: simulationRouteStops.length === 0 ? [] : (getValues("stops" as any) || []),
+                      stage_audios:
+                        desiredLanguages.length === 0 ? [] : (getValues("stage_audios" as any) || []),
+                    }}
+                  />
+                </>
               )}
 
               {/* Fullscreen */}
               <ActionTooltip content="Toggle fullscreen editor view" side="bottom">
                 <Button
                   variant="outline"
-                  size="icon"
-                  className="h-8 w-8"
+                  size="icon-sm"
+                  aria-label="Toggle fullscreen editor view"
                   onClick={handleToggleFullscreen}
                 >
-                  <Maximize2 className="h-3.5 w-3.5" />
+                  <Maximize2 className="size-3.5" />
                 </Button>
               </ActionTooltip>
 
@@ -2436,9 +2445,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   type="submit"
                   onClick={handleSubmit(onSubmit)}
                   size="sm"
-                  className="h-8 text-xs font-semibold px-3.5 shadow-xs"
                   disabled={isPreparingSubmit || isCreatingRoute || isUpdatingRoute}
                 >
+                  {(isPreparingSubmit || isCreatingRoute || isUpdatingRoute) && (
+                    <Spinner data-icon="inline-start" />
+                  )}
                   {isPreparingSubmit || isCreatingRoute || isUpdatingRoute
                     ? mode === "create"
                       ? "Saving..."
@@ -2518,45 +2529,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   </div>
                 </div>
               </div>
-
-              {/* Stage Bottom Toolbar */}
-              {/* <div className="flex items-center justify-between w-full pt-2 text-xs text-muted-foreground border-t border-border/60 gap-2 flex-wrap">
-                <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span className="font-semibold text-foreground">{currentBoardItem.label} Signboard</span>
-                  <span>•</span>
-                  <span className="font-mono">
-                    {activeWidth}×{activeHeight} px
-                  </span>
-                  <span>•</span>
-                  <span className="font-mono">Frame #{(selectedSimulationIndex + 1) * 310}</span>
-                  <span>•</span>
-                  <span className="font-medium">{formatLabel}</span>
-                </div>
-
-                {selectedTab === Tab.INTERNAL && currentSimulation?.audioFileUrl && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={playingSlideAudioUrl === currentSimulation.audioFileUrl ? "default" : "outline"}
-                      className="h-7 text-xs font-semibold px-2.5 gap-1.5 cursor-pointer"
-                      onClick={() => toggleSlideAudio(currentSimulation.audioFileUrl)}
-                    >
-                      {playingSlideAudioUrl === currentSimulation.audioFileUrl ? (
-                        <>
-                          <Square className="h-3 w-3 fill-current" />
-                          <span>Stop Audio</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-3 w-3 fill-current" />
-                          <span>Play Audio</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </div> */}
             </div>
           )}
 
@@ -2571,7 +2543,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     : `${currentBoardItem.label} Board`}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Click "+ Add Simulation" in the panel below to create your simulation.
+                  Click &quot;+ Add Simulation&quot; in the panel below to create your simulation.
                 </span>
               </div>
             </div>
@@ -2580,14 +2552,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* BOTTOM MULTI-COLUMN WORKSPACE                            */}
           {/* ========================================================= */}
-          <div className="flex w-full overflow-hidden flex-1 min-h-0 border-t border-border/40">
+          <div className="flex flex-col md:flex-row w-full overflow-y-auto md:overflow-hidden flex-1 min-h-0 border-t border-border/40">
             {/* ------------------------------------------------------- */}
             {/* RAIL 0: BOARDS SELECTOR                                 */}
             {/* ------------------------------------------------------- */}
-            <div className="flex flex-col flex-none w-[72px] items-center justify-between border-r border-border bg-card py-3 select-none">
-              <div className="flex flex-col items-center gap-2 w-full px-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-                  BOARDS
+            <div className="flex flex-row md:flex-col flex-none w-full md:w-[78px] items-center justify-between border-b md:border-b-0 md:border-r border-sidebar-border bg-sidebar text-sidebar-foreground px-3 md:px-0 py-2 md:py-3 gap-2 select-none overflow-x-auto">
+              <div className="flex flex-row md:flex-col items-center gap-1.5 md:gap-2 md:w-full md:px-2">
+                <span className="hidden md:block text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60 mb-0.5">
+                  Boards
                 </span>
                 {BOARD_ITEMS.map((item) => {
                   const isActive = selectedTab === item.id;
@@ -2605,14 +2577,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         type="button"
                         onClick={() => handleTabChange(item.id)}
                         className={cn(
-                          "flex flex-col items-center justify-center w-full py-2.5 rounded-xl transition-all cursor-pointer",
+                          "flex flex-col items-center justify-center min-w-[56px] md:w-full py-2 md:py-2.5 px-2 md:px-1 rounded-xl transition-all duration-150 cursor-pointer shrink-0",
                           isActive
-                            ? "bg-primary text-primary-foreground shadow-xs ring-1 ring-primary"
-                            : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground border border-border/60"
+                            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40"
+                            : "bg-sidebar-accent/70 text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border border-sidebar-border/70"
                         )}
                       >
                         <span className="text-sm font-bold leading-none">{item.letter}</span>
-                        <span className="text-[9px] font-bold tracking-tight uppercase mt-1 leading-tight text-center px-0.5">
+                        <span className="text-[11px] font-semibold uppercase mt-1 leading-tight text-center">
                           {item.label}
                         </span>
                       </button>
@@ -2621,7 +2593,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 })}
               </div>
 
-              <div className="text-[10px] font-mono text-muted-foreground font-semibold tracking-wider">
+              <div className="text-xs font-mono text-sidebar-foreground/65 font-semibold tracking-wider shrink-0">
                 V2.0
               </div>
             </div>
@@ -2637,23 +2609,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     {/* PANEL 1: ROUTE INFO */}
                     <Card className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
-                        <CardTitle className="text-sm font-bold">Route Info</CardTitle>
-                       
-                       
+                        <CardTitle>Route Info</CardTitle>
                       </CardHeader>
 
                       <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
                         {/* Split Route Switch */}
                         <div className="flex items-center justify-between pb-3 border-b border-border/60">
-                          <div>
-                            <label
-                              htmlFor="split-route-switch"
-                              className="text-xs font-semibold text-foreground cursor-pointer select-none block"
-                            >
-                              Split Route (e.g. 101/102)
-                            </label>
-                            
-                          </div>
+                          <label
+                            htmlFor="split-route-switch"
+                            className="text-xs font-semibold text-foreground cursor-pointer select-none block"
+                          >
+                            Split Route (e.g. 101/102)
+                          </label>
                           <Switch
                             id="split-route-switch"
                             size="sm"
@@ -2666,63 +2633,63 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
                           <div className="sm:col-span-8">
                             {!isSplitRoute ? (
-                              <div className="flex flex-col gap-1">
-                                <label className="text-xs font-semibold text-foreground">
+                              <Field>
+                                <FieldLabel className="text-xs font-semibold">
                                   Route No <span className="text-destructive">*</span>
-                                </label>
+                                </FieldLabel>
                                 <Input
                                   placeholder="e.g. 335-E"
-                                  className="h-9 text-xs font-medium"
+                                  className="font-medium"
                                   {...register("route_number", {
                                     onChange: () => formState.errors.route_number && clearErrors("route_number"),
                                   })}
                                 />
                                 {formState.errors.route_number && (
-                                  <span className="text-[11px] text-destructive block">
+                                  <FieldError>
                                     {formState.errors.route_number.message as string}
-                                  </span>
+                                  </FieldError>
                                 )}
-                              </div>
+                              </Field>
                             ) : (
                               <div className="grid grid-cols-2 gap-2.5">
-                                <div className="flex flex-col gap-1">
-                                  <label className="text-xs font-semibold text-foreground">
+                                <Field>
+                                  <FieldLabel className="text-xs font-semibold">
                                     Route #1 <span className="text-destructive">*</span>
-                                  </label>
+                                  </FieldLabel>
                                   <Input
                                     placeholder="e.g. 101"
-                                    className="h-9 text-xs font-medium"
+                                    className="font-medium"
                                     {...register("route_number_1", {
                                       onChange: () =>
                                         formState.errors.route_number && clearErrors("route_number"),
                                     })}
                                   />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                  <label className="text-xs font-semibold text-foreground">
+                                </Field>
+                                <Field>
+                                  <FieldLabel className="text-xs font-semibold">
                                     Route #2 <span className="text-destructive">*</span>
-                                  </label>
+                                  </FieldLabel>
                                   <Input
                                     placeholder="e.g. 102"
-                                    className="h-9 text-xs font-medium"
+                                    className="font-medium"
                                     {...register("route_number_2", {
                                       onChange: () =>
                                         formState.errors.route_number && clearErrors("route_number"),
                                     })}
                                   />
-                                </div>
+                                </Field>
                                 {formState.errors.route_number && (
-                                  <span className="col-span-2 text-[11px] text-destructive">
+                                  <FieldError className="col-span-2">
                                     {formState.errors.route_number.message as string}
-                                  </span>
+                                  </FieldError>
                                 )}
                               </div>
                             )}
                           </div>
 
                           {/* Route Separator */}
-                          <div className="sm:col-span-4 flex flex-col gap-1">
-                            <label className="text-xs font-semibold text-foreground">Separator</label>
+                          <Field className="sm:col-span-4">
+                            <FieldLabel className="text-xs font-semibold">Separator</FieldLabel>
                             <Select
                               value={separation || "-"}
                               onValueChange={(val) => {
@@ -2730,18 +2697,20 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               }}
                               items={separatorItems}
                             >
-                              <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                              <SelectTrigger className="w-full" aria-label="Route Separator">
                                 <SelectValue placeholder="Select separator..." />
                               </SelectTrigger>
                               <SelectContent>
-                                {separatorItems.map((opt) => (
-                                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                    {opt.label}
-                                  </SelectItem>
-                                ))}
+                                <SelectGroup>
+                                  {separatorItems.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
                               </SelectContent>
                             </Select>
-                          </div>
+                          </Field>
                         </div>
 
                         {/* Source & Destination Pickers */}
@@ -2750,38 +2719,42 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <div className="flex flex-col gap-1.5">
                             <div className="flex items-center justify-between">
                               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                                Source 
+                                <span className="size-2 rounded-full bg-success shrink-0" />
+                                Source
                               </label>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5">
                                 {sourceVal && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     onClick={() => setValue("source", "", { shouldDirty: true })}
-                                    className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                     title="Clear stop selection"
                                   >
-                                    <X className="size-2.5" /> Clear
-                                  </button>
+                                    <X className="size-3" data-icon="inline-start" /> Clear
+                                  </Button>
                                 )}
                                 {canSelectStops && depotStops.length > 0 && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     onClick={() =>
                                       setSourceInputMode((prev) => (prev === "select" ? "manual" : "select"))
                                     }
-                                    className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                    className="text-muted-foreground hover:text-foreground"
                                   >
                                     {sourceInputMode === "select" ? (
                                       <>
-                                        <Pencil className="size-2.5" /> Custom
+                                        <Pencil className="size-3" data-icon="inline-start" /> Custom
                                       </>
                                     ) : (
                                       <>
-                                        <ListFilter className="size-2.5" /> Catalog
+                                        <ListFilter className="size-3" data-icon="inline-start" /> Catalog
                                       </>
                                     )}
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             </div>
@@ -2793,21 +2766,23 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 }}
                                 items={sourceSelectItems}
                               >
-                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                <SelectTrigger className="w-full" aria-label="Source stop">
                                   <SelectValue placeholder="Select origin stop..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {sourceSelectItems.map((opt) => (
-                                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                      {opt.label}
-                                    </SelectItem>
-                                  ))}
+                                  <SelectGroup>
+                                    {sourceSelectItems.map((opt) => (
+                                      <SelectItem key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
                                 </SelectContent>
                               </Select>
                             ) : (
                               <Input
                                 placeholder="e.g. KEMPEGOWDA BS"
-                                className="h-9 text-xs font-medium"
+                                className="font-medium"
                                 {...register("source")}
                               />
                             )}
@@ -2817,38 +2792,42 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <div className="flex flex-col gap-1.5">
                             <div className="flex items-center justify-between">
                               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-rose-500 shrink-0" />
-                                Destination 
+                                <span className="size-2 rounded-full bg-destructive shrink-0" />
+                                Destination
                               </label>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5">
                                 {destVal && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     onClick={() => setValue("destination", "", { shouldDirty: true })}
-                                    className="text-[10px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer transition-colors"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                     title="Clear stop selection"
                                   >
-                                    <X className="size-2.5" /> Clear
-                                  </button>
+                                    <X className="size-3" data-icon="inline-start" /> Clear
+                                  </Button>
                                 )}
                                 {canSelectStops && depotStops.length > 0 && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     onClick={() =>
                                       setDestInputMode((prev) => (prev === "select" ? "manual" : "select"))
                                     }
-                                    className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                    className="text-muted-foreground hover:text-foreground"
                                   >
                                     {destInputMode === "select" ? (
                                       <>
-                                        <Pencil className="size-2.5" /> Custom
+                                        <Pencil className="size-3" data-icon="inline-start" /> Custom
                                       </>
                                     ) : (
                                       <>
-                                        <ListFilter className="size-2.5" /> Catalog
+                                        <ListFilter className="size-3" data-icon="inline-start" /> Catalog
                                       </>
                                     )}
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             </div>
@@ -2860,21 +2839,23 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 }}
                                 items={destSelectItems}
                               >
-                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                <SelectTrigger className="w-full" aria-label="Destination stop">
                                   <SelectValue placeholder="Select terminus stop..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {destSelectItems.map((opt) => (
-                                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                      {opt.label}
-                                    </SelectItem>
-                                  ))}
+                                  <SelectGroup>
+                                    {destSelectItems.map((opt) => (
+                                      <SelectItem key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
                                 </SelectContent>
                               </Select>
                             ) : (
                               <Input
                                 placeholder="e.g. KADUGODI BS"
-                                className="h-9 text-xs font-medium"
+                                className="font-medium"
                                 {...register("destination")}
                               />
                             )}
@@ -2886,31 +2867,33 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                               <MapPin className="size-3.5 text-primary" />
-                              Via 
+                              Via
                               {viaStops.length > 0 && (
-                                <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0">
+                                <Badge variant="secondary" className="font-mono tabular-nums">
                                   {viaStops.length}
                                 </Badge>
                               )}
                             </label>
                             {canSelectStops && depotStops.length > 0 && (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="xs"
                                 onClick={() =>
                                   setViaInputMode((prev) => (prev === "select" ? "manual" : "select"))
                                 }
-                                className="text-[10px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                                className="text-muted-foreground hover:text-foreground"
                               >
                                 {viaInputMode === "select" ? (
                                   <>
-                                    <Pencil className="size-2.5" /> Custom
+                                    <Pencil className="size-3" data-icon="inline-start" /> Custom
                                   </>
                                 ) : (
                                   <>
-                                    <ListFilter className="size-2.5" /> Catalog
+                                    <ListFilter className="size-3" data-icon="inline-start" /> Catalog
                                   </>
                                 )}
-                              </button>
+                              </Button>
                             )}
                           </div>
 
@@ -2924,7 +2907,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 }}
                                 items={viaSelectItems}
                               >
-                                <SelectTrigger className="w-full h-9 px-2.5 text-xs font-medium">
+                                <SelectTrigger className="w-full" aria-label="Add via stop">
                                   <SelectValue
                                     placeholder={
                                       availableViaStops.length > 0
@@ -2939,11 +2922,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                       No remaining catalog stops
                                     </div>
                                   ) : (
-                                    viaSelectItems.map((opt) => (
-                                      <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                        {opt.label}
-                                      </SelectItem>
-                                    ))
+                                    <SelectGroup>
+                                      {viaSelectItems.map((opt) => (
+                                        <SelectItem key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
                                   )}
                                 </SelectContent>
                               </Select>
@@ -2960,13 +2945,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     handleAddCustomVia();
                                   }
                                 }}
-                                className="h-9 text-xs font-medium flex-1"
+                                className="flex-1"
                               />
                               <Button
                                 type="button"
-                                size="sm"
                                 variant="secondary"
-                                className="h-9 px-3 text-xs font-medium shrink-0"
                                 onClick={handleAddCustomVia}
                                 disabled={!customViaInput.trim() || isPISOnly}
                                 title={isPISOnly ? "Stop/Via creation is disabled for PIS-only profiles" : undefined}
@@ -2979,7 +2962,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           {/* Reorderable Via List */}
                           <div className="flex flex-col gap-1.5 pr-0.5">
                             {viaStops.length === 0 ? (
-                              <div className="rounded-md border border-dashed border-border/70 py-3 text-center text-[11px] text-muted-foreground">
+                              <div className="rounded-md border border-dashed border-border/70 py-3 text-center text-xs text-muted-foreground">
                                 Direct route (no intermediate via stops)
                               </div>
                             ) : (
@@ -3004,7 +2987,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   >
                                     {editingViaIdx === idx ? (
                                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                        <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
                                           {idx + 1}
                                         </span>
                                         <Input
@@ -3019,31 +3002,34 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                             }
                                           }}
                                           autoFocus
-                                          className="h-6 text-xs px-1.5 py-0.5 flex-1"
+                                          className="h-7 text-xs px-2 flex-1"
                                           placeholder="Edit waypoint name..."
                                         />
-                                        <button
+                                        <Button
                                           type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
                                           onClick={() => handleSaveEditVia(idx)}
-                                          className="size-6 inline-flex items-center justify-center rounded hover:bg-emerald-500/10 text-emerald-600 cursor-pointer"
-                                          title="Save changes"
+                                          className="text-success hover:text-success hover:bg-success/10"
+                                          aria-label="Save waypoint edit"
                                         >
-                                          <Check className="size-3" />
-                                        </button>
-                                        <button
+                                          <Check className="size-3.5" />
+                                        </Button>
+                                        <Button
                                           type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
                                           onClick={handleCancelEditVia}
-                                          className="size-6 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground cursor-pointer"
-                                          title="Cancel edit"
+                                          aria-label="Cancel waypoint edit"
                                         >
-                                          <X className="size-3" />
-                                        </button>
+                                          <X className="size-3.5" />
+                                        </Button>
                                       </div>
                                     ) : (
                                       <>
                                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                           <GripVertical className="size-3.5 text-muted-foreground/60 cursor-grab active:cursor-grabbing shrink-0" />
-                                          <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                                          <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
                                             {idx + 1}
                                           </span>
                                           <div className="flex flex-col min-w-0">
@@ -3051,47 +3037,32 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                               {via.name}
                                             </span>
                                             {via.name_kn && (
-                                              <span className="text-[10px] text-muted-foreground truncate">
+                                              <span className="text-xs text-muted-foreground truncate">
                                                 {via.name_kn}
                                               </span>
                                             )}
                                           </div>
                                         </div>
                                         <div className="flex items-center gap-0.5 shrink-0">
-                                          <button
+                                          <Button
                                             type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
                                             onClick={() => handleStartEditVia(idx, via.name)}
-                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
-                                            title="Edit waypoint name"
+                                            aria-label={`Edit waypoint ${via.name}`}
                                           >
                                             <Pencil className="size-3" />
-                                          </button>
-                                          {/* <button
+                                          </Button>
+                                          <Button
                                             type="button"
-                                            disabled={idx === 0}
-                                            onClick={() => handleMoveViaUp(idx)}
-                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                                            title="Move waypoint up"
-                                          >
-                                            <ArrowUp className="size-3" />
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={idx === viaStops.length - 1}
-                                            onClick={() => handleMoveViaDown(idx)}
-                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-background text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                                            title="Move waypoint down"
-                                          >
-                                            <ArrowDown className="size-3" />
-                                          </button> */}
-                                          <button
-                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
                                             onClick={() => handleRemoveVia(idx)}
-                                            className="size-6 inline-flex items-center justify-center rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
-                                            title="Remove waypoint"
+                                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                            aria-label={`Remove waypoint ${via.name}`}
                                           >
                                             <Trash2 className="size-3" />
-                                          </button>
+                                          </Button>
                                         </div>
                                       </>
                                     )}
@@ -3107,22 +3078,21 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     {/* PANEL 2: JOURNEY FLOW */}
                     <Card className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
-                        <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+                        <CardTitle className="flex items-center gap-1.5">
                           <GitBranch className="size-4 text-primary" />
                           Journey Flow
                         </CardTitle>
-                       
                       </CardHeader>
 
                       <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
                         <div className="rounded-lg border border-border/70 bg-muted/20 p-4 flex flex-col gap-2">
                           {/* Origin Stop */}
                           <div className="flex items-center gap-2">
-                            <span className="size-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-500/20" />
+                            <span className="size-2.5 rounded-full bg-success shrink-0 ring-2 ring-success/20" />
                             <span className="text-xs font-semibold text-foreground truncate">
                               {sourceVal || <span className="text-muted-foreground italic">Origin</span>}
                             </span>
-                            <Badge variant="secondary" className="ml-auto text-[9px] uppercase shrink-0">
+                            <Badge variant="secondary" className="ml-auto uppercase shrink-0">
                               Source
                             </Badge>
                           </div>
@@ -3132,13 +3102,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <div className="ml-1 pl-3 border-l-2 border-border/80 flex flex-col gap-2 my-1">
                               {viaStops.map((via, i) => (
                                 <div key={via.id || i} className="flex items-center gap-2 py-0.5">
-                                  <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary shrink-0">
+                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
                                     {i + 1}
                                   </span>
                                   <span className="text-xs text-foreground/90 truncate flex-1">
                                     {via.name}
                                   </span>
-                                  <span className="text-[9px] font-mono text-muted-foreground shrink-0">
+                                  <span className="text-xs font-mono text-muted-foreground shrink-0 tabular-nums">
                                     Via #{i + 1}
                                   </span>
                                 </div>
@@ -3146,7 +3116,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </div>
                           ) : (
                             <div className="ml-1 pl-3 border-l-2 border-dashed border-border/60 py-1.5 my-1">
-                              <span className="text-[11px] italic text-muted-foreground/70">
+                              <span className="text-xs italic text-muted-foreground">
                                 Non-stop direct trip
                               </span>
                             </div>
@@ -3154,28 +3124,25 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
                           {/* Terminus Stop */}
                           <div className="flex items-center gap-2">
-                            <span className="size-2.5 rounded-full bg-rose-500 shrink-0 ring-2 ring-rose-500/20" />
+                            <span className="size-2.5 rounded-full bg-destructive shrink-0 ring-2 ring-destructive/20" />
                             <span className="text-xs font-semibold text-foreground truncate">
                               {destVal || <span className="text-muted-foreground italic">Terminus</span>}
                             </span>
-                            <Badge variant="secondary" className="ml-auto text-[9px] uppercase shrink-0">
+                            <Badge variant="secondary" className="ml-auto uppercase shrink-0">
                               Dest
                             </Badge>
                           </div>
                         </div>
                       </CardContent>
-
-                    
                     </Card>
 
                     {/* PANEL 3: LANGUAGE SELECTION (SHADCN CHECKBOX CARDS) */}
                     <Card className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
-                        <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+                        <CardTitle className="flex items-center gap-1.5">
                           <Languages className="size-4 text-primary" />
                           Route Languages
                         </CardTitle>
-                    
                       </CardHeader>
 
                       <CardContent className="flex-1 min-h-0 overflow-y-auto">
@@ -3207,7 +3174,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     <FieldTitle className="text-xs font-semibold">
                                       {lang.label}
                                     </FieldTitle>
-                                    <FieldDescription className="text-[10px] font-mono uppercase">
+                                    <FieldDescription className="text-xs font-mono uppercase">
                                       {lang.code}
                                     </FieldDescription>
                                   </FieldContent>
@@ -3220,7 +3187,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
                       <CardFooter className="justify-between gap-2 text-xs">
                         {desiredLanguages.length === 0 ? (
-                          <span className="text-[11px] text-destructive font-medium">
+                          <span className="text-xs text-destructive font-medium">
                             Select at least one language for slides and stop announcements.
                           </span>
                         ) : (
@@ -3231,7 +3198,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   (l) => l.code.toLowerCase() === code.toLowerCase()
                                 )?.label || code.toUpperCase();
                               return (
-                                <Badge key={code} variant="secondary" className="text-[10px]">
+                                <Badge key={code} variant="secondary">
                                   {label}
                                 </Badge>
                               );
@@ -3249,19 +3216,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   /* ------------------------------------------------------- */
                   /* COLUMN 2: CONTENT & SETTINGS                            */
                   /* ------------------------------------------------------- */
-                  <div className="flex flex-col flex-none w-[380px] lg:w-[430px] border-r border-border bg-card overflow-hidden">
+                  <div className="flex flex-col flex-none w-full md:w-[360px] lg:w-[430px] border-b md:border-b-0 md:border-r border-border bg-card overflow-hidden">
               {/* Header */}
               <div className="flex h-11 flex-none items-center justify-between border-b border-border px-4 bg-card">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm font-bold text-foreground">Content & Settings</span>
-                 
+                  <span className="text-sm font-semibold text-foreground">Content &amp; Settings</span>
                 </div>
               </div>
 
               {/* Content Body */}
-              {!currentSimulation ? (
-               <></>
-              ) : (
+              {!currentSimulation ? null : (
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Zone Sub-Tabs */}
                   {currentSimulation && currentFormat !== "single" && (
@@ -3371,7 +3335,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                         <span>Text Content</span>
-                        <span className="font-mono text-muted-foreground font-medium">
+                        <span className="font-mono text-muted-foreground font-medium tabular-nums">
                           {currentText.length} chars
                         </span>
                       </div>
@@ -3389,8 +3353,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       />
 
                       {/* Quick tools row (Language | Auto Text | Add Icon) */}
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div className="flex-1 min-w-[140px]">
                           {(() => {
                             const isCurrentLangInGlobal = selectedLanguageItems.some(
                               (l) => l.value.toLowerCase() === currentLanguage.toLowerCase()
@@ -3414,7 +3378,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 items={selectedLanguageItems}
                                 disabled={selectedLanguageItems.length === 0}
                               >
-                                <SelectTrigger className="w-full h-8 px-2.5 text-xs font-medium">
+                                <SelectTrigger className="w-full" aria-label="Zone Language">
                                   <SelectValue
                                     placeholder={
                                       selectedLanguageItems.length === 0
@@ -3426,11 +3390,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-60">
-                                  {selectedLanguageItems.map((l) => (
-                                    <SelectItem key={l.value} value={l.value} className="text-xs">
-                                      {l.label}
-                                    </SelectItem>
-                                  ))}
+                                  <SelectGroup>
+                                    {selectedLanguageItems.map((l) => (
+                                      <SelectItem key={l.value} value={l.value}>
+                                        {l.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
                                 </SelectContent>
                               </Select>
                             );
@@ -3438,41 +3404,39 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         </div>
 
                         <Popover open={showAutoText} onOpenChange={setShowAutoText}>
-                          <ActionTooltip
-                            content="Auto-generate destination variations & translations"
-                            side="top"
-                          >
-                            <PopoverTrigger
-                              type="button"
-                              className={cn(
-                                "h-8 text-xs font-medium px-2.5 inline-flex items-center justify-center rounded-md border border-input transition-colors cursor-pointer",
-                                showAutoText
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-secondary text-foreground hover:bg-accent"
-                              )}
-                            >
-                              <Sparkles className="h-3.5 w-3.5 text-amber-500 mr-1" />
-                              Auto Translate
-                            </PopoverTrigger>
-                          </ActionTooltip>
+                          <PopoverTrigger
+                            render={
+                              <Button
+                                type="button"
+                                variant={showAutoText ? "default" : "outline"}
+                                size="sm"
+                                title="Auto-generate destination variations & translations"
+                              >
+                                <Sparkles className="size-3.5 text-warning" data-icon="inline-start" />
+                                Auto Translate
+                              </Button>
+                            }
+                          />
                           <PopoverContent
                             side="bottom"
                             align="start"
                             sideOffset={6}
-                            className="w-80 max-h-[420px] rounded-xl bg-card border border-border shadow-2xl p-2 flex flex-col font-sans"
+                            className="w-80 max-h-[420px] p-2 flex flex-col font-sans"
                           >
                             <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border px-1">
                               <span className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-1.5">
-                                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                <Sparkles className="size-3.5 text-warning" />
                                 Auto-Text Suggestions
                               </span>
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label="Close suggestions"
                                 onClick={() => setShowAutoText(false)}
-                                className="text-muted-foreground hover:text-foreground p-1 rounded cursor-pointer"
                               >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
+                                <X className="size-3.5" />
+                              </Button>
                             </div>
                             <AutoTextGenerator
                               variant="list"
@@ -3492,10 +3456,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-8 text-xs font-medium px-2.5"
                               onClick={() => setIsIconPickerOpen(true)}
                             >
-                              <span className="mr-1 text-sm">☺</span> Add Icon
+                              <span className="mr-1 text-sm leading-none">☺</span> Add Icon
                             </Button>
                           </ActionTooltip>
                         )}
@@ -3508,7 +3471,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <span className="material-symbols-outlined text-lg text-foreground flex-none">
                               {currentIcon}
                             </span>
-                            <span className="text-xs font-mono font-bold text-foreground truncate max-w-[90px]">
+                            <span className="text-xs font-mono font-bold text-foreground truncate max-w-[110px]">
                               {currentIcon}
                             </span>
                           </div>
@@ -3518,8 +3481,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               <ActionTooltip content="Choose different icon symbol" side="top">
                                 <Button
                                   variant="outline"
-                                  size="sm"
-                                  className="h-7 text-xs px-2.5 font-medium"
+                                  size="xs"
                                   onClick={() => setIsIconPickerOpen(true)}
                                 >
                                   Change
@@ -3529,11 +3491,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <ActionTooltip content="Remove icon from slide" side="top">
                               <Button
                                 variant="destructive"
-                                size="icon"
-                                className="h-7 w-7 flex-none"
+                                size="icon-xs"
+                                aria-label="Remove icon from slide"
                                 onClick={() => setValue(`${pathBase}.icon` as any, "", { shouldDirty: true })}
                               >
-                                <X className="h-3.5 w-3.5" />
+                                <X className="size-3.5" />
                               </Button>
                             </ActionTooltip>
                           </div>
@@ -3598,7 +3560,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     key={idx}
                                     value={String(idx)}
                                     aria-label={`After word ${idx}`}
-                                    className="flex-1 min-w-[28px] text-xs h-7 px-1.5"
+                                    className="flex-1 min-w-[28px] text-xs px-1.5"
                                   >
                                     {idx}
                                   </ToggleGroupItem>
@@ -3696,7 +3658,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   key={size}
                                   value={String(size)}
                                   aria-label={`Font height ${size}`}
-                                  className="flex-1 min-w-[28px] text-xs h-7 px-1.5"
+                                  className="flex-1 min-w-[28px] text-xs px-1.5"
                                 >
                                   {size}
                                 </ToggleGroupItem>
@@ -3743,17 +3705,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         >
                           <ActionTooltip content="Align left" side="top">
                             <ToggleGroupItem value="Left" aria-label="Align left" className="flex-1">
-                              <AlignLeft className="h-3.5 w-3.5" />
+                              <AlignLeft className="size-3.5" />
                             </ToggleGroupItem>
                           </ActionTooltip>
                           <ActionTooltip content="Align center" side="top">
                             <ToggleGroupItem value="Center" aria-label="Align center" className="flex-1">
-                              <AlignCenter className="h-3.5 w-3.5" />
+                              <AlignCenter className="size-3.5" />
                             </ToggleGroupItem>
                           </ActionTooltip>
                           <ActionTooltip content="Align right" side="top">
                             <ToggleGroupItem value="Right" aria-label="Align right" className="flex-1">
-                              <AlignRight className="h-3.5 w-3.5" />
+                              <AlignRight className="size-3.5" />
                             </ToggleGroupItem>
                           </ActionTooltip>
                         </ToggleGroup>
@@ -3859,11 +3821,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </div>
 
                     {/* ADVANCED RENDERING */}
-                    <details className="pt-2 border-t border-border/60">
-                      <summary className="text-xs font-semibold text-foreground cursor-pointer select-none">
-                        Advanced Rendering
-                      </summary>
-                      <div className="space-y-2.5 pt-2.5">
+                    <Collapsible defaultOpen={false} className="pt-2 border-t border-border/60">
+                      <CollapsibleTrigger className="flex w-full items-center justify-between text-xs font-semibold text-foreground cursor-pointer select-none py-1 [&[data-panel-open]>svg]:rotate-180">
+                        <span>Advanced Rendering</span>
+                        <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150" />
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="space-y-2.5 pt-2.5">
                         <SettingRow label="Vertical Align">
                           <ToggleGroup
                             size="sm"
@@ -3930,8 +3893,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             onChange={(v) => setZoneField("spaceWidth", v)}
                           />
                         </SettingRow>
-                      </div>
-                    </details>
+                      </CollapsibleContent>
+                    </Collapsible>
 
                     {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL, gated by PAS module) */}
                     {canUsePAS &&
@@ -3940,61 +3903,63 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         <SloganAudioStudioPanel
                           key={`slogan-audio-${safeSimulationIndex}`}
                           canUseTTS={canUseTTS}
-                        slideText={currentText}
-                        slideLanguage={currentLanguage}
-                        audioFileUrl={currentSimulation.audioFileUrl}
-                        audioFileName={currentSimulation.audioFileName}
-                        audioStoragePath={currentSimulation.audioStoragePath}
-                        audioSource={currentSimulation.audioSource}
-                        isPlayingAudio={Boolean(
-                          currentSimulation.audioFileUrl &&
-                            playingSlideAudioUrl === currentSimulation.audioFileUrl
-                        )}
-                        onTogglePlay={toggleSlideAudio}
-                        onStopPlay={stopChainedAudio}
-                        onAudioAttached={({ fileUrl, fileName, storagePath, source }) => {
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, fileUrl, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, fileName, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, storagePath, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, source, {
-                            shouldDirty: true,
-                          });
-                        }}
-                        onAudioDeleted={() => {
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, null, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, null, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, null, {
-                            shouldDirty: true,
-                          });
-                          setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, null, {
-                            shouldDirty: true,
-                          });
-                        }}
-                        onOpenPremadePicker={() => setIsPremadePickerOpen(true)}
-                      />
-                    )}
+                          slideText={currentText}
+                          slideLanguage={currentLanguage}
+                          audioFileUrl={currentSimulation.audioFileUrl}
+                          audioFileName={currentSimulation.audioFileName}
+                          audioStoragePath={currentSimulation.audioStoragePath}
+                          audioSource={currentSimulation.audioSource}
+                          isPlayingAudio={Boolean(
+                            currentSimulation.audioFileUrl &&
+                              playingSlideAudioUrl === currentSimulation.audioFileUrl
+                          )}
+                          onTogglePlay={toggleSlideAudio}
+                          onStopPlay={stopChainedAudio}
+                          onAudioAttached={({ fileUrl, fileName, storagePath, source }) => {
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, fileUrl, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, fileName, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, storagePath, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, source, {
+                              shouldDirty: true,
+                            });
+                          }}
+                          onAudioDeleted={() => {
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, null, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, null, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, null, {
+                              shouldDirty: true,
+                            });
+                            setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, null, {
+                              shouldDirty: true,
+                            });
+                          }}
+                          onOpenPremadePicker={() => setIsPremadePickerOpen(true)}
+                        />
+                      )}
 
                     {/* ATTACHED PREMADE AUDIO (Tab.INTERNAL non-slogan slides) */}
                     {selectedTab === Tab.INTERNAL && currentSimulation?.type !== "slogan" && (
                       <div className="space-y-2 pt-2 border-t border-border/60">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                            <Volume2 className="h-3.5 w-3.5 text-primary" />
+                            <Volume2 className="size-3.5 text-primary" />
                             <span>Slide Announcement Audio</span>
                           </span>
                           {currentSimulation?.audioFileUrl && (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="xs"
                               onClick={() => {
                                 if (currentSimulation.audioFileUrl === playingSlideAudioUrl) {
                                   stopChainedAudio();
@@ -4012,40 +3977,40 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   shouldDirty: true,
                                 });
                               }}
-                              className="text-[11px] font-medium text-destructive hover:underline cursor-pointer"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
                             >
                               Remove Audio
-                            </button>
+                            </Button>
                           )}
                         </div>
 
                         {currentSimulation?.audioFileUrl ? (
-                          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2">
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2">
                             <span
-                              className="text-[11px] font-mono text-amber-700 dark:text-amber-300 truncate"
+                              className="text-xs font-mono text-warning truncate"
                               title={currentSimulation.audioFileName || "premade-audio.mp3"}
                             >
                               {currentSimulation.audioFileName || "premade-audio.mp3"}
                             </span>
                             <Button
                               type="button"
-                              size="sm"
+                              size="xs"
                               variant={
                                 playingSlideAudioUrl === currentSimulation.audioFileUrl
                                   ? "default"
                                   : "outline"
                               }
-                              className="h-7 text-xs px-2.5 gap-1 shrink-0 cursor-pointer"
                               onClick={() => toggleSlideAudio(currentSimulation.audioFileUrl)}
+                              className="shrink-0"
                             >
                               {playingSlideAudioUrl === currentSimulation.audioFileUrl ? (
                                 <>
-                                  <Square className="h-3 w-3 fill-current" />
+                                  <Square className="size-3 fill-current" data-icon="inline-start" />
                                   <span>Stop</span>
                                 </>
                               ) : (
                                 <>
-                                  <Play className="h-3 w-3 fill-current" />
+                                  <Play className="size-3 fill-current" data-icon="inline-start" />
                                   <span>Play</span>
                                 </>
                               )}
@@ -4053,17 +4018,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           </div>
                         ) : (
                           <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-2.5 py-2">
-                            <span className="text-[11px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               No audio attached to this slide.
                             </span>
                             <Button
                               type="button"
-                              size="sm"
+                              size="xs"
                               variant="outline"
-                              className="h-7 text-xs px-2.5 gap-1 shrink-0 cursor-pointer"
                               onClick={() => setIsPremadePickerOpen(true)}
+                              className="shrink-0"
                             >
-                              <FileAudio className="h-3 w-3" />
+                              <FileAudio className="size-3" data-icon="inline-start" />
                               <span>Pick Premade</span>
                             </Button>
                           </div>
@@ -4079,10 +4044,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             {/* ------------------------------------------------------- */}
             {/* COLUMN 3: SLIDES LOOP / IN BUS CONFIGURATION            */}
             {/* ------------------------------------------------------- */}
-            <div className="flex flex-col flex-1 min-w-[340px] bg-background overflow-hidden">
+            <div className="flex flex-col flex-1 min-w-0 bg-background overflow-hidden">
               {/* IN BUS Sub-Tabs Bar */}
               {selectedTab === Tab.INTERNAL && (
-                <div className="flex flex-none items-center justify-between gap-3 border-b border-border bg-card px-3 py-2">
+                <div className="flex flex-none items-center justify-between gap-3 border-b border-border bg-card px-3 py-2 overflow-x-auto">
                   <Tabs
                     value={internalSubTab}
                     onValueChange={(val) => {
@@ -4099,7 +4064,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   >
                     <TabsList>
                       {visibleInternalSubTabs.map((sub) => (
-                        <TabsTrigger key={sub.id} value={sub.id} className="text-xs px-3">
+                        <TabsTrigger key={sub.id} value={sub.id}>
                           {sub.label}
                         </TabsTrigger>
                       ))}
@@ -4111,19 +4076,19 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               {/* Header */}
               <div className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border px-3 py-1.5 bg-card">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm font-bold text-foreground">
+                  <span className="text-sm font-semibold text-foreground">
                     {isInternalStopsMode ? "Stops & Announcements" : "Simulations"}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-muted text-foreground border border-border font-mono text-[11px] font-bold">
+                  <Badge variant="brand" className="font-mono tabular-nums">
                     {isInternalStopsMode ? stopsRecords.length : visibleSimulations.length}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {isInternalStopsMode ? (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-medium text-muted-foreground">Stage</span>
+                      <span className="text-xs font-medium text-muted-foreground">Stage</span>
                       <ToggleGroup
                         size="sm"
                         variant="outline"
@@ -4135,18 +4100,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           }
                         }}
                       >
-                        <ToggleGroupItem value="none" className="h-7 text-xs px-2.5">
-                          None
-                        </ToggleGroupItem>
-                        <ToggleGroupItem value="current" className="h-7 text-xs px-2.5">
-                          Current
-                        </ToggleGroupItem>
-                        <ToggleGroupItem value="next" className="h-7 text-xs px-2.5">
-                          Next
-                        </ToggleGroupItem>
-                        <ToggleGroupItem value="arriving" className="h-7 text-xs px-2.5">
-                          Arriving
-                        </ToggleGroupItem>
+                        <ToggleGroupItem value="none">None</ToggleGroupItem>
+                        <ToggleGroupItem value="current">Current</ToggleGroupItem>
+                        <ToggleGroupItem value="next">Next</ToggleGroupItem>
+                        <ToggleGroupItem value="arriving">Arriving</ToggleGroupItem>
                       </ToggleGroup>
 
                       {(playbackPhase !== "idle" || playingSlideAudioUrl) && (
@@ -4154,10 +4111,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs font-medium px-2.5 cursor-pointer"
                           onClick={stopChainedAudio}
                         >
-                          <Square className="h-3 w-3 mr-1 fill-current" /> Stop Audio
+                          <Square className="size-3 fill-current" data-icon="inline-start" /> Stop Audio
                         </Button>
                       )}
                     </div>
@@ -4173,11 +4129,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       <Button
                         variant={isCycling ? "default" : "outline"}
                         size="sm"
-                        className="h-7 text-xs font-medium px-2.5"
                         disabled={!isCycling && visibleSimulations.length <= 1}
                         onClick={() => setIsCycling(!isCycling)}
                       >
-                        {isCycling ? <Pause className="h-3 w-3 mr-1" /> : <Play className="h-3 w-3 mr-1" />}
+                        {isCycling ? (
+                          <Pause className="size-3.5" data-icon="inline-start" />
+                        ) : (
+                          <Play className="size-3.5" data-icon="inline-start" />
+                        )}
                         {isCycling ? "Stop" : "Auto Play"}
                       </Button>
                     </ActionTooltip>
@@ -4186,55 +4145,56 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   {/* Add Slide Dropdown */}
                   {!isInternalStopsMode && (
                     <DropdownMenu>
-                      <ActionTooltip content="Add a new slide to this signboard loop" side="bottom">
-                        <DropdownMenuTrigger
-                          type="button"
-                          className="h-7 text-xs font-semibold px-2.5 inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
-                        >
-                          <Plus className="h-3 w-3 mr-1" /> Add Simulation
-                        </DropdownMenuTrigger>
-                      </ActionTooltip>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button type="button" size="sm" title="Add a new slide to this signboard loop">
+                            <Plus className="size-3.5" data-icon="inline-start" /> Add Simulation
+                          </Button>
+                        }
+                      />
                       <DropdownMenuContent align="end" className="min-w-[200px]">
-                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "route") && (
-                          <>
-                            <DropdownMenuItem onClick={() => handleAddSlide("single", "route")}>
-                              <Layers className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span> Single-Line </span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAddSlide("two", "route")}>
-                              <Columns className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span> Two-Line </span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAddSlide("three", "route")}>
-                              <Layers className="h-3.5 w-3.5 text-primary mr-2" />
-                              <span> Three-Line </span>
-                            </DropdownMenuItem>
-                            {selectedTab !== Tab.INTERNAL && <DropdownMenuSeparator />}
-                          </>
-                        )}
-                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "announcements") && (
-                          <DropdownMenuItem onClick={() => handleAddSlide("single", "slogan")}>
-                            <MessageSquare className="h-3.5 w-3.5 text-amber-500 mr-2" />
-                            <span> Slogan / Announcement</span>
-                          </DropdownMenuItem>
-                        )}
-                        {(selectedTab !== Tab.INTERNAL || internalSubTab === "special_messages") && (
-                          <DropdownMenuItem onClick={() => handleAddSlide("single", "special message")}>
-                            <Mic className="h-3.5 w-3.5 text-amber-500 mr-2" />
-                            <span>Special Message</span>
-                          </DropdownMenuItem>
-                        )}
-                        {canUsePAS &&
-                          selectedTab === Tab.INTERNAL &&
-                          internalSubTab === "special_messages" && (
+                        <DropdownMenuGroup>
+                          {(selectedTab !== Tab.INTERNAL || internalSubTab === "route") && (
                             <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
-                                <FileAudio className="h-3.5 w-3.5 text-primary mr-2" />
-                                <span> Premade Audios</span>
+                              <DropdownMenuItem onClick={() => handleAddSlide("single", "route")}>
+                                <Layers className="size-3.5 text-primary" />
+                                <span>Single-Line</span>
                               </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleAddSlide("two", "route")}>
+                                <Columns className="size-3.5 text-primary" />
+                                <span>Two-Line</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleAddSlide("three", "route")}>
+                                <Layers className="size-3.5 text-primary" />
+                                <span>Three-Line</span>
+                              </DropdownMenuItem>
+                              {selectedTab !== Tab.INTERNAL && <DropdownMenuSeparator />}
                             </>
                           )}
+                          {(selectedTab !== Tab.INTERNAL || internalSubTab === "announcements") && (
+                            <DropdownMenuItem onClick={() => handleAddSlide("single", "slogan")}>
+                              <MessageSquare className="size-3.5 text-warning" />
+                              <span>Slogan / Announcement</span>
+                            </DropdownMenuItem>
+                          )}
+                          {(selectedTab !== Tab.INTERNAL || internalSubTab === "special_messages") && (
+                            <DropdownMenuItem onClick={() => handleAddSlide("single", "special message")}>
+                              <Mic className="size-3.5 text-warning" />
+                              <span>Special Message</span>
+                            </DropdownMenuItem>
+                          )}
+                          {canUsePAS &&
+                            selectedTab === Tab.INTERNAL &&
+                            internalSubTab === "special_messages" && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
+                                  <FileAudio className="size-3.5 text-primary" />
+                                  <span>Premade Audios</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                        </DropdownMenuGroup>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -4242,28 +4202,29 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   {/* Copy All Dropdown */}
                   {selectedTab !== Tab.INTERNAL && visibleSimulations.length > 0 && (
                     <DropdownMenu>
-                      <ActionTooltip content="Copy all slides to another signboard display" side="bottom">
-                        <DropdownMenuTrigger
-                          type="button"
-                          className="h-7 text-xs font-medium px-2.5 inline-flex items-center justify-center rounded-md border border-input bg-background hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                        >
-                          <Copy className="h-3 w-3 mr-1" /> Copy To
-                        </DropdownMenuTrigger>
-                      </ActionTooltip>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button type="button" variant="outline" size="sm" title="Copy all slides to another signboard display">
+                            <Copy className="size-3.5" data-icon="inline-start" /> Copy To
+                          </Button>
+                        }
+                      />
                       <DropdownMenuContent align="end" className="min-w-[170px]">
-                        <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">
-                          Copy To:
-                        </DropdownMenuLabel>
-                        {BOARD_ITEMS.filter(
-                          (b) => isBoardSlidesTab(b.id) && b.id !== selectedTab
-                        ).map((b) => (
-                          <DropdownMenuItem key={b.id} onClick={() => handleCopyAllToBoard(b.id)}>
-                            <span className="w-4 text-center font-bold text-[11px] text-foreground mr-1.5">
-                              {b.letter}
-                            </span>
-                            <span>{b.label} DB</span>
-                          </DropdownMenuItem>
-                        ))}
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel className="text-xs uppercase font-semibold text-muted-foreground">
+                            Copy To
+                          </DropdownMenuLabel>
+                          {BOARD_ITEMS.filter(
+                            (b) => isBoardSlidesTab(b.id) && b.id !== selectedTab
+                          ).map((b) => (
+                            <DropdownMenuItem key={b.id} onClick={() => handleCopyAllToBoard(b.id)}>
+                              <span className="w-4 text-center font-bold text-xs text-foreground">
+                                {b.letter}
+                              </span>
+                              <span>{b.label} DB</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuGroup>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -4273,10 +4234,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="h-7 text-xs font-medium px-2 shrink-0 cursor-pointer"
                         onClick={handleClearAllSlides}
+                        aria-label="Delete all slides from current view"
                       >
-                        <Trash2 className="h-3 w-3 sm:mr-1" />
+                        <Trash2 className="size-3.5" data-icon="inline-start" />
                         <span className="hidden sm:inline">Delete All</span>
                       </Button>
                     </ActionTooltip>
@@ -4286,7 +4247,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
               {/* Board Size row */}
               <div className="flex flex-none flex-wrap items-center gap-x-6 gap-y-2 border-b border-border bg-card/60 px-4 py-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {currentBoardItem.label} Board Size
                 </span>
                 <div className="flex items-center gap-2">
@@ -4310,7 +4271,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             value={String(h)}
                             aria-label={`Height ${h}`}
                             disabled={isInternalStopsMode ? false : simulations.length === 0}
-                            className="flex-1 text-xs"
+                            className="flex-1 text-xs tabular-nums"
                           >
                             {h}
                           </ToggleGroupItem>
@@ -4319,14 +4280,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </ToggleGroup>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-w-full">
                   <span className="text-xs font-medium text-foreground">Width</span>
-                  <div className="w-72">
+                  <div className="w-full sm:w-72">
                     <ToggleGroup
                       size="sm"
                       variant="outline"
                       spacing={1}
-                      className="w-full flex"
+                      className="w-full flex flex-wrap sm:flex-nowrap"
                       value={[String(activeWidth)]}
                       onValueChange={(val) => {
                         if (val.length > 0)
@@ -4340,7 +4301,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             value={String(w)}
                             aria-label={`Width ${w}`}
                             disabled={isInternalStopsMode ? false : simulations.length === 0}
-                            className="flex-1 text-xs px-1"
+                            className="flex-1 text-xs px-1 tabular-nums"
                           >
                             {w}
                           </ToggleGroupItem>
@@ -4367,7 +4328,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="mt-1 text-xs"
+                        className="mt-1"
                         onClick={() => handleTabChange(Tab.ROUTE_INFO)}
                       >
                         Go to Route Info
@@ -4393,7 +4354,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <div className="flex items-center gap-2 min-w-0 flex-wrap">
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded font-mono font-bold text-xs",
+                                  "px-2 py-0.5 rounded font-mono font-bold text-xs tabular-nums",
                                   isActiveStop
                                     ? "bg-primary text-primary-foreground"
                                     : "bg-muted text-foreground"
@@ -4404,11 +4365,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               <span className="text-xs font-bold text-foreground truncate">
                                 {stop.stopName}
                               </span>
-                              <span className="text-[10px] font-mono text-muted-foreground">
+                              <span className="text-xs font-mono text-muted-foreground tabular-nums">
                                 ID: {stop.stopId}
                               </span>
                               {stop.latitude != null && stop.longitude != null && (
-                                <span className="text-[10px] font-mono text-muted-foreground">
+                                <span className="text-xs font-mono text-muted-foreground tabular-nums">
                                   ({stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)})
                                 </span>
                               )}
@@ -4417,39 +4378,39 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <div className="flex items-center gap-2 shrink-0">
                               {stop.audioFileUrl ? (
                                 <>
-                                  <span
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono max-w-[180px] truncate"
+                                  <Badge
+                                    variant="success"
+                                    className="font-mono max-w-[180px]"
                                     title={stop.audioFileName || stop.audioFileUrl}
                                   >
-                                    <Volume2 className="h-3 w-3 shrink-0" />
+                                    <Volume2 className="size-3 shrink-0" />
                                     <span className="truncate">
                                       {stop.audioFileName || "Audio Ready"}
                                     </span>
-                                  </span>
+                                  </Badge>
                                   <Button
                                     type="button"
-                                    size="sm"
+                                    size="xs"
                                     variant={isPlayingThisStop ? "default" : "outline"}
-                                    className="h-7 text-xs px-2.5 gap-1 cursor-pointer"
                                     onClick={() => toggleSlideAudio(stop.audioFileUrl)}
                                   >
                                     {isPlayingThisStop ? (
                                       <>
-                                        <Square className="h-3 w-3 fill-current" />
+                                        <Square className="size-3 fill-current" data-icon="inline-start" />
                                         <span>Stop</span>
                                       </>
                                     ) : (
                                       <>
-                                        <Play className="h-3 w-3 fill-current" />
+                                        <Play className="size-3 fill-current" data-icon="inline-start" />
                                         <span>Play Audio</span>
                                       </>
                                     )}
                                   </Button>
                                 </>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                  <VolumeX className="h-3 w-3 shrink-0" /> No Stop Audio
-                                </span>
+                                <Badge variant="warning">
+                                  <VolumeX className="size-3 shrink-0" /> No Stop Audio
+                                </Badge>
                               )}
                             </div>
                           </div>
@@ -4460,7 +4421,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               No language entries generated for this stop.
                             </div>
                           ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
                               {stop.languages.map((langRec) => {
                                 const langMeta = AVAILABLE_LANGUAGES.find(
                                   (l) => l.code.toLowerCase() === langRec.language.toLowerCase()
@@ -4490,7 +4451,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                       <div className="flex items-center gap-1.5">
                                         <Badge
                                           variant={isActiveLang ? "default" : "secondary"}
-                                          className="text-[10px] uppercase font-mono"
+                                          className="uppercase font-mono"
                                         >
                                           {langRec.language}
                                         </Badge>
@@ -4499,11 +4460,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                         </span>
                                       </div>
                                       {hasBitmap ? (
-                                        <span className="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                        <span className="text-xs font-mono font-semibold text-success tabular-nums">
                                           {bitmapCols} cols
                                         </span>
                                       ) : (
-                                        <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400">
+                                        <span className="text-xs font-mono text-warning">
                                           No bitmap
                                         </span>
                                       )}
@@ -4513,7 +4474,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                       {langRec.translitaratedtext || "—"}
                                     </div>
 
-                                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-muted-foreground w-full">
+                                    <div className="flex items-center justify-between gap-2 text-xs font-mono text-muted-foreground w-full">
                                       <span className="truncate">
                                         Bitmap: {hasBitmap ? `${langRec.bitmap.slice(0, 24)}…` : "Pending"}
                                       </span>
@@ -4521,9 +4482,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                         <span
                                           className={cn(
                                             "shrink-0 font-sans font-semibold",
-                                            stageAudio
-                                              ? "text-emerald-600 dark:text-emerald-400"
-                                              : "text-amber-600 dark:text-amber-400"
+                                            stageAudio ? "text-success" : "text-warning"
                                           )}
                                         >
                                           {stageAudio ? "Stage Ready" : "No Stage Audio"}
@@ -4539,9 +4498,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       );
                     })
                   )
-                ) : visibleSimulations.length === 0 ? (
-                  <></>
-                ) : (
+                ) : visibleSimulations.length === 0 ? null : (
                   visibleSimulations.map(({ sim, index }, visiblePos) => {
                     const isSelected = index === safeSimulationIndex;
                     const format = sim.format || "two";
@@ -4564,18 +4521,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         key={`${selectedTab}_slide_${index}`}
                         onClick={() => setSelectedSimulationIndex(index)}
                         className={cn(
-                          "flex flex-col rounded-xl border p-3 cursor-pointer transition-all shadow-xs",
+                          "flex flex-col rounded-xl border p-3 cursor-pointer transition-all duration-150 shadow-2xs",
                           isSelected
-                            ? "bg-card border-primary ring-2 ring-primary shadow-md"
-                            : "bg-card border-border hover:border-muted-foreground hover:shadow-sm"
+                            ? "bg-surface-tinted/50 border-primary ring-2 ring-brand-border shadow-surface"
+                            : "bg-card border-border hover:border-brand-border/70 hover:shadow-surface"
                         )}
                       >
                         {/* Slide Card Header */}
-                        <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+                        <div className="flex items-center justify-between pb-2 mb-2 border-b border-border gap-2">
                           <div className="flex items-center gap-2 min-w-0 flex-wrap">
                             <span
                               className={cn(
-                                "px-2 py-0.5 rounded font-mono font-bold text-xs",
+                                "px-2 py-0.5 rounded font-mono font-bold text-xs tabular-nums",
                                 isSelected
                                   ? "bg-primary text-primary-foreground"
                                   : "bg-muted text-foreground"
@@ -4593,61 +4550,61 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <span className="text-xs text-muted-foreground capitalize font-medium">
                               • {simType}
                             </span>
-                            <span className="text-xs font-mono text-muted-foreground font-medium">
+                            <span className="text-xs font-mono text-muted-foreground font-medium tabular-nums">
                               • {w}×{h}
                             </span>
                             {sim.audioFileUrl && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1">
-                                <Volume2 className="h-2.5 w-2.5" /> PAS Audio
-                              </span>
+                              <Badge variant="warning">
+                                <Volume2 className="size-3" /> PAS Audio
+                              </Badge>
                             )}
                           </div>
 
                           {/* Reorder & Action Buttons */}
                           <div
-                            className="flex items-center gap-1"
+                            className="flex items-center gap-1 shrink-0"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <ActionTooltip content="Move slide up in playback sequence" side="top">
                               <Button
                                 variant="outline"
-                                size="icon"
-                                className="h-7 w-7 text-foreground"
+                                size="icon-xs"
+                                aria-label="Move slide up in playback sequence"
                                 disabled={visiblePos === 0}
                                 onClick={() => handleMoveSlide(index, "up")}
                               >
-                                <ChevronUp className="h-3.5 w-3.5" />
+                                <ChevronUp className="size-3.5" />
                               </Button>
                             </ActionTooltip>
                             <ActionTooltip content="Move slide down in playback sequence" side="top">
                               <Button
                                 variant="outline"
-                                size="icon"
-                                className="h-7 w-7 text-foreground"
+                                size="icon-xs"
+                                aria-label="Move slide down in playback sequence"
                                 disabled={visiblePos === visibleSimulations.length - 1}
                                 onClick={() => handleMoveSlide(index, "down")}
                               >
-                                <ChevronDown className="h-3.5 w-3.5" />
+                                <ChevronDown className="size-3.5" />
                               </Button>
                             </ActionTooltip>
                             <ActionTooltip content="Duplicate this slide" side="top">
                               <Button
                                 variant="outline"
-                                size="icon"
-                                className="h-7 w-7 text-foreground"
+                                size="icon-xs"
+                                aria-label="Duplicate this slide"
                                 onClick={() => handleDuplicateSlide(index)}
                               >
-                                <Copy className="h-3.5 w-3.5" />
+                                <Copy className="size-3.5" />
                               </Button>
                             </ActionTooltip>
                             <ActionTooltip content="Delete this slide from loop" side="top">
                               <Button
                                 variant="destructive"
-                                size="icon"
-                                className="h-7 w-7"
+                                size="icon-xs"
+                                aria-label="Delete this slide from loop"
                                 onClick={() => handleRemoveSlide(index)}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="size-3.5" />
                               </Button>
                             </ActionTooltip>
                           </div>
@@ -4657,13 +4614,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         {format === "two" ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div className="flex flex-col p-2.5 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-                                ROUTE NUMBER ZONE
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
+                                Route Number Zone
                               </span>
                               <span className="text-xs font-mono font-bold text-foreground truncate">
                                 {routeNumText || "—"}
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-mono mt-1 truncate">
+                              <span className="text-xs text-muted-foreground font-mono mt-1 truncate">
                                 Font: {texts.sideText?.fontHeight || 14}px •{" "}
                                 {texts.sideText?.position || "Center"} •{" "}
                                 {texts.sideText?.scrollType || "Fixed"}
@@ -4671,13 +4628,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </div>
 
                             <div className="flex flex-col p-2.5 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-                                DESTINATION TEXT ZONE
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
+                                Destination Text Zone
                               </span>
                               <span className="text-xs font-semibold text-foreground truncate">
                                 {destText || "—"}
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-mono mt-1 truncate">
+                              <span className="text-xs text-muted-foreground font-mono mt-1 truncate">
                                 Font: {texts.text?.fontHeight || 14}px (
                                 {texts.text?.fontWeight || "Bold"}) • Scroll:{" "}
                                 {texts.text?.scrollType || "Right To Left"} • Lang:{" "}
@@ -4688,13 +4645,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         ) : format === "single" ? (
                           <div className="flex flex-col gap-2">
                             <div className="flex flex-col p-2.5 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-                                DESTINATION TEXT ZONE
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
+                                Destination Text Zone
                               </span>
                               <span className="text-xs font-semibold text-foreground truncate">
                                 {singleText || "—"}
                               </span>
-                              <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground font-mono mt-1">
+                              <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted-foreground font-mono mt-1">
                                 <span>
                                   Font: {texts.text?.fontHeight || 14}px (
                                   {texts.text?.fontWeight || "Bold"}) • Scroll:{" "}
@@ -4705,14 +4662,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </div>
 
                             {sim.audioFileUrl && (
-                              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-mono">
+                              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-warning/10 border border-warning/30 text-xs text-warning font-mono">
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <Volume2
                                     className={cn(
-                                      "h-3 w-3 shrink-0",
+                                      "size-3.5 shrink-0",
                                       playingSlideAudioUrl === sim.audioFileUrl
                                         ? "text-primary animate-pulse"
-                                        : "text-amber-500"
+                                        : "text-warning"
                                     )}
                                   />
                                   <span className="truncate">
@@ -4721,22 +4678,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 </div>
                                 <Button
                                   type="button"
-                                  size="sm"
+                                  size="xs"
                                   variant={playingSlideAudioUrl === sim.audioFileUrl ? "default" : "outline"}
-                                  className="h-6 text-[11px] font-sans font-semibold px-2 gap-1 shrink-0 cursor-pointer"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     toggleSlideAudio(sim.audioFileUrl);
                                   }}
+                                  className="shrink-0 font-sans"
                                 >
                                   {playingSlideAudioUrl === sim.audioFileUrl ? (
                                     <>
-                                      <Square className="h-2.5 w-2.5 fill-current" />
+                                      <Square className="size-3 fill-current" data-icon="inline-start" />
                                       <span>Stop</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Play className="h-2.5 w-2.5 fill-current" />
+                                      <Play className="size-3 fill-current" data-icon="inline-start" />
                                       <span>Play</span>
                                     </>
                                   )}
@@ -4747,24 +4704,24 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         ) : (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                             <div className="flex flex-col p-2 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
-                                ROUTE ZONE
+                              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                Route Zone
                               </span>
                               <span className="text-xs font-mono font-bold text-foreground truncate">
                                 {routeNumText || "—"}
                               </span>
                             </div>
                             <div className="flex flex-col p-2 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
-                                UPPER LINE
+                              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                Upper Line
                               </span>
                               <span className="text-xs font-medium text-foreground truncate">
                                 {texts.upperHalfText?.text || "—"}
                               </span>
                             </div>
                             <div className="flex flex-col p-2 rounded-lg bg-muted/60 border border-border">
-                              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
-                                LOWER LINE
+                              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                Lower Line
                               </span>
                               <span className="text-xs font-medium text-foreground truncate">
                                 {texts.lowerHalfText?.text || "—"}
@@ -4798,28 +4755,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
           {/* Confirmation Dialog on Unsaved Exit */}
           <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-            <DialogContent className="flex p-6 w-[90vw] max-w-[360px] font-sans gap-4 flex-col bg-card rounded-2xl">
+            <DialogContent className="sm:max-w-[380px]">
               <DialogHeader>
-                <DialogTitle className="text-base font-bold text-foreground">
-                  Unsaved Changes
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Unsaved Changes</DialogTitle>
+                <DialogDescription>
                   You have unsaved changes. Are you sure you want to go back without saving?
                 </DialogDescription>
               </DialogHeader>
-              <div className="flex flex-col gap-2 w-full pt-2">
+              <div className="flex flex-col gap-2 w-full">
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="w-full h-8 text-xs font-medium"
                   onClick={() => setShowConfirmDialog(false)}
                 >
                   Keep Editing
                 </Button>
                 <Button
                   variant="destructive"
-                  size="sm"
-                  className="w-full h-8 text-xs font-medium"
                   onClick={() => {
                     setShowConfirmDialog(false);
                     clearDesiredLanguages();
@@ -4829,8 +4780,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                   Go Back Without Saving
                 </Button>
                 <Button
-                  size="sm"
-                  className="w-full h-8 text-xs font-medium"
                   onClick={() => {
                     setShowConfirmDialog(false);
                     handleSubmit(onSubmit)();

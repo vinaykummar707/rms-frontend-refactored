@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from "react";
-import { cn } from "cn";
 import {
   Table,
   TableHeader,
@@ -11,11 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { ActionTooltip } from "@/components/common/ActionTooltip";
+import { DataTablePagination } from "@/components/common/DataTablePagination";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { INDIAN_LANGUAGES } from "@/features/stops/services/edgeTtsService";
 import { formatDate } from "@/shared/utils/dateUtils";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
@@ -24,10 +21,6 @@ import {
   Download,
   Trash2,
   FileAudio,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Languages,
   Pencil,
 } from "lucide-react";
@@ -37,26 +30,6 @@ function formatFileSize(bytes?: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function ActionTooltip({
-  content,
-  children,
-  side = "top",
-}: {
-  content: string;
-  children: React.ReactElement;
-  side?: "top" | "bottom" | "left" | "right";
-}) {
-  if (!content) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent side={side} className="text-xs font-medium">
-        {content}
-      </TooltipContent>
-    </Tooltip>
-  );
 }
 
 export interface PremadeAudiosTableProps {
@@ -103,11 +76,11 @@ export function PremadeAudiosTable({
   };
 
   return (
-    <div className="w-full rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+    <div className="w-full rounded-xl border border-border bg-card shadow-surface overflow-hidden">
       <div className="relative w-full overflow-x-auto">
         <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow className="hover:bg-transparent border-b border-border/80">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
               <TableHead className="w-12 text-center font-semibold text-xs text-foreground">
                 #
               </TableHead>
@@ -164,17 +137,13 @@ export function PremadeAudiosTable({
               ))
             ) : paginatedAudios.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="h-36 text-center text-xs text-muted-foreground"
-                >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <FileAudio className="h-8 w-8 text-muted-foreground/40" />
-                    <span className="font-medium text-foreground">No premade audios found</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      Synthesize or upload your first premade audio clip above.
-                    </span>
-                  </div>
+                <TableCell colSpan={7} className="p-6">
+                  <EmptyState
+                    icon={<FileAudio className="size-5 text-muted-foreground" />}
+                    title="No premade audios found"
+                    description="Synthesize or upload your first premade audio clip above."
+                    className="border-none bg-transparent py-6"
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -190,27 +159,22 @@ export function PremadeAudiosTable({
                     : "MP3";
 
                 return (
-                  <TableRow
-                    key={audio.id}
-                    className="hover:bg-muted/40 transition-colors border-b border-border/60"
-                  >
-                    {/* Index */}
-                    <TableCell className="text-center font-mono text-xs text-muted-foreground py-3">
+                  <TableRow key={audio.id}>
+                    <TableCell className="py-3 text-center font-mono text-xs tabular-nums text-muted-foreground">
                       #{serialNumber}
                     </TableCell>
 
-                    {/* Reference Text & Spoken Announcement Text */}
                     <TableCell className="min-w-[260px] py-3">
                       <div className="space-y-1">
                         <span
-                          className="font-semibold text-xs text-foreground block line-clamp-1"
+                          className="line-clamp-1 block text-xs font-semibold text-foreground"
                           title={audio.reference_text}
                         >
                           {audio.reference_text}
                         </span>
                         {audio.announcement_text && (
                           <p
-                            className="text-[11px] w-[260px] text-ellipsis text-muted-foreground line-clamp-2 italic bg-muted/40 px-1.5 py-0.5 rounded border border-border/40"
+                            className="line-clamp-2 w-[260px] rounded border border-border/50 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground italic"
                             title={audio.announcement_text}
                           >
                             "{audio.announcement_text}"
@@ -219,32 +183,25 @@ export function PremadeAudiosTable({
                       </div>
                     </TableCell>
 
-                    {/* Playback Preview */}
-                    <TableCell className="w-[130px] text-center py-2">
+                    <TableCell className="w-[130px] py-2 text-center">
                       <ActionTooltip
-                        content={isPlaying ? "Stop playback" : "Play audio announcement"}
+                        label={isPlaying ? "Stop playback" : "Play audio announcement"}
                         side="top"
                       >
                         <Button
                           type="button"
                           variant={isPlaying ? "default" : "outline"}
                           size="sm"
-                          className={cn(
-                            "h-7 text-xs px-2.5 gap-1.5 font-semibold shadow-xs transition-colors",
-                            isPlaying
-                              ? "bg-primary text-primary-foreground"
-                              : "border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground"
-                          )}
                           onClick={() => onPlayAudio(audio.url)}
                         >
                           {isPlaying ? (
                             <>
-                              <span className="h-2 w-2 rounded-full bg-primary-foreground animate-ping inline-block" />
+                              <span className="inline-block size-2 animate-ping rounded-full bg-current" />
                               <span>Playing</span>
                             </>
                           ) : (
                             <>
-                              <Play className="h-3.5 w-3.5 fill-current" />
+                              <Play data-icon="inline-start" className="fill-current" />
                               <span>Play</span>
                             </>
                           )}
@@ -252,26 +209,22 @@ export function PremadeAudiosTable({
                       </ActionTooltip>
                     </TableCell>
 
-                    {/* Voice & Language */}
                     <TableCell className="min-w-[170px] py-3">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] h-5 px-1.5 font-medium gap-1"
-                          >
-                            <Languages className="h-2.5 w-2.5" />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="secondary">
+                            <Languages data-icon="inline-start" />
                             <span>{langConfig?.name || audio.language || "en-IN"}</span>
                           </Badge>
                           {audio.speed && (
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="font-mono text-xs tabular-nums text-muted-foreground">
                               {audio.speed}
                             </span>
                           )}
                         </div>
                         {audio.voice && (
                           <span
-                            className="text-[11px] text-muted-foreground block truncate max-w-[160px]"
+                            className="block max-w-[160px] truncate text-xs text-muted-foreground"
                             title={audio.voice}
                           >
                             {audio.voice}
@@ -280,22 +233,18 @@ export function PremadeAudiosTable({
                       </div>
                     </TableCell>
 
-                    {/* File Details */}
                     <TableCell className="min-w-[160px] py-3">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                          <Badge
-                            variant="outline"
-                            className="text-[9px] h-4 px-1 font-mono font-bold uppercase"
-                          >
+                          <Badge variant="outline" className="font-mono uppercase">
                             {formatLabel}
                           </Badge>
-                          <span className="text-xs font-mono text-foreground">
+                          <span className="font-mono text-xs tabular-nums text-foreground">
                             {formatFileSize(audio.file_size)}
                           </span>
                         </div>
                         <span
-                          className="text-[11px] text-muted-foreground block truncate max-w-[150px]"
+                          className="block max-w-[150px] truncate text-xs text-muted-foreground"
                           title={audio.file_name}
                         >
                           {audio.file_name}
@@ -303,54 +252,53 @@ export function PremadeAudiosTable({
                       </div>
                     </TableCell>
 
-                    {/* Created Date */}
                     <TableCell className="w-[160px] py-3">
-                      <span className="text-xs text-muted-foreground block whitespace-nowrap">
+                      <span className="block text-xs whitespace-nowrap tabular-nums text-muted-foreground">
                         {formatDate(audio.created_at)}
                       </span>
                     </TableCell>
 
-                    {/* Actions */}
-                    <TableCell className="w-[130px] text-right pr-4 py-3">
+                    <TableCell className="w-[130px] py-3 pr-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         {onEdit && (
-                          <ActionTooltip content="Edit reference or announcement audio" side="top">
+                          <ActionTooltip
+                            label="Edit reference or announcement audio"
+                            side="top"
+                          >
                             <Button
                               type="button"
-                              variant="outline"
-                              size="icon-sm"
-                              className="h-7 w-7 border-border hover:border-primary text-muted-foreground hover:text-primary shadow-xs"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onEdit(audio)}
                               aria-label={`Edit audio ${audio.reference_text}`}
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="size-3.5" />
                             </Button>
                           </ActionTooltip>
                         )}
 
-                        <ActionTooltip content="Download audio file" side="top">
+                        <ActionTooltip label="Download audio file" side="top">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="icon-sm"
-                            className="h-7 w-7 border-border hover:border-primary text-muted-foreground hover:text-primary shadow-xs"
+                            variant="ghost"
+                            size="icon-xs"
                             onClick={() => handleDownload(audio)}
                             aria-label={`Download audio for ${audio.reference_text}`}
                           >
-                            <Download className="h-3.5 w-3.5" />
+                            <Download className="size-3.5" />
                           </Button>
                         </ActionTooltip>
 
-                        <ActionTooltip content="Delete audio from storage & inventory" side="top">
+                        <ActionTooltip label="Delete audio from storage & inventory" side="top">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="icon-sm"
-                            className="h-7 w-7 border-border hover:border-destructive text-muted-foreground hover:text-destructive hover:bg-destructive/10 shadow-xs"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => onDelete(audio)}
                             aria-label={`Delete audio ${audio.reference_text}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="size-3.5" />
                           </Button>
                         </ActionTooltip>
                       </div>
@@ -363,64 +311,15 @@ export function PremadeAudiosTable({
         </Table>
       </div>
 
-      {/* Pagination Footer */}
       {audios.length > pageSize && (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-border/80 bg-muted/20 text-xs">
-          <span className="text-muted-foreground">
-            Showing{" "}
-            <strong>
-              {(currentPage - 1) * pageSize + 1}-
-              {Math.min(currentPage * pageSize, audios.length)}
-            </strong>{" "}
-            of <strong>{audios.length}</strong> premade audios
-          </span>
-
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(1)}
-              className="h-7 w-7"
-            >
-              <ChevronsLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-7 w-7"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <span className="px-2 font-medium">
-              Page {currentPage} of {totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 w-7"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage(totalPages)}
-              className="h-7 w-7"
-            >
-              <ChevronsRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+        <DataTablePagination
+          page={currentPage}
+          pageSize={pageSize}
+          totalItems={audios.length}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          itemLabel="premade audios"
+        />
       )}
     </div>
   );

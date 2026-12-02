@@ -4,6 +4,7 @@ import { useAuthStore } from "@/core/auth/authStore";
 import { validateCurrentSession } from "@/core/auth/authService";
 import { notify } from "@/core/notifications/notificationService";
 import { ROUTES } from "@/navigation/routes";
+import { Spinner } from "@/components/ui/spinner";
 
 interface AuthGuardProps {
   children: ReactNode;
@@ -62,7 +63,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted-foreground/30 border-t-primary" />
+          <Spinner className="size-8 text-primary" />
           <span className="text-sm text-muted-foreground">Verifying session...</span>
         </div>
       </div>

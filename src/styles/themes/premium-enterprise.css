@@ -1,0 +1,95 @@
+/* Theme 01: Premium Enterprise (Default)
+ * Personality: Sophisticated, trustworthy, refined, balanced density, deep teal navigation.
+ */
+:root,
+[data-theme="premium-enterprise"] {
+    /* Canvas & Core Surfaces */
+    --background: #F5F9F8;
+    --foreground: #173C39;
+    --card: #FFFFFF;
+    --card-foreground: #173C39;
+    --popover: #FFFFFF;
+    --popover-foreground: #173C39;
+
+    /* Primary & Supporting Palette */
+    --primary: #0F766E;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E0F2EF;
+    --secondary-foreground: #134E4A;
+    --muted: #EAF1EF;
+    --muted-foreground: #486460;
+    --accent: #CCFBF1;
+    --accent-foreground: #115E59;
+    --destructive: #C81E1E;
+    --destructive-foreground: #FFFFFF;
+    --border: #D5E5E1;
+    --input: #C4DAD5;
+    --ring: #0D9488;
+
+    /* Surface Hierarchy */
+    --surface: #F9FCFB;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #EAF2F0;
+    --surface-tinted: #EEF8F6;
+    --surface-brand: #134E4A;
+    --surface-brand-foreground: #F0FDFA;
+    --surface-hover: #E6F4F1;
+    --surface-selected: #DDF7F2;
+    --surface-selected-foreground: #0F4C47;
+    --surface-overlay: rgba(15, 45, 42, 0.28);
+
+    /* Brand Accents */
+    --brand: #0D9488;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #CCFBF1;
+    --brand-subtle-foreground: #115E59;
+    --brand-emphasis: #115E59;
+    --brand-emphasis-foreground: #FFFFFF;
+    --brand-border: #8CD9CE;
+
+    /* Semantic Status Colors (WCAG AA Checked) */
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #E6F7F0;
+    --success-subtle-foreground: #065F46;
+    --warning: #B45309;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FEF5E6;
+    --warning-subtle-foreground: #92400E;
+    --info: #0369A1;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #E8F4FA;
+    --info-subtle-foreground: #075985;
+    --destructive-subtle: #FDECEC;
+    --destructive-subtle-foreground: #991B1B;
+
+    /* Coordinated Charts */
+    --chart-1: #0F766E;
+    --chart-2: #0284C7;
+    --chart-3: #059669;
+    --chart-4: #D97706;
+    --chart-5: #7C3AED;
+
+    /* Deep Teal Navigation Rail */
+    --sidebar: #134E4A;
+    --sidebar-foreground: #E6F7F4;
+    --sidebar-primary: #2DD4BF;
+    --sidebar-primary-foreground: #042F2E;
+    --sidebar-accent: #185F5A;
+    --sidebar-accent-foreground: #F0FDFA;
+    --sidebar-border: #206963;
+    --sidebar-ring: #2DD4BF;
+
+    /* Shape, Density, Elevation & Motion */
+    --radius: 0.5rem;
+    --page-padding: 1.5rem;
+    --section-gap: 1.375rem;
+    --card-padding: 1rem;
+    --table-cell-y: 0.625rem;
+    --font-weight-heading: 650;
+    --letter-spacing-heading: -0.02em;
+    --transition-fast: 150ms;
+    --shadow-color: rgba(19, 78, 74, 0.08);
+    --shadow-surface: 0 1px 2px 0 rgba(19, 78, 74, 0.06), 0 3px 10px -2px rgba(19, 78, 74, 0.05);
+    --shadow-elevated: 0 4px 12px -2px rgba(19, 78, 74, 0.1), 0 12px 28px -6px rgba(19, 78, 74, 0.08);
+}

@@ -1,0 +1,94 @@
+/* Theme 02: Vivid Modern SaaS
+ * Personality: Fresh, energetic, light navigation, mint-tinted canvas, soft elevation & generous radii.
+ */
+[data-theme="vivid-saas"] {
+    /* Canvas & Core Surfaces */
+    --background: #F0FDFA;
+    --foreground: #134E4A;
+    --card: #FFFFFF;
+    --card-foreground: #134E4A;
+    --popover: #FFFFFF;
+    --popover-foreground: #134E4A;
+
+    /* Primary & Supporting Palette (#0B8479 delivers >=4.5:1 AA contrast with #FFFFFF) */
+    --primary: #0B8479;
+    --primary-foreground: #FFFFFF;
+    --secondary: #CCFBF1;
+    --secondary-foreground: #115E59;
+    --muted: #E5F5F1;
+    --muted-foreground: #3E6862;
+    --accent: #99F6E4;
+    --accent-foreground: #134E4A;
+    --destructive: #DC2626;
+    --destructive-foreground: #FFFFFF;
+    --border: #BCE5DD;
+    --input: #9FD6CC;
+    --ring: #14B8A6;
+
+    /* Surface Hierarchy */
+    --surface: #F7FEFC;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #E2F7F2;
+    --surface-tinted: #E4FBF5;
+    --surface-brand: #0B8479;
+    --surface-brand-foreground: #FFFFFF;
+    --surface-hover: #DCF9F2;
+    --surface-selected: #CCFBF1;
+    --surface-selected-foreground: #0F524C;
+    --surface-overlay: rgba(13, 100, 92, 0.24);
+
+    /* Brand Accents */
+    --brand: #14B8A6;
+    --brand-foreground: #042F2E;
+    --brand-subtle: #CCFBF1;
+    --brand-subtle-foreground: #0F6760;
+    --brand-emphasis: #096C63;
+    --brand-emphasis-foreground: #FFFFFF;
+    --brand-border: #6EE7D5;
+
+    /* Semantic Status Colors */
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #DDFBF0;
+    --success-subtle-foreground: #065F46;
+    --warning: #B45309;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FEF3C7;
+    --warning-subtle-foreground: #92400E;
+    --info: #0369A1;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #E0F2FE;
+    --info-subtle-foreground: #075985;
+    --destructive-subtle: #FEE2E2;
+    --destructive-subtle-foreground: #991B1B;
+
+    /* Coordinated Charts */
+    --chart-1: #0D9488;
+    --chart-2: #06B6D4;
+    --chart-3: #10B981;
+    --chart-4: #F59E0B;
+    --chart-5: #8B5CF6;
+
+    /* Crisp Light Modern Navigation Rail */
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #134E4A;
+    --sidebar-primary: #CCFBF1;
+    --sidebar-primary-foreground: #0F5E57;
+    --sidebar-accent: #E8FBF6;
+    --sidebar-accent-foreground: #0F5E57;
+    --sidebar-border: #BCE5DD;
+    --sidebar-ring: #14B8A6;
+
+    /* Soft Rounded SaaS Radii, Comfortable Density & Glow Elevation */
+    --radius: 0.7rem;
+    --page-padding: 1.75rem;
+    --section-gap: 1.625rem;
+    --card-padding: 1.125rem;
+    --table-cell-y: 0.7rem;
+    --font-weight-heading: 700;
+    --letter-spacing-heading: -0.025em;
+    --transition-fast: 170ms;
+    --shadow-color: rgba(13, 148, 136, 0.12);
+    --shadow-surface: 0 2px 6px -1px rgba(13, 148, 136, 0.09), 0 6px 16px -4px rgba(13, 148, 136, 0.08);
+    --shadow-elevated: 0 6px 18px -4px rgba(13, 148, 136, 0.14), 0 18px 36px -8px rgba(13, 148, 136, 0.12);
+}

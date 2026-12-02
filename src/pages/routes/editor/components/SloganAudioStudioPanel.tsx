@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { ActionTooltip } from "@/components/common/ActionTooltip";
 import {
   DEFAULT_RATE,
   INDIAN_LANGUAGES,
@@ -29,7 +33,6 @@ import {
   FileAudio,
   Gauge,
   Languages,
-  Loader2,
   Play,
   Sparkles,
   Square,
@@ -180,30 +183,29 @@ export function SloganAudioStudioPanel({
   };
 
   return (
-    <div className="space-y-2.5 pt-2 border-t border-border/60">
+    <div className="space-y-3 pt-2.5 border-t border-border/60">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-          <Volume2 className="h-3.5 w-3.5 text-primary" />
+          <Volume2 className="size-3.5 text-primary" />
           <span>Slide Announcement Audio</span>
         </span>
         <Button
           type="button"
-          size="sm"
+          size="xs"
           variant="ghost"
-          className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
           onClick={onOpenPremadePicker}
           disabled={isSynthesizing || isDeleting}
         >
-          <FileAudio className="h-3 w-3" />
-          <span>Pick Premade</span>
+          <FileAudio className="size-3" data-icon="inline-start" />
+          Pick Premade
         </Button>
       </div>
 
       {/* Attached Audio Playback & Delete Strip */}
       {audioFileUrl && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
           <span
-            className="text-[11px] font-mono text-amber-700 dark:text-amber-300 truncate min-w-0"
+            className="text-xs font-mono text-warning truncate min-w-0"
             title={audioFileName || "slogan-audio.mp3"}
           >
             {audioFileName || "slogan-audio.mp3"}
@@ -212,171 +214,167 @@ export function SloganAudioStudioPanel({
           <div className="flex items-center gap-1 shrink-0">
             <Button
               type="button"
-              size="sm"
+              size="xs"
               variant={isPlayingAudio ? "default" : "outline"}
-              className="h-7 text-xs px-2.5 gap-1 cursor-pointer"
               onClick={() => onTogglePlay(audioFileUrl)}
               disabled={isDeleting}
             >
               {isPlayingAudio ? (
                 <>
-                  <Square className="h-3 w-3 fill-current" />
+                  <Square className="size-3 fill-current" data-icon="inline-start" />
                   <span>Stop</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-3 w-3 fill-current" />
+                  <Play className="size-3 fill-current" data-icon="inline-start" />
                   <span>Play</span>
                 </>
               )}
             </Button>
 
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-              onClick={handleDeleteAudio}
-              disabled={isDeleting || isSynthesizing}
-              title={
+            <ActionTooltip
+              label={
                 isOnDemandOwned
                   ? "Delete generated audio from Supabase Storage"
                   : "Remove attached audio from slide"
               }
             >
-              {isDeleting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="h-3.5 w-3.5" />
-              )}
-            </Button>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={handleDeleteAudio}
+                disabled={isDeleting || isSynthesizing}
+                aria-label={
+                  isOnDemandOwned
+                    ? "Delete generated audio from Supabase Storage"
+                    : "Remove attached audio from slide"
+                }
+              >
+                {isDeleting ? <Spinner /> : <Trash2 className="size-3.5" />}
+              </Button>
+            </ActionTooltip>
           </div>
         </div>
       )}
 
       {/* Compact On-Demand Edge-TTS Generator Card (gated by tts_studio toggle) */}
       {canUseTTS && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-            <span className="text-[11px] font-bold text-foreground">
-              On-Demand Audio Generation
-            </span>
+        <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="size-3.5 text-warning shrink-0" />
+              <span className="text-xs font-semibold text-foreground">
+                On-Demand Audio Generation
+              </span>
+            </div>
+            <span className="text-xs text-muted-foreground">Uses typed text</span>
           </div>
-          <span className="text-[10px] text-muted-foreground">Uses typed text</span>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {/* Voice Language */}
-          <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Languages className="h-3 w-3" />
-              <span>Voice Language</span>
-            </label>
-            <Select
-              value={ttsLanguage}
-              onValueChange={(val) => {
-                if (val) setTtsLanguage(val);
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {/* Voice Language */}
+            <Field>
+              <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
+                <Languages className="size-3" />
+                Voice Language
+              </FieldLabel>
+              <Select
+                value={ttsLanguage}
+                onValueChange={(val) => {
+                  if (val) setTtsLanguage(val);
+                }}
+                items={EDGE_TTS_LANGUAGE_OPTIONS}
+              >
+                <SelectTrigger className="w-full bg-background" aria-label="Voice Language">
+                  <SelectValue placeholder="Language" />
+                </SelectTrigger>
+                <SelectContent className="max-h-56">
+                  <SelectGroup>
+                    {INDIAN_LANGUAGES.map((lang) => (
+                      <SelectItem key={lang.code} value={lang.code}>
+                        {lang.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            {/* Speed */}
+            <Field>
+              <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
+                <Gauge className="size-3" />
+                Speed
+              </FieldLabel>
+              <Select
+                value={ttsRate}
+                onValueChange={(val) => {
+                  if (val) setTtsRate(val);
+                }}
+                items={EDGE_TTS_SPEED_OPTIONS as unknown as { value: string; label: string }[]}
+              >
+                <SelectTrigger className="w-full bg-background" aria-label="Speech Speed">
+                  <SelectValue placeholder="Speed" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {EDGE_TTS_SPEED_OPTIONS.map((s) => (
+                      <SelectItem key={s.value} value={s.value}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            {/* Gender Toggle */}
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              value={[ttsGender]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (next === "female" || next === "male") {
+                  setTtsGender(next);
+                }
               }}
-              items={EDGE_TTS_LANGUAGE_OPTIONS}
+              aria-label="Voice gender"
             >
-              <SelectTrigger className="h-7 text-xs w-full bg-background">
-                <SelectValue placeholder="Language" />
-              </SelectTrigger>
-              <SelectContent className="max-h-56">
-                {INDIAN_LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code} className="text-xs">
-                    <span>{lang.name}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+              <ToggleGroupItem value="female">Female</ToggleGroupItem>
+              <ToggleGroupItem value="male">Male</ToggleGroupItem>
+            </ToggleGroup>
 
-          {/* Speed */}
-          <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Gauge className="h-3 w-3" />
-              <span>Speed</span>
-            </label>
-            <Select
-              value={ttsRate}
-              onValueChange={(val) => {
-                if (val) setTtsRate(val);
-              }}
-              items={EDGE_TTS_SPEED_OPTIONS as unknown as { value: string; label: string }[]}
-            >
-              <SelectTrigger className="h-7 text-xs w-full bg-background">
-                <SelectValue placeholder="Speed" />
-              </SelectTrigger>
-              <SelectContent>
-                {EDGE_TTS_SPEED_OPTIONS.map((s) => (
-                  <SelectItem key={s.value} value={s.value} className="text-xs">
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          {/* Gender Toggle */}
-          <div className="flex items-center rounded-lg border border-border bg-background p-0.5 h-7 w-32 shrink-0">
-            <button
+            <Button
               type="button"
-              onClick={() => setTtsGender("female")}
-              className={cn(
-                "flex-1 text-[11px] py-0.5 rounded-md font-medium transition-all cursor-pointer",
-                ttsGender === "female"
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
+              size="sm"
+              onClick={handleGenerate}
+              disabled={isSynthesizing || isDeleting || !trimmedSlideText}
+              className="flex-1"
             >
-              Female
-            </button>
-            <button
-              type="button"
-              onClick={() => setTtsGender("male")}
-              className={cn(
-                "flex-1 text-[11px] py-0.5 rounded-md font-medium transition-all cursor-pointer",
-                ttsGender === "male"
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
+              {isSynthesizing ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  <span>Generating...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="size-3.5" data-icon="inline-start" />
+                  <span>{audioFileUrl ? "Regenerate Audio" : "Generate Audio"}</span>
+                </>
               )}
-            >
-              Male
-            </button>
+            </Button>
           </div>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleGenerate}
-            disabled={isSynthesizing || isDeleting || !trimmedSlideText}
-            className="h-7 text-xs gap-1.5 font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs px-3 cursor-pointer flex-1"
-          >
-            {isSynthesizing ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Generating...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{audioFileUrl ? "Regenerate Audio" : "Generate Audio"}</span>
-              </>
-            )}
-          </Button>
-        </div>
-
-        {errorMsg && (
-          <p className="text-[11px] font-medium text-destructive flex items-center gap-1 pt-0.5">
-            <AlertCircle className="h-3 w-3 shrink-0" />
-            <span>{errorMsg}</span>
-          </p>
-        )}
+          {errorMsg && (
+            <FieldError className="flex items-center gap-1.5 text-xs">
+              <AlertCircle className="size-3.5 shrink-0" />
+              <span>{errorMsg}</span>
+            </FieldError>
+          )}
         </div>
       )}
     </div>

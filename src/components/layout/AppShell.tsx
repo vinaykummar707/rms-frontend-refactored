@@ -10,7 +10,7 @@ export function AppShell() {
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1 min-w-0">
           <AppHeader />
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          <main className="flex-1 p-3 sm:p-(--page-padding) overflow-y-auto">
             <Outlet />
           </main>
         </SidebarInset>

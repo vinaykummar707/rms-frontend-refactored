@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   Table,
   TableHeader,
@@ -10,58 +10,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
+import { ActionTooltip } from "@/components/common/ActionTooltip";
+import { DataTablePagination } from "@/components/common/DataTablePagination";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { formatDate } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IBusWithCameras } from "@/shared/types/bus";
-import {
-  Bus,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Copy,
-  Pencil,
-  Trash2,
-  Wifi,
-} from "lucide-react";
-
-const PAGE_SIZE_OPTIONS = [
-  { label: "10", value: "10" },
-  { label: "20", value: "20" },
-  { label: "50", value: "50" },
-  { label: "100", value: "100" },
-];
-
-const ActionTooltip: React.FC<{
-  content: React.ReactNode;
-  children: React.ReactElement;
-}> = ({ content, children }) => {
-  if (!content) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent
-        side="top"
-        className="text-[11px] font-medium py-1 px-2 z-50 shadow-sm"
-      >
-        {content}
-      </TooltipContent>
-    </Tooltip>
-  );
-};
+import { Bus, Camera, Copy, Pencil, Trash2, Wifi } from "lucide-react";
 
 interface BusTableProps {
   buses: IBusWithCameras[];
@@ -103,8 +58,8 @@ export function BusTable({
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="p-4 space-y-3">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="space-y-3 p-4">
           {Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-12 w-full rounded-lg" />
           ))}
@@ -115,263 +70,177 @@ export function BusTable({
 
   if (buses.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-        <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
-          <Bus className="h-6 w-6" />
-        </div>
-        <h3 className="text-sm font-bold text-foreground">No buses registered</h3>
-        <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-          No buses match the current depot or search criteria. Register a bus to assign its Wi-Fi IP and camera IP addresses.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Bus className="size-5 text-primary" />}
+        title="No buses registered"
+        description="No buses match the current depot or search criteria. Register a bus to assign its Wi-Fi IP and camera IP addresses."
+      />
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/30 hover:bg-muted/30">
-              <TableHead className="text-xs font-semibold w-[200px]">
-                Registration Number
-              </TableHead>
-              <TableHead className="text-xs font-semibold w-[170px]">
-                Wi-Fi IP Address
-              </TableHead>
-              <TableHead className="text-xs font-semibold">
-                Attached Cameras
-              </TableHead>
-              <TableHead className="text-xs font-semibold w-[100px]">
-                Status
-              </TableHead>
-              <TableHead className="text-xs font-semibold w-[130px]">
-                Registered
-              </TableHead>
-              {canManage && (
-                <TableHead className="text-xs font-semibold text-right w-[100px]">
-                  Actions
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedBuses.map((bus) => {
-              const cameras = bus.bus_cameras || [];
-              return (
-                <TableRow key={bus.id} className="hover:bg-muted/20">
-                  <TableCell className="align-top py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Bus className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="font-mono text-xs font-bold text-foreground">
-                        {bus.registration_number}
-                      </span>
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-surface">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-[200px]">Registration Number</TableHead>
+            <TableHead className="w-[180px]">Wi-Fi IP Address</TableHead>
+            <TableHead>Attached Cameras</TableHead>
+            <TableHead className="w-[100px]">Status</TableHead>
+            <TableHead className="w-[130px]">Registered</TableHead>
+            {canManage && <TableHead className="w-[100px] text-right">Actions</TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {paginatedBuses.map((bus) => {
+            const cameras = bus.bus_cameras || [];
+            return (
+              <TableRow key={bus.id}>
+                <TableCell className="py-3 align-top">
+                  <div className="flex items-center gap-2">
+                    <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-brand-border/60 bg-brand-subtle text-brand-subtle-foreground">
+                      <Bus className="size-3.5" />
                     </div>
-                  </TableCell>
+                    <span className="font-mono text-xs font-semibold text-foreground">
+                      {bus.registration_number}
+                    </span>
+                  </div>
+                </TableCell>
 
-                  <TableCell className="align-top py-3">
-                    {bus.wifi_ip ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5">
-                        <Wifi className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="font-mono text-xs text-foreground">
-                          {bus.wifi_ip}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyIp(bus.wifi_ip!, "Wi-Fi IP")}
-                          className="text-muted-foreground hover:text-foreground ml-0.5"
-                          title="Copy Wi-Fi IP"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="align-top py-3">
-                    {cameras.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">
-                        No cameras attached
+                <TableCell className="py-3 align-top">
+                  {bus.wifi_ip ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-sunken px-2 py-0.5">
+                      <Wifi className="size-3 shrink-0 text-success" />
+                      <span className="font-mono text-xs tabular-nums text-foreground">
+                        {bus.wifi_ip}
                       </span>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {cameras.map((cam) => {
-                          const metaParts = [
-                            cam.label,
-                            cam.maker,
-                            cam.serial_number ? `SN: ${cam.serial_number}` : null,
-                          ].filter(Boolean);
+                      <ActionTooltip label="Copy Wi-Fi IP">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => copyIp(bus.wifi_ip!, "Wi-Fi IP")}
+                          aria-label={`Copy Wi-Fi IP ${bus.wifi_ip}`}
+                        >
+                          <Copy className="size-3" />
+                        </Button>
+                      </ActionTooltip>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
 
-                          return (
+                <TableCell className="py-3 align-top">
+                  {cameras.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">No cameras attached</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {cameras.map((cam) => {
+                        const metaParts = [
+                          cam.label,
+                          cam.maker,
+                          cam.serial_number ? `SN: ${cam.serial_number}` : null,
+                        ].filter(Boolean);
+
+                        return (
+                          <div
+                            key={cam.id}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-brand-border/50 bg-surface-tinted/50 px-2 py-0.5 text-xs"
+                            title={metaParts.length > 0 ? metaParts.join(" • ") : undefined}
+                          >
+                            <Camera className="size-3 shrink-0 text-primary" />
+                            {cam.label && (
+                              <span className="font-medium text-foreground">
+                                {cam.label}:
+                              </span>
+                            )}
+                            <span className="font-mono tabular-nums text-foreground">
+                              {cam.camera_ip}
+                            </span>
+                            {(cam.maker || cam.serial_number) && (
+                              <span className="hidden text-muted-foreground xl:inline">
+                                ({[cam.maker, cam.serial_number].filter(Boolean).join(" / ")})
+                              </span>
+                            )}
                             <ActionTooltip
-                              key={cam.id}
-                              content={
+                              label={
                                 metaParts.length > 0
-                                  ? metaParts.join(" • ")
-                                  : "Click copy icon to copy camera IP"
+                                  ? `Copy ${metaParts.join(" • ")}`
+                                  : "Copy camera IP"
                               }
                             >
-                              <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-[11px]">
-                                <Camera className="h-3 w-3 text-primary shrink-0" />
-                                {cam.label && (
-                                  <span className="font-medium text-foreground">
-                                    {cam.label}:
-                                  </span>
-                                )}
-                                <span className="font-mono text-foreground">
-                                  {cam.camera_ip}
-                                </span>
-                                {(cam.maker || cam.serial_number) && (
-                                  <span className="text-[10px] text-muted-foreground hidden xl:inline">
-                                    (
-                                    {[cam.maker, cam.serial_number]
-                                      .filter(Boolean)
-                                      .join(" / ")}
-                                    )
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    copyIp(cam.camera_ip, cam.label || "Camera IP")
-                                  }
-                                  className="text-muted-foreground hover:text-foreground"
-                                  aria-label={`Copy camera IP ${cam.camera_ip}`}
-                                >
-                                  <Copy className="h-2.5 w-2.5" />
-                                </button>
-                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() =>
+                                  copyIp(cam.camera_ip, cam.label || "Camera IP")
+                                }
+                                aria-label={`Copy camera IP ${cam.camera_ip}`}
+                              >
+                                <Copy className="size-3" />
+                              </Button>
                             </ActionTooltip>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="align-top py-3">
-                    <Badge
-                      variant={bus.active !== false ? "default" : "secondary"}
-                      className="text-[10px]"
-                    >
-                      {bus.active !== false ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="align-top py-3 text-xs text-muted-foreground">
-                    {formatDate(bus.created_at)}
-                  </TableCell>
-
-                  {canManage && (
-                    <TableCell className="align-top py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <ActionTooltip content="Edit bus">
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => onEdit(bus)}
-                            aria-label={`Edit bus ${bus.registration_number}`}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </ActionTooltip>
-                        <ActionTooltip content="Delete bus">
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => onDelete(bus)}
-                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                            aria-label={`Delete bus ${bus.registration_number}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </ActionTooltip>
-                      </div>
-                    </TableCell>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+                </TableCell>
 
-      {/* Pagination Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground px-1">
-        <div className="flex items-center gap-2">
-          <span>
-            Showing {(currentPage - 1) * pageSize + 1}–
-            {Math.min(currentPage * pageSize, buses.length)} of {buses.length} buses
-          </span>
-        </div>
+                <TableCell className="py-3 align-top">
+                  <Badge variant={bus.active !== false ? "success" : "secondary"}>
+                    {bus.active !== false ? "Active" : "Inactive"}
+                  </Badge>
+                </TableCell>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span>Rows:</span>
-            <Select
-              value={String(pageSize)}
-              onValueChange={(val) => val && setPageSize(Number(val))}
-              items={PAGE_SIZE_OPTIONS}
-            >
-              <SelectTrigger className="h-7 w-[68px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAGE_SIZE_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+                <TableCell className="py-3 align-top text-xs tabular-nums text-muted-foreground">
+                  {formatDate(bus.created_at)}
+                </TableCell>
 
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon-xs"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage(1)}
-              aria-label="First page"
-            >
-              <ChevronsLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-xs"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <span className="px-2 font-medium text-foreground">
-              {currentPage} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon-xs"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              aria-label="Next page"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-xs"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage(totalPages)}
-              aria-label="Last page"
-            >
-              <ChevronsRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+                {canManage && (
+                  <TableCell className="py-3 text-right align-top">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <ActionTooltip label="Edit bus">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => onEdit(bus)}
+                          aria-label={`Edit bus ${bus.registration_number}`}
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                      </ActionTooltip>
+                      <ActionTooltip label="Delete bus">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => onDelete(bus)}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`Delete bus ${bus.registration_number}`}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </ActionTooltip>
+                    </div>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+
+      <DataTablePagination
+        page={currentPage}
+        pageSize={pageSize}
+        totalItems={buses.length}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="buses"
+      />
     </div>
   );
 }

@@ -21,10 +21,11 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Dialog,
   DialogContent,
@@ -33,9 +34,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import {
   Building2,
-  Search,
   Phone,
   Mail,
   Calendar,
@@ -43,9 +47,6 @@ import {
   Sparkles,
   Pencil,
   Trash2,
-  AlertTriangle,
-  AlertCircle,
-  Loader2,
   Save,
   Volume2,
   Cpu,
@@ -411,122 +412,93 @@ export function OrganizationsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 w-full max-w-[1600px] mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 border-b border-border pb-4">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Organizations
-          </h1>
-          <Badge variant="secondary" className="font-semibold text-xs px-2 py-0.5">
-            {organizations.length} Total
-          </Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage transit agencies, state transport corporations, and customer fleets.
-        </p>
-      </div>
-
-      {/* Search and Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by name, email, or phone..."
-            className="pl-9 h-9 text-xs"
-          />
-        </div>
-
-        {/* Action Controls: Create Organization & Refresh */}
-        <div className="flex items-center gap-2">
-          {canManage && (
+    <PageContainer>
+      <PageHeader
+        title="Organizations"
+        count={organizations.length}
+        description="Manage transit agencies, state transport corporations, and customer fleets."
+        actions={
+          <>
+            {canManage && (
+              <Button size="sm" onClick={() => setIsOnboardOpen(true)}>
+                <Sparkles data-icon="inline-start" />
+                Create Organization
+              </Button>
+            )}
             <Button
+              variant="soft"
               size="sm"
-              onClick={() => setIsOnboardOpen(true)}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Create Organization</span>
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
             </Button>
-          )}
+          </>
+        }
+      />
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
-            <span>Refresh</span>
-          </Button>
-        </div>
+      {/* Search Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          containerClassName="max-w-md"
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search by name, email, or phone..."
+        />
       </div>
-      
 
       {/* Loading Skeletons */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Card key={i} className="space-y-4 p-4">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="space-y-1.5 flex-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex-row items-center gap-3">
+                <Skeleton className="size-9 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
-              </div>
-              <Skeleton className="h-10 w-full" />
-              <div className="flex justify-between pt-2">
-                <Skeleton className="h-7 w-16 rounded-md" />
-                <Skeleton className="h-7 w-16 rounded-md" />
-              </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-7 w-16" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : isError ? (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center">
-          <p className="text-sm font-medium text-destructive">
-            Failed to load organizations. Please check your Supabase connection.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            className="mt-3 text-xs"
-          >
-            Try Again
-          </Button>
-        </div>
+        <ErrorState
+          message="Failed to load organizations. Please check your connection."
+          onRetry={handleRefresh}
+          retryLabel="Try Again"
+        />
       ) : filteredOrgs.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">No organizations found</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No organizations found"
+          description={
+            searchTerm
               ? `No organizations match "${searchTerm}".`
-              : "No organizations have been registered in the database yet. Click 'Create Organization' to create one."}
-          </p>
-          {searchTerm && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSearchTerm("")}
-              className="mt-4 text-xs"
-            >
-              Clear Search
-            </Button>
-          )}
-        </div>
+              : "No organizations have been registered yet. Click 'Create Organization' to create one."
+          }
+          action={
+            searchTerm ? (
+              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+                Clear Search
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        /* Organizations Cards Grid (5-column layout on XL screens) */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredOrgs.map((org) => {
             const isNavitronix = org.name.toLowerCase() === "navitronix";
             const initials = org.name.slice(0, 2).toUpperCase();
@@ -535,41 +507,46 @@ export function OrganizationsPage() {
             return (
               <Card
                 key={org.id}
-                className="relative flex flex-col justify-between transition-all duration-200 border-border/80 bg-card hover:border-foreground/20 hover:shadow-md"
+                variant="interactive"
+                className="flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header */}
-                  <CardHeader className=" pb-2.5 block w-full min-w-0">
-                    <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                      {/* Organization Avatar + Name (up to 2 lines max with break-words to prevent overflow) */}
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 rounded-xl after:rounded-xl shrink-0 mt-0.5">
+                <div className="flex flex-col gap-3">
+                  <CardHeader className="pb-0">
+                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
                           {org.logo && (
                             <AvatarImage
                               src={org.logo}
                               alt={org.name}
-                              className="rounded-xl object-contain p-0.5 bg-background"
+                              className="rounded-xl bg-background object-contain p-0.5"
                             />
                           )}
                           <AvatarFallback
-                            className={`rounded-xl text-xs font-bold text-white shadow-xs ${
+                            className={cn(
+                              "rounded-xl border text-xs font-semibold",
                               isNavitronix
-                                ? "bg-amber-500"
+                                ? "border-warning/30 bg-warning-subtle text-warning"
                                 : isRegular
-                                ? "bg-purple-600"
-                                : "bg-blue-600"
-                            }`}
+                                  ? "border-border bg-secondary text-secondary-foreground"
+                                  : "border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground"
+                            )}
                           >
                             {initials}
                           </AvatarFallback>
                         </Avatar>
-
-                       
+                        <div className="min-w-0 flex-1">
+                          <CardTitle
+                            className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
+                            title={org.name}
+                          >
+                            {org.name}
+                          </CardTitle>
+                        </div>
                       </div>
 
-                      {/* Active Status Interactive Switch */}
                       <div
-                        className="flex items-center gap-1.5 shrink-0 mt-0.5"
+                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
                         title={
                           canManage
                             ? `Click to ${org.active ? "suspend" : "activate"} ${org.name}`
@@ -577,13 +554,9 @@ export function OrganizationsPage() {
                         }
                       >
                         <span
-                          onClick={() => canManage && setStatusConfirmOrg(org)}
                           className={cn(
-                            "text-[10px] font-semibold select-none transition-colors",
-                            canManage ? "cursor-pointer" : "cursor-default",
-                            org.active
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-muted-foreground"
+                            "text-xs font-medium select-none",
+                            org.active ? "text-success" : "text-muted-foreground"
                           )}
                         >
                           {org.active ? "Active" : "Suspended"}
@@ -594,99 +567,80 @@ export function OrganizationsPage() {
                           disabled={!canManage}
                           onCheckedChange={() => canManage && setStatusConfirmOrg(org)}
                           aria-label={`Toggle status for ${org.name}`}
-                          className="cursor-pointer data-checked:bg-emerald-600 dark:data-checked:bg-emerald-600"
+                          className="data-checked:bg-success"
                         />
                       </div>
                     </div>
                   </CardHeader>
 
-                  {/* Card Content */}
-                  <CardContent className="p-3.5 pt-0 space-y-2.5">
-                    {/* Contact Details */}
-                     <div className="min-w-0 flex-1">
-                          <CardTitle
-                            className="text-sm font-semibold leading-snug text-foreground line-clamp-2 break-words [overflow-wrap:anywhere]"
-                            title={org.name}
-                          >
-                            {org.name}
-                          </CardTitle>
-                        </div>
-                    <div className="space-y-1 text-xs text-muted-foreground">
-
+                  <CardContent className="space-y-3">
+                    <div className="space-y-1.5 text-xs text-muted-foreground">
                       {org.email && (
                         <div className="flex items-center gap-2 truncate" title={org.email}>
-                          <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                          <Mail className="size-3.5 shrink-0" />
                           <span className="truncate">{org.email}</span>
                         </div>
                       )}
                       {org.phone && (
                         <div className="flex items-center gap-2 truncate" title={org.phone}>
-                          <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                          <span className="truncate">{org.phone}</span>
+                          <Phone className="size-3.5 shrink-0" />
+                          <span className="truncate tabular-nums">{org.phone}</span>
                         </div>
                       )}
-                      
                       <div className="flex items-center gap-2">
-                        <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                        <Calendar className="size-3.5 shrink-0" />
                         <span>Created {formatDate(org.created_at)}</span>
                       </div>
                     </div>
 
-                    {/* Features Tags: Show ONLY enabled module chips */}
-                    <div className="pt-2 border-t border-border/60">
-                     
-                      <div className="flex flex-wrap gap-1">
-                        {org.PIS && (
-                          <Badge className="text-[10px] px-1.5 py-0 h-4.5 bg-blue-600 hover:bg-blue-600 text-white gap-1 font-medium shadow-none">
-                            <Airplay className="h-2.5 w-2.5" />
-                            
-                            {(org.v2_routes && org.v1_routes) && 'PIS - V1 & V2'} 
-                            {(org.v2_routes && !org.v1_routes) && 'PIS -V2'}
-                            {(!org.v2_routes && org.v1_routes) && 'PIS -V1'}
-                          </Badge>
-                        )}
-                        {org.PAS && (
-                          <Badge className="text-[10px] px-1.5 py-0 h-4.5 bg-indigo-600 hover:bg-indigo-600 text-white gap-1 font-medium shadow-none">
-                            <Volume2 className="h-2.5 w-2.5" />
-                            PAS
-                          </Badge>
-                        )}
-                        {org.ITMS && (
-                          <Badge className="text-[10px] px-1.5 py-0 h-4.5 bg-cyan-600 hover:bg-cyan-600 text-white gap-1 font-medium shadow-none">
-                            <Cpu className="h-2.5 w-2.5" />
-                            ITMS
-                          </Badge>
-                        )}
-                       
-                        {!org.PIS && !org.PAS && !org.ITMS && !org.v1_routes && !org.v2_routes && (
-                          <span className="text-[10px] text-muted-foreground italic">None configured</span>
-                        )}
-                      </div>
+                    <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2.5">
+                      {org.PIS && (
+                        <Badge variant="brand">
+                          <Airplay data-icon="inline-start" />
+                          {org.v2_routes && org.v1_routes && "PIS - V1 & V2"}
+                          {org.v2_routes && !org.v1_routes && "PIS - V2"}
+                          {!org.v2_routes && org.v1_routes && "PIS - V1"}
+                        </Badge>
+                      )}
+                      {org.PAS && (
+                        <Badge variant="info">
+                          <Volume2 data-icon="inline-start" />
+                          PAS
+                        </Badge>
+                      )}
+                      {org.ITMS && (
+                        <Badge variant="outline">
+                          <Cpu data-icon="inline-start" />
+                          ITMS
+                        </Badge>
+                      )}
+                      {!org.PIS && !org.PAS && !org.ITMS && !org.v1_routes && !org.v2_routes && (
+                        <span className="text-xs text-muted-foreground italic">
+                          None configured
+                        </span>
+                      )}
                     </div>
                   </CardContent>
                 </div>
 
-                {/* Card Footer: CRUD Operations (Edit & Delete) */}
                 {canManage && (
-                  <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                  <CardFooter className="justify-end gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(org)}
-                      className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
                     >
-                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                      <span>Edit</span>
+                      <Pencil data-icon="inline-start" />
+                      Edit
                     </Button>
-
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setDeletingOrg(org)}
-                      className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Delete</span>
+                      <Trash2 data-icon="inline-start" />
+                      Delete
                     </Button>
                   </CardFooter>
                 )}
@@ -707,22 +661,26 @@ export function OrganizationsPage() {
       <Dialog
         open={!!editingOrg}
         onOpenChange={(open, details) => {
-          if (!open && (details?.reason === "outside-press" || (details as any)?.reason === "outsidePress")) {
+          if (
+            !open &&
+            (details?.reason === "outside-press" ||
+              (details as { reason?: string })?.reason === "outsidePress")
+          ) {
             return;
           }
           if (!open) setEditingOrg(null);
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-4xl p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <Pencil className="h-4 w-4" />
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Pencil className="size-4" />
               </div>
               <div>
-                <DialogTitle className="text-lg font-bold">Edit Organization</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Edit Organization</DialogTitle>
+                <DialogDescription>
                   Update corporate parameters, modules, and operating state.
                 </DialogDescription>
               </div>
@@ -730,13 +688,10 @@ export function OrganizationsPage() {
           </DialogHeader>
 
           {editingOrg && (
-            <form onSubmit={handleSaveEdit} className="space-y-4 py-3">
-              {/* Top Form Fields: Unified Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="edit-org-name" className="text-xs font-semibold">
-                    Organization Name *
-                  </Label>
+            <form onSubmit={handleSaveEdit} className="space-y-5">
+              <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field data-invalid={!!editNameError || undefined}>
+                  <FieldLabel htmlFor="edit-org-name">Organization Name *</FieldLabel>
                   <Input
                     id="edit-org-name"
                     value={editName}
@@ -746,24 +701,14 @@ export function OrganizationsPage() {
                     }}
                     onBlur={handleBlurName}
                     placeholder="e.g. KSRTC"
-                    className={cn(
-                      "h-9 text-xs",
-                      editNameError && "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    aria-invalid={!!editNameError}
                     autoFocus
                   />
-                  {editNameError && (
-                    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3 shrink-0" />
-                      <span>{editNameError}</span>
-                    </p>
-                  )}
-                </div>
+                  {editNameError && <FieldError>{editNameError}</FieldError>}
+                </Field>
 
-                <div className="space-y-1">
-                  <Label htmlFor="edit-org-email" className="text-xs font-semibold">
-                    Corporate Email *
-                  </Label>
+                <Field data-invalid={!!editEmailError || undefined}>
+                  <FieldLabel htmlFor="edit-org-email">Corporate Email *</FieldLabel>
                   <Input
                     id="edit-org-email"
                     type="email"
@@ -774,23 +719,13 @@ export function OrganizationsPage() {
                     }}
                     onBlur={handleBlurEmail}
                     placeholder="contact@agency.gov.in"
-                    className={cn(
-                      "h-9 text-xs",
-                      editEmailError && "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    aria-invalid={!!editEmailError}
                   />
-                  {editEmailError && (
-                    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                      <AlertCircle className="h-3 w-3 shrink-0" />
-                      <span>{editEmailError}</span>
-                    </p>
-                  )}
-                </div>
+                  {editEmailError && <FieldError>{editEmailError}</FieldError>}
+                </Field>
 
-                <div className="space-y-1">
-                  <Label htmlFor="edit-org-phone" className="text-xs font-semibold">
-                    Mobile Number *
-                  </Label>
+                <Field data-invalid={!!editPhoneError || undefined}>
+                  <FieldLabel htmlFor="edit-org-phone">Mobile Number *</FieldLabel>
                   <Input
                     id="edit-org-phone"
                     type="tel"
@@ -804,384 +739,294 @@ export function OrganizationsPage() {
                     }}
                     onBlur={handleBlurPhone}
                     placeholder="e.g. 9876543210"
-                    className={cn(
-                      "h-9 text-xs",
-                      editPhoneError && "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    aria-invalid={!!editPhoneError}
                   />
-                  {editPhoneError && (
-                    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                      <AlertCircle className="h-3 w-3 shrink-0" />
-                      <span>{editPhoneError}</span>
-                    </p>
-                  )}
-                </div>
-              </div>
+                  {editPhoneError && <FieldError>{editPhoneError}</FieldError>}
+                </Field>
+              </FieldGroup>
 
               {/* Checkbox Cards Grid of Columns */}
-              <div className="space-y-3 pt-1">
-                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                  Transit Modules & Operational Settings
+              <div className="space-y-4">
+                <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                  Transit Modules &amp; Operational Settings
                 </span>
 
                 {/* Primary Modules Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* Card 1: PIS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={editPIS}
-                    tabIndex={0}
-                    onClick={() => {
-                      const next = !editPIS;
-                      setEditPIS(next);
-                      if (next && !editV1 && !editV2) {
-                        setEditV2(true);
-                      }
-                      setEditRouteError("");
-                      if (next || editPAS || editITMS) {
-                        setEditModuleError("");
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const next = !editPIS;
-                        setEditPIS(next);
-                        if (next && !editV1 && !editV2) {
-                          setEditV2(true);
-                        }
-                        setEditRouteError("");
-                        if (next || editPAS || editITMS) {
-                          setEditModuleError("");
-                        }
-                      }
-                    }}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       editPIS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Airplay className="h-4 w-4 text-blue-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Airplay className="size-4 shrink-0 text-info" />
                         <span>PIS Displays</span>
                       </div>
                       <Checkbox
                         checked={editPIS}
-                        tabIndex={-1}
-                        className="pointer-events-none mt-0.5"
+                        onCheckedChange={(checked) => {
+                          const next = Boolean(checked);
+                          setEditPIS(next);
+                          if (next && !editV1 && !editV2) {
+                            setEditV2(true);
+                          }
+                          setEditRouteError("");
+                          if (next || editPAS || editITMS) {
+                            setEditModuleError("");
+                          }
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Destination LED signs & in-bus screen displays
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Destination LED signs &amp; in-bus screen displays
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 2: PAS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={editPAS}
-                    tabIndex={0}
-                    onClick={() => {
-                      const next = !editPAS;
-                      setEditPAS(next);
-                      if (next || editPIS || editITMS) {
-                        setEditModuleError("");
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const next = !editPAS;
-                        setEditPAS(next);
-                        if (next || editPIS || editITMS) {
-                          setEditModuleError("");
-                        }
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       editPAS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Volume2 className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Volume2 className="size-4 shrink-0 text-primary" />
                         <span>PAS Audio</span>
                       </div>
                       <Checkbox
                         checked={editPAS}
-                        tabIndex={-1}
-                        className="pointer-events-none mt-0.5"
+                        onCheckedChange={(checked) => {
+                          const next = Boolean(checked);
+                          setEditPAS(next);
+                          if (next || editPIS || editITMS) {
+                            setEditModuleError("");
+                          }
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Synthesized announcements & stop chimes
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Synthesized announcements &amp; stop chimes
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 3: ITMS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={editITMS}
-                    tabIndex={0}
-                    onClick={() => {
-                      const next = !editITMS;
-                      setEditITMS(next);
-                      if (next || editPIS || editPAS) {
-                        setEditModuleError("");
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const next = !editITMS;
-                        setEditITMS(next);
-                        if (next || editPIS || editPAS) {
-                          setEditModuleError("");
-                        }
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       editITMS
-                        ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Cpu className="h-4 w-4 text-cyan-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Cpu className="size-4 shrink-0 text-info" />
                         <span>ITMS Telematics</span>
                       </div>
                       <Checkbox
                         checked={editITMS}
-                        tabIndex={-1}
-                        className="pointer-events-none mt-0.5"
+                        onCheckedChange={(checked) => {
+                          const next = Boolean(checked);
+                          setEditITMS(next);
+                          if (next || editPIS || editPAS) {
+                            setEditModuleError("");
+                          }
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                      Live GPS telemetry & fleet schedule tracking
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Live GPS telemetry &amp; fleet schedule tracking
                     </p>
-                  </div>
+                  </label>
                 </div>
 
-                {editModuleError && (
-                  <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                    <span>{editModuleError}</span>
-                  </p>
-                )}
+                {editModuleError && <FieldError>{editModuleError}</FieldError>}
 
-                {/* PIS Features: V1 & V2 Route Access (shown only if PIS is checked) */}
+                {/* PIS Features: V1 & V2 Route Access */}
                 {editPIS && (
-                  <div className="space-y-2 pt-2 border-t border-border/70 animate-in fade-in-50 duration-200">
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                      PIS Route Formats & Display Engines *
+                  <div className="space-y-2.5 border-t border-border pt-3">
+                    <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      PIS Route Formats &amp; Display Engines *
                     </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {/* V2 Route Engine */}
-                      <div
-                        role="checkbox"
-                        aria-checked={editV2}
-                        tabIndex={0}
-                        onClick={() => {
-                          const nextV2 = !editV2;
-                          setEditV2(nextV2);
-                          if (nextV2 || editV1) {
-                            setEditRouteError("");
-                          } else {
-                            setEditRouteError("At least one route format engine (V1 or V2) must be selected when PIS is enabled.");
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV2 = !editV2;
-                            setEditV2(nextV2);
-                            if (nextV2 || editV1) {
-                              setEditRouteError("");
-                            } else {
-                              setEditRouteError("At least one route format engine (V1 or V2) must be selected when PIS is enabled.");
-                            }
-                          }
-                        }}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           editV2
-                            ? "border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
+                            ? "border-success/60 bg-success/5 ring-1 ring-success/20"
                             : editRouteError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "border-destructive/60 bg-destructive/5"
+                              : "border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Sliders className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Sliders className="size-4 shrink-0 text-success" />
                             <span>V2 Route Engine (Modern)</span>
                           </div>
                           <Checkbox
                             checked={editV2}
-                            tabIndex={-1}
-                            className="pointer-events-none mt-0.5"
+                            onCheckedChange={(checked) => {
+                              const nextV2 = Boolean(checked);
+                              setEditV2(nextV2);
+                              if (nextV2 || editV1) {
+                                setEditRouteError("");
+                              } else {
+                                setEditRouteError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
-                          Multi-slide layouts & Unicode Kannada fonts
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Multi-slide layouts &amp; Unicode Kannada fonts
                         </p>
-                      </div>
+                      </label>
 
-                      {/* V1 Route Legacy */}
-                      <div
-                        role="checkbox"
-                        aria-checked={editV1}
-                        tabIndex={0}
-                        onClick={() => {
-                          const nextV1 = !editV1;
-                          setEditV1(nextV1);
-                          if (nextV1 || editV2) {
-                            setEditRouteError("");
-                          } else {
-                            setEditRouteError("At least one route format engine (V1 or V2) must be selected when PIS is enabled.");
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV1 = !editV1;
-                            setEditV1(nextV1);
-                            if (nextV1 || editV2) {
-                              setEditRouteError("");
-                            } else {
-                              setEditRouteError("At least one route format engine (V1 or V2) must be selected when PIS is enabled.");
-                            }
-                          }
-                        }}
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 cursor-pointer transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           editV1
-                            ? "border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
+                            ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
                             : editRouteError
-                            ? "border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "border-destructive/60 bg-destructive/5"
+                              : "border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Layers className="h-4 w-4 text-amber-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Layers className="size-4 shrink-0 text-warning" />
                             <span>V1 Route Legacy</span>
                           </div>
                           <Checkbox
                             checked={editV1}
-                            tabIndex={-1}
-                            className="pointer-events-none mt-0.5"
+                            onCheckedChange={(checked) => {
+                              const nextV1 = Boolean(checked);
+                              setEditV1(nextV1);
+                              if (nextV1 || editV2) {
+                                setEditRouteError("");
+                              } else {
+                                setEditRouteError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           Legacy single-line LED microcontrollers
                         </p>
-                      </div>
+                      </label>
                     </div>
 
-                    {editRouteError && (
-                      <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                        <AlertCircle className="h-3 w-3 shrink-0" />
-                        <span>{editRouteError}</span>
-                      </p>
-                    )}
+                    {editRouteError && <FieldError>{editRouteError}</FieldError>}
                   </div>
                 )}
 
                 {/* Feature Toggles (Add-ons) */}
-                <div className="space-y-2 pt-2 border-t border-border/70">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="space-y-2.5 border-t border-border pt-3">
+                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Feature Toggles
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
                       <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">Wi-Fi Board Transfer</div>
-                        <div className="text-[10px] text-muted-foreground">Requires PIS Displays</div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Wi-Fi Board Transfer
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Requires PIS Displays
+                        </div>
                       </div>
                       <Switch
                         size="sm"
                         checked={editPIS && editWifiTransfer}
                         disabled={!editPIS}
                         onCheckedChange={setEditWifiTransfer}
+                        aria-label="Wi-Fi Board Transfer"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
                       <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">Edge-TTS Studio</div>
-                        <div className="text-[10px] text-muted-foreground">Requires PAS Audio</div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Edge-TTS Studio
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Requires PAS Audio
+                        </div>
                       </div>
                       <Switch
                         size="sm"
                         checked={editPAS && editTtsStudio}
                         disabled={!editPAS}
                         onCheckedChange={setEditTtsStudio}
+                        aria-label="Edge-TTS Studio"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
                       <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">Stop Simulator</div>
-                        <div className="text-[10px] text-muted-foreground">Requires PAS Audio</div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Stop Simulator
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Requires PAS Audio
+                        </div>
                       </div>
                       <Switch
                         size="sm"
                         checked={editPAS && editStopSimulator}
                         disabled={!editPAS}
                         onCheckedChange={setEditStopSimulator}
+                        aria-label="Stop Simulator"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between rounded-lg border px-3 py-2 bg-card/60">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
                       <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">Font Configuration</div>
-                        <div className="text-[10px] text-muted-foreground">Custom bitmap glyphs</div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Font Configuration
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Custom bitmap glyphs
+                        </div>
                       </div>
                       <Switch
                         size="sm"
                         checked={editFontConfig}
                         onCheckedChange={setEditFontConfig}
+                        aria-label="Font Configuration"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Dialog Footer */}
-              <DialogFooter className="pt-3 border-t border-border flex items-center justify-end gap-2">
+              <DialogFooter>
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={() => setEditingOrg(null)}
                   disabled={isUpdating || isValidatingDuplicates}
-                  className="text-xs"
                 >
                   Cancel
                 </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isUpdating || isValidatingDuplicates}
-                  className="text-xs font-semibold gap-1.5"
-                >
+                <Button type="submit" disabled={isUpdating || isValidatingDuplicates}>
                   {isUpdating || isValidatingDuplicates ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       {isValidatingDuplicates ? "Validating..." : "Saving..."}
                     </>
                   ) : (
                     <>
-                      <Save className="h-3.5 w-3.5" />
+                      <Save data-icon="inline-start" />
                       Save Changes
                     </>
                   )}
@@ -1192,163 +1037,53 @@ export function OrganizationsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Status Change Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={!!statusConfirmOrg}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setStatusConfirmOrg(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setStatusConfirmOrg(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div
-              className={cn(
-                "h-10 w-10 rounded-full flex items-center justify-center mb-2",
-                statusConfirmOrg?.active
-                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-              )}
-            >
-              {statusConfirmOrg?.active ? (
-                <AlertTriangle className="h-5 w-5" />
-              ) : (
-                <CheckCircle2 className="h-5 w-5" />
-              )}
-            </div>
-            <DialogTitle className="text-base font-bold">
-              {statusConfirmOrg?.active ? "Suspend Organization" : "Activate Organization"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                Are you sure you want to{" "}
-                <strong className="text-foreground">
-                  {statusConfirmOrg?.active ? "suspend" : "activate"}
-                </strong>{" "}
-                this organization?
-              </span>
-              <span className="block font-medium">
-                {statusConfirmOrg?.active
-                  ? "Suspending this organization will temporarily restrict depot access, fleet telemetry, and vehicle configurations."
-                  : "Activating this organization will re-enable all configured transit modules and operational access for assigned users."}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
+        tone={statusConfirmOrg?.active ? "warning" : "default"}
+        icon={
+          statusConfirmOrg?.active ? undefined : <CheckCircle2 className="size-5" />
+        }
+        title={statusConfirmOrg?.active ? "Suspend Organization" : "Activate Organization"}
+        description={
+          <>
+            Are you sure you want to{" "}
+            <strong className="text-foreground">
+              {statusConfirmOrg?.active ? "suspend" : "activate"}
+            </strong>{" "}
+            {statusConfirmOrg?.name || "this organization"}?{" "}
+            {statusConfirmOrg?.active
+              ? "Suspending this organization will temporarily restrict depot access, fleet telemetry, and vehicle configurations."
+              : "Activating this organization will re-enable all configured transit modules and operational access for assigned users."}
+          </>
+        }
+        confirmLabel={statusConfirmOrg?.active ? "Deactivate" : "Activate"}
+        loading={isTogglingStatus}
+        onConfirm={handleToggleStatusConfirm}
+      />
 
-          <DialogFooter className="pt-4 border-t border-border flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setStatusConfirmOrg(null)}
-              disabled={isTogglingStatus}
-              className="text-xs"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant={statusConfirmOrg?.active ? "destructive" : "default"}
-              size="sm"
-              onClick={handleToggleStatusConfirm}
-              disabled={isTogglingStatus}
-              className={cn(
-                "text-xs font-semibold gap-1.5",
-                !statusConfirmOrg?.active && "bg-emerald-600 hover:bg-emerald-700 text-white"
-              )}
-            >
-              {isTogglingStatus ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Updating...
-                </>
-              ) : statusConfirmOrg?.active ? (
-                "Deactivate"
-              ) : (
-                "Activate"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={!!deletingOrg}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setDeletingOrg(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setDeletingOrg(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete Organization
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              <span>
-                Are you sure you want to permanently delete this organization?
-              </span>
-              <span className="block text-destructive/90 font-medium">
-                This action cannot be undone. Child depots, regions, and staff associations under this organization will be detached or deleted.
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDeletingOrg(null)}
-              disabled={isDeleting}
-              className="text-xs"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Organization
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        tone="destructive"
+        title="Delete Organization"
+        description={
+          <>
+            Are you sure you want to permanently delete{" "}
+            <strong className="text-foreground">{deletingOrg?.name}</strong>? Child
+            depots, regions, and staff associations under this organization will be
+            detached or deleted.
+          </>
+        }
+        confirmLabel="Delete Organization"
+        loading={isDeleting}
+        onConfirm={handleDeleteConfirm}
+      />
+    </PageContainer>
   );
 }
 

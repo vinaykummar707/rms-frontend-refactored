@@ -30,18 +30,21 @@ import {
   CardContent,
   CardFooter,
 } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import {
@@ -52,9 +55,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import {
   Users,
-  Search,
   Plus,
   RefreshCw,
   Pencil,
@@ -64,12 +70,8 @@ import {
   Compass,
   Warehouse,
   AlertTriangle,
-  AlertCircle,
-  Loader2,
   Tag,
   Layers,
-  KeyRound,
-  X,
   Filter,
   ShieldCheck,
   Eye,
@@ -82,6 +84,7 @@ import {
   Sliders,
   Volume2,
   Cpu,
+  KeyRound,
 } from "lucide-react";
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -90,12 +93,7 @@ const PASSWORD_REGEX =
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 const toNullableUuid = (val?: string | null): string | null => {
@@ -819,83 +817,85 @@ export function UsersPage() {
 
 
 
-  // Avatar Background Color Helper
-  const getRoleBadgeStyle = (roleName?: string | null) => {
+  // Role Badge Variant & Semantic Avatar Helper
+  const getRoleBadgeVariant = (
+    roleName?: string | null
+  ): "info" | "secondary" | "warning" | "destructive" | "outline" => {
     const lower = (roleName || "").toLowerCase();
     switch (lower) {
       case "organization_admin":
-        return "bg-blue-600/10 text-blue-700 dark:text-blue-400 border border-blue-600/20";
+        return "info";
       case "region_admin":
-        return "bg-purple-600/10 text-purple-700 dark:text-purple-400 border border-purple-600/20";
+        return "secondary";
       case "depot_admin":
-        return "bg-amber-600/10 text-amber-700 dark:text-amber-400 border border-amber-600/20";
+        return "warning";
       case "master":
       case "super_admin":
-        return "bg-rose-600/10 text-rose-700 dark:text-rose-400 border border-rose-600/20";
+        return "destructive";
       default:
-        return "bg-muted text-muted-foreground border-border";
+        return "outline";
     }
   };
 
-  const getAvatarBg = (roleName?: string | null) => {
+  const getAvatarTone = (roleName?: string | null) => {
     const lower = (roleName || "").toLowerCase();
     switch (lower) {
       case "organization_admin":
-        return "bg-blue-600";
+        return "border border-info/30 bg-info-subtle text-info";
       case "region_admin":
-        return "bg-purple-600";
+        return "border border-border bg-secondary text-secondary-foreground";
       case "depot_admin":
-        return "bg-amber-600";
+        return "border border-warning/30 bg-warning-subtle text-warning";
       case "master":
       case "super_admin":
-        return "bg-rose-600";
+        return "border border-destructive/30 bg-destructive-subtle text-destructive";
       default:
-        return "bg-indigo-600";
+        return "border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground";
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <Users className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            STU Users
-          </h1>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage staff accounts, administrative roles, and depot permissions for{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="STU Users"
+        count={filteredUsers.length}
+        icon={<Users />}
+        description={`Manage staff accounts, administrative roles, and depot permissions for ${activeOrgName}.`}
+        actions={
+          <>
+            {canManage && (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Add User
+              </Button>
+            )}
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search & Role Filter */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-xl">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by email, role, region, depot..."
-              className="pl-9 pr-8 h-9 text-xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col items-stretch gap-2.5 sm:max-w-xl sm:flex-row sm:items-center">
+          <SearchInput
+            containerClassName="flex-1"
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search by email, role, region, depot..."
+          />
 
-          {/* Role Filter */}
-          <div className="w-full sm:w-[170px] shrink-0">
+          <div className="w-full shrink-0 sm:w-[175px]">
             <Select
               value={roleFilter}
               onValueChange={(val) => val && setRoleFilter(val)}
@@ -906,126 +906,85 @@ export function UsersPage() {
                 { label: "Depot Admin", value: "depot_admin" },
               ]}
             >
-              <SelectTrigger className="h-9 text-xs w-full">
+              <SelectTrigger className="w-full" aria-label="Filter by role">
                 <div className="flex items-center gap-1.5 truncate">
-                  <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <Filter className="size-3.5 shrink-0 text-muted-foreground" />
                   <SelectValue placeholder="All Roles" />
                 </div>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                <SelectItem value="organization_admin">Org Admin</SelectItem>
-                <SelectItem value="region_admin">Region Admin</SelectItem>
-                <SelectItem value="depot_admin">Depot Admin</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="all">All Roles</SelectItem>
+                  <SelectItem value="organization_admin">Org Admin</SelectItem>
+                  <SelectItem value="region_admin">Region Admin</SelectItem>
+                  <SelectItem value="depot_admin">Depot Admin</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center gap-2">
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={handleOpenCreate}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add User</span>
-            </Button>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-            />
-            <span>Refresh</span>
-          </Button>
         </div>
       </div>
 
       {/* Main Content Area */}
       {!activeOrgId ? (
-        /* No Organization Selected */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Organization Selected
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose an active organization from the top bar selector to manage its staff accounts.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please choose an active organization from the top bar selector to manage its staff accounts."
+        />
       ) : isLoading ? (
-        /* Loading Skeletons */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 gap-3.5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Card key={i} className="space-y-4 p-4">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="space-y-1.5 flex-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex-row items-center gap-3">
+                <Skeleton className="size-9 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
-              </div>
-              <Skeleton className="h-6 w-1/2" />
-              <div className="flex justify-between pt-2">
-                <Skeleton className="h-7 w-16 rounded-md" />
-                <Skeleton className="h-7 w-16 rounded-md" />
-              </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-4 w-full" />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-7 w-16" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : filteredUsers.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Users className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No users found
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm || roleFilter !== "all"
+        <EmptyState
+          icon={<Users className="size-5 text-muted-foreground" />}
+          title="No users found"
+          description={
+            searchTerm || roleFilter !== "all"
               ? `No users match your filters in ${activeOrgName}.`
-              : `No staff user accounts have been added to ${activeOrgName} yet.`}
-          </p>
-          {searchTerm || roleFilter !== "all" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearchTerm("");
-                setRoleFilter("all");
-              }}
-              className="mt-4 text-xs"
-            >
-              Clear Filters
-            </Button>
-          ) : (
-            canManage && (
+              : `No staff user accounts have been added to ${activeOrgName} yet.`
+          }
+          action={
+            searchTerm || roleFilter !== "all" ? (
               <Button
+                variant="outline"
                 size="sm"
-                onClick={handleOpenCreate}
-                className="mt-4 text-xs font-semibold gap-1.5 shadow-xs"
+                onClick={() => {
+                  setSearchTerm("");
+                  setRoleFilter("all");
+                }}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add User</span>
+                Clear Filters
               </Button>
-            )
-          )}
-        </div>
+            ) : canManage ? (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Add User
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        /* Cards Grid */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredUsers.map((userItem) => {
             const email = userItem.email || "Unknown";
             const initials = email.slice(0, 2).toUpperCase();
@@ -1037,36 +996,38 @@ export function UsersPage() {
             return (
               <Card
                 key={userItem.id}
-                className="relative flex flex-col justify-between transition-all duration-200 border-border/80 bg-card hover:border-foreground/20 hover:shadow-md"
+                variant="interactive"
+                className="flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header */}
-                  <CardHeader className="pb-2.5 block w-full min-w-0">
-                    <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 rounded-xl after:rounded-xl shrink-0 mt-0.5">
+                <div className="flex flex-col gap-3">
+                  <CardHeader className="pb-0">
+                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
                           <AvatarFallback
-                            className={`rounded-xl text-xs font-bold text-white shadow-xs ${getAvatarBg(
-                              roleName
-                            )}`}
+                            className={cn(
+                              "rounded-xl text-xs font-semibold",
+                              getAvatarTone(roleName)
+                            )}
                           >
                             {initials}
                           </AvatarFallback>
                         </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <CardTitle className="truncate text-xs font-semibold" title={email}>
+                            {email}
+                          </CardTitle>
+                        </div>
                       </div>
 
-                      {/* Active Status Switch */}
                       <div
-                        className="flex items-center gap-1.5 shrink-0 mt-0.5"
+                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
                         title={`Click to ${userItem.active ? "suspend" : "activate"}`}
                       >
                         <span
-                          onClick={() => handleRequestToggleActive(userItem)}
                           className={cn(
-                            "text-[10px] font-semibold cursor-pointer select-none",
-                            userItem.active
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-muted-foreground"
+                            "text-xs font-medium select-none",
+                            userItem.active ? "text-success" : "text-muted-foreground"
                           )}
                         >
                           {userItem.active ? "Active" : "Suspended"}
@@ -1076,53 +1037,32 @@ export function UsersPage() {
                           checked={Boolean(userItem.active)}
                           onCheckedChange={() => handleRequestToggleActive(userItem)}
                           aria-label={`Toggle active for ${email}`}
-                          className="cursor-pointer data-checked:bg-emerald-600"
+                          className="data-checked:bg-success"
                         />
                       </div>
                     </div>
                   </CardHeader>
 
-                  {/* Card Content */}
-                  <CardContent className="p-3.5 pt-0 space-y-2.5">
-                    {/* User Email */}
-                    <div className="min-w-0 flex-1">
-                      <CardTitle
-                        className="text-xs font-semibold leading-snug text-foreground truncate block"
-                        title={email}
-                      >
-                        {email}
-                      </CardTitle>
-                    </div>
-
-                    {/* Role Badge */}
-                    <div className="pt-0.5">
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] h-4.5 px-2 gap-1 font-semibold ${getRoleBadgeStyle(
-                          roleName
-                        )}`}
-                      >
-                        <ShieldCheck className="h-2.5 w-2.5" />
-                        <span>{roleLabel}</span>
+                  <CardContent className="space-y-3">
+                    <div>
+                      <Badge variant={getRoleBadgeVariant(roleName)}>
+                        <ShieldCheck data-icon="inline-start" />
+                        {roleLabel}
                       </Badge>
                     </div>
 
-                    {/* Password Viewer */}
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/60">
-                      <span className="text-[11px] text-muted-foreground font-medium">
-                        Password
-                      </span>
+                    <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
+                      <span className="font-medium text-muted-foreground">Password</span>
                       <PasswordViewerCell password={userItem.password} />
                     </div>
 
-                    {/* Hierarchy Scopes */}
                     {(regionName || depotName) && (
-                      <div className="space-y-1.5 pt-1 border-t border-border/60 text-xs text-muted-foreground">
+                      <div className="space-y-1.5 border-t border-border/60 pt-2 text-xs text-muted-foreground">
                         {regionName && (
                           <div className="flex items-center gap-1.5">
-                            <Compass className="h-3 w-3 text-primary shrink-0" />
+                            <Compass className="size-3.5 shrink-0 text-primary" />
                             <span
-                              className="truncate font-medium text-foreground text-[11px]"
+                              className="truncate font-medium text-foreground"
                               title={regionName}
                             >
                               {regionName}
@@ -1132,11 +1072,8 @@ export function UsersPage() {
 
                         {depotName && (
                           <div className="flex items-center gap-1.5">
-                            <Warehouse className="h-3 w-3 text-muted-foreground shrink-0" />
-                            <span
-                              className="truncate text-[11px]"
-                              title={depotName}
-                            >
+                            <Warehouse className="size-3.5 shrink-0" />
+                            <span className="truncate" title={depotName}>
                               {depotName}
                             </span>
                           </div>
@@ -1144,81 +1081,55 @@ export function UsersPage() {
                       </div>
                     )}
 
-                    {/* Route Capabilities Badges */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {userItem.v1_routes && (
-                        <Badge
-                          variant="secondary"
-                          className="text-[10px] h-4.5 px-1.5 gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-semibold"
-                        >
-                          <Tag className="h-2.5 w-2.5" />
-                          <span>V1 Engine</span>
+                        <Badge variant="warning">
+                          <Tag data-icon="inline-start" />
+                          V1 Engine
                         </Badge>
                       )}
                       {userItem.v2_routes && (
-                        <Badge
-                          variant="default"
-                          className="text-[10px] h-4.5 px-1.5 gap-1 font-semibold"
-                        >
-                          <Layers className="h-2.5 w-2.5" />
-                          <span>V2 Engine</span>
+                        <Badge variant="default">
+                          <Layers data-icon="inline-start" />
+                          V2 Engine
                         </Badge>
                       )}
-                      {(userItem as any).PIS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
-                        >
-                          PIS
-                        </Badge>
+                      {(userItem as { PIS?: boolean }).PIS && (
+                        <Badge variant="info">PIS</Badge>
                       )}
-                      {(userItem as any).PAS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
-                        >
-                          PAS
-                        </Badge>
+                      {(userItem as { PAS?: boolean }).PAS && (
+                        <Badge variant="secondary">PAS</Badge>
                       )}
-                      {(userItem as any).ITMS && (
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] h-4.5 px-1.5 font-bold bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30"
-                        >
-                          ITMS
-                        </Badge>
+                      {(userItem as { ITMS?: boolean }).ITMS && (
+                        <Badge variant="outline">ITMS</Badge>
                       )}
                     </div>
 
-                    {/* Created Date */}
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="size-3.5 shrink-0" />
                       <span>Registered {formatDate(userItem.created_at)}</span>
                     </div>
                   </CardContent>
                 </div>
 
-                {/* Card Footer */}
                 {canManage && (
-                  <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                  <CardFooter className="justify-end gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(userItem)}
-                      className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
                     >
-                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                      <span>Edit</span>
+                      <Pencil data-icon="inline-start" />
+                      Edit
                     </Button>
-
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handlePromptDelete(userItem)}
-                      className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Delete</span>
+                      <Trash2 data-icon="inline-start" />
+                      Delete
                     </Button>
                   </CardFooter>
                 )}
@@ -1231,12 +1142,9 @@ export function UsersPage() {
       {/* Create / Edit User Dialog */}
       <Dialog
         open={isFormOpen}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setIsFormOpen(false);
@@ -1244,21 +1152,15 @@ export function UsersPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                {editingUser ? (
-                  <Pencil className="h-4 w-4" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader className="border-b border-border pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                {editingUser ? <Pencil className="size-4" /> : <Plus className="size-4" />}
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">
-                  {editingUser ? "Edit STU User" : "Add STU User"}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>{editingUser ? "Edit STU User" : "Add STU User"}</DialogTitle>
+                <DialogDescription>
                   {editingUser
                     ? "Modify staff credentials, hierarchy terminal, and transit modules."
                     : `Provision a new staff account under ${activeOrgName}.`}
@@ -1266,7 +1168,6 @@ export function UsersPage() {
               </div>
             </div>
 
-            {/* Stepper Wizard Bar */}
             <div className="grid grid-cols-2 gap-2 pt-3">
               {steps.map((step) => {
                 const Icon = step.icon;
@@ -1276,23 +1177,21 @@ export function UsersPage() {
                   <div
                     key={step.num}
                     className={cn(
-                      "flex flex-col items-center gap-1 pb-1.5 border-b-2 text-center transition-all",
+                      "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
                       isCurrent
-                        ? "border-primary text-primary font-semibold"
+                        ? "border-primary font-semibold text-primary"
                         : isPassed
-                        ? "border-emerald-600 text-emerald-600"
-                        : "border-border text-muted-foreground opacity-60"
+                          ? "border-success text-success"
+                          : "border-border text-muted-foreground opacity-70"
                     )}
                   >
                     <div className="flex items-center gap-1.5 text-xs">
                       {isPassed ? (
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        <Check className="size-3.5 stroke-[3]" />
                       ) : (
-                        <Icon className="h-3.5 w-3.5" />
+                        <Icon className="size-3.5" />
                       )}
-                      <span className="text-[11px] font-medium">
-                        {step.title}
-                      </span>
+                      <span className="font-medium">{step.title}</span>
                     </div>
                   </div>
                 );
@@ -1300,15 +1199,11 @@ export function UsersPage() {
             </div>
           </DialogHeader>
 
-          <form onSubmit={handleFormSubmit} className="space-y-4 py-2">
-            {/* Step 1: Staff Account Details */}
+          <form onSubmit={handleFormSubmit} className="space-y-4">
             {currentStep === 1 && (
               <div className="space-y-4">
-                {/* Email Input */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="user-email" className="text-xs font-semibold">
-                    Staff Email *
-                  </Label>
+                <Field data-invalid={Boolean(formEmailError) || undefined}>
+                  <FieldLabel htmlFor="user-email">Staff Email *</FieldLabel>
                   <Input
                     id="user-email"
                     type="email"
@@ -1319,25 +1214,22 @@ export function UsersPage() {
                     }}
                     disabled={Boolean(editingUser)}
                     placeholder="staff@transport.org"
-                    className={cn(
-                      "h-9 text-xs",
-                      formEmailError &&
-                        "border-destructive focus-visible:ring-destructive/20"
-                    )}
+                    aria-invalid={Boolean(formEmailError)}
                     autoFocus={!editingUser}
                   />
                   <FieldErrorText message={formEmailError} />
-                </div>
+                </Field>
 
-                {/* Password Input (Editable in both Create & Edit) */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="user-password" className="text-xs font-semibold">
+                <Field data-invalid={Boolean(formPasswordError) || undefined}>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="user-password">
                       {editingUser ? "Password (Editable)" : "Account Password *"}
-                    </Label>
+                    </FieldLabel>
                     {editingUser && editingUser.password && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Current:</span>
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Current:
+                        </span>
                         <PasswordViewerCell password={editingUser.password} />
                       </div>
                     )}
@@ -1356,42 +1248,32 @@ export function UsersPage() {
                           ? "Enter new password or leave current"
                           : "Min 8 chars with uppercase, lowercase, number & special char"
                       }
-                      className={cn(
-                        "h-9 text-xs pr-9",
-                        formPasswordError &&
-                          "border-destructive focus-visible:ring-destructive/20"
-                      )}
+                      className="pr-9"
+                      aria-invalid={Boolean(formPasswordError)}
                     />
-                    <button
+                    <Button
                       type="button"
-                      tabIndex={-1}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      title={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
                     >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
                   </div>
                   <FieldErrorText message={formPasswordError} />
-                </div>
+                </Field>
 
-                {/* Role Select */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Staff Role *</Label>
+                <Field data-invalid={Boolean(formRoleError) || undefined}>
+                  <FieldLabel htmlFor="user-role-select">Staff Role *</FieldLabel>
                   <Select
                     value={formRoleId}
                     onValueChange={(val) => {
                       setFormRoleId(val ?? "");
                       if (formRoleError) setFormRoleError("");
                       const selected = allRoles.find((r) => r.id === val)?.name?.toLowerCase();
-                      if (
-                        selected !== "region_admin" &&
-                        selected !== "depot_admin"
-                      ) {
+                      if (selected !== "region_admin" && selected !== "depot_admin") {
                         setFormRegionId("");
                         setFormDepotId("");
                       } else if (selected === "region_admin") {
@@ -1404,34 +1286,33 @@ export function UsersPage() {
                     }))}
                   >
                     <SelectTrigger
-                      className={cn(
-                        "h-9 text-xs w-full",
-                        formRoleError &&
-                          "border-destructive focus-visible:ring-destructive/20"
-                      )}
+                      id="user-role-select"
+                      className="w-full"
+                      aria-invalid={Boolean(formRoleError)}
                     >
                       <SelectValue placeholder="Select staff role..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {assignableRoles.map((r) => (
-                        <SelectItem key={r.id} value={r.id}>
-                          {getRoleLabel(r.name)}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {assignableRoles.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {getRoleLabel(r.name)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                   <FieldErrorText message={formRoleError} />
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground">
                     {isSuperAdmin(loggedInUser)
                       ? "Super Admins can provision Organization Admins, Region Admins, and Depot Admins."
                       : "Organization Admins can provision Region Admins and Depot Admins for this tenant."}
                   </p>
-                </div>
+                </Field>
 
-                {/* Region Select (Visible when Region Admin or Depot Admin selected) */}
                 {requiresRegion && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Assigned Region *</Label>
+                  <Field data-invalid={Boolean(formRegionError) || undefined}>
+                    <FieldLabel htmlFor="user-region-select">Assigned Region *</FieldLabel>
                     <Select
                       value={formRegionId}
                       onValueChange={(val) => {
@@ -1445,11 +1326,9 @@ export function UsersPage() {
                       }))}
                     >
                       <SelectTrigger
-                        className={cn(
-                          "h-9 text-xs w-full",
-                          formRegionError &&
-                            "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        id="user-region-select"
+                        className="w-full"
+                        aria-invalid={Boolean(formRegionError)}
                       >
                         <SelectValue placeholder="Select region...">
                           {(val: string | null) => {
@@ -1460,21 +1339,22 @@ export function UsersPage() {
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {regions.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {r.name}
-                          </SelectItem>
-                        ))}
+                        <SelectGroup>
+                          {regions.map((r) => (
+                            <SelectItem key={r.id} value={r.id}>
+                              {r.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       </SelectContent>
                     </Select>
                     <FieldErrorText message={formRegionError} />
-                  </div>
+                  </Field>
                 )}
 
-                {/* Depot Select (Visible when Depot Admin selected) */}
                 {requiresDepot && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Assigned Depot *</Label>
+                  <Field data-invalid={Boolean(formDepotError) || undefined}>
+                    <FieldLabel htmlFor="user-depot-select">Assigned Depot *</FieldLabel>
                     <Select
                       value={formDepotId}
                       onValueChange={(val) => {
@@ -1488,11 +1368,9 @@ export function UsersPage() {
                       disabled={!formRegionId || depots.length === 0}
                     >
                       <SelectTrigger
-                        className={cn(
-                          "h-9 text-xs w-full",
-                          formDepotError &&
-                            "border-destructive focus-visible:ring-destructive/20"
-                        )}
+                        id="user-depot-select"
+                        className="w-full"
+                        aria-invalid={Boolean(formDepotError)}
                       >
                         <SelectValue placeholder="Select depot...">
                           {(val: string | null) => {
@@ -1503,346 +1381,250 @@ export function UsersPage() {
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {depots.map((d) => (
-                          <SelectItem key={d.id} value={d.id}>
-                            {d.name}
-                          </SelectItem>
-                        ))}
+                        <SelectGroup>
+                          {depots.map((d) => (
+                            <SelectItem key={d.id} value={d.id}>
+                              {d.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       </SelectContent>
                     </Select>
                     <FieldErrorText message={formDepotError} />
                     {formRegionId && depots.length === 0 && (
-                      <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2 mt-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                        <span>No depots found in this region</span>
-                      </div>
+                      <Alert variant="warning" className="mt-1.5">
+                        <AlertTriangle />
+                        <AlertDescription>No depots found in this region</AlertDescription>
+                      </Alert>
                     )}
-                  </div>
+                  </Field>
                 )}
 
-                {/* Active Switch */}
-                <div className="flex items-center justify-between rounded-lg border border-border/80 p-3">
+                <div className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div className="space-y-0.5">
-                    <Label className="text-xs font-semibold">Account Status</Label>
-                    <p className="text-[11px] text-muted-foreground">
+                    <FieldLabel htmlFor="user-active-switch">Account Status</FieldLabel>
+                    <p className="text-xs text-muted-foreground">
                       Allow this staff member to sign in to the platform.
                     </p>
                   </div>
                   <Switch
+                    id="user-active-switch"
                     checked={formActive}
                     onCheckedChange={setFormActive}
-                    className="data-checked:bg-emerald-600"
+                    className="data-checked:bg-success"
                   />
                 </div>
               </div>
             )}
 
-            {/* Step 2: Transit Modules & Capabilities */}
             {currentStep === 2 && (
               <div className="space-y-4">
-                {/* Section Header */}
                 <div>
-                  <span className="text-xs font-semibold text-foreground block">
+                  <span className="block text-sm font-semibold text-foreground">
                     Intelligent Transit Modules
                   </span>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Enable onboard hardware systems, telematics, and announcement technologies.
                   </p>
                 </div>
 
-                {/* Modules Cards Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
-                  {/* Card 1: PIS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formPIS}
-                    aria-disabled={!orgAllowsPIS}
-                    tabIndex={orgAllowsPIS ? 0 : -1}
-                    onClick={() => {
-                      if (!orgAllowsPIS) return;
-                      const nextPIS = !formPIS;
-                      setFormPIS(nextPIS);
-                      setFormRouteEngineError("");
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (!orgAllowsPIS) return;
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        const nextPIS = !formPIS;
-                        setFormPIS(nextPIS);
-                        setFormRouteEngineError("");
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       !orgAllowsPIS
-                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                         : formPIS
-                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
+                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Radio className="h-4 w-4 text-blue-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Radio className="size-4 shrink-0 text-info" />
                         <span>PIS Displays</span>
                       </div>
                       <Checkbox
                         checked={formPIS}
                         disabled={!orgAllowsPIS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          if (!orgAllowsPIS) return;
+                          setFormPIS(Boolean(checked));
+                          setFormRouteEngineError("");
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       {orgAllowsPIS
                         ? "Passenger Information System & destination LED signs"
                         : "Not enabled on this organization"}
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 2: PAS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formPAS}
-                    aria-disabled={!orgAllowsPAS}
-                    tabIndex={orgAllowsPAS ? 0 : -1}
-                    onClick={() => {
-                      if (!orgAllowsPAS) return;
-                      setFormPAS(!formPAS);
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (!orgAllowsPAS) return;
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        setFormPAS(!formPAS);
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       !orgAllowsPAS
-                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                         : formPAS
-                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
+                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Volume2 className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Volume2 className="size-4 shrink-0 text-primary" />
                         <span>PAS Audio</span>
                       </div>
                       <Checkbox
                         checked={formPAS}
                         disabled={!orgAllowsPAS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          if (!orgAllowsPAS) return;
+                          setFormPAS(Boolean(checked));
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       {orgAllowsPAS
                         ? "Synthesized speech announcements & stop arrival chimes"
                         : "Not enabled on this organization"}
                     </p>
-                  </div>
+                  </label>
 
-                  {/* Card 3: ITMS */}
-                  <div
-                    role="checkbox"
-                    aria-checked={formITMS}
-                    aria-disabled={!orgAllowsITMS}
-                    tabIndex={orgAllowsITMS ? 0 : -1}
-                    onClick={() => {
-                      if (!orgAllowsITMS) return;
-                      setFormITMS(!formITMS);
-                      if (formModuleError) setFormModuleError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (!orgAllowsITMS) return;
-                      if (e.key === " " || e.key === "Enter") {
-                        e.preventDefault();
-                        setFormITMS(!formITMS);
-                        if (formModuleError) setFormModuleError("");
-                      }
-                    }}
+                  <label
                     className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                       !orgAllowsITMS
-                        ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                         : formITMS
-                        ? "cursor-pointer border-primary bg-primary/5 text-foreground ring-1 ring-primary/20 shadow-2xs"
-                        : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
+                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                        <Cpu className="h-4 w-4 text-cyan-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Cpu className="size-4 shrink-0 text-info" />
                         <span>ITMS Telematics</span>
                       </div>
                       <Checkbox
                         checked={formITMS}
                         disabled={!orgAllowsITMS}
-                        tabIndex={-1}
-                        className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                        onCheckedChange={(checked) => {
+                          if (!orgAllowsITMS) return;
+                          setFormITMS(Boolean(checked));
+                          if (formModuleError) setFormModuleError("");
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       {orgAllowsITMS
                         ? "Real-time GPS telemetry & schedule compliance tracking"
                         : "Not enabled on this organization"}
                     </p>
-                  </div>
+                  </label>
                 </div>
 
                 <FieldErrorText message={formModuleError} />
 
-                {/* Section 2: Allowed Route Engines (shown when PIS enabled) */}
                 {formPIS && (
-                  <div className="space-y-3 pt-3 border-t border-border/80 animate-in fade-in-50 duration-200">
+                  <div className="space-y-3 border-t border-border pt-3">
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground">
                           Allowed Route Engines
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-medium">
-                          PIS Sub-Features
-                        </span>
+                        <Badge variant="outline">PIS Sub-Features</Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Select supported route format engines for LED destination boards (select V1, V2, or both).
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-                      {/* Card: V2 Route Engine */}
-                      <div
-                        role="checkbox"
-                        aria-checked={formV2}
-                        aria-disabled={!orgAllowsV2}
-                        tabIndex={orgAllowsV2 ? 0 : -1}
-                        onClick={() => {
-                          if (!orgAllowsV2) return;
-                          const nextV2 = !formV2;
-                          setFormV2(nextV2);
-                          if (nextV2 || formV1) {
-                            setFormRouteEngineError("");
-                          } else {
-                            setFormRouteEngineError(
-                              "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                            );
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (!orgAllowsV2) return;
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV2 = !formV2;
-                            setFormV2(nextV2);
-                            if (nextV2 || formV1) {
-                              setFormRouteEngineError("");
-                            } else {
-                              setFormRouteEngineError(
-                                "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                              );
-                            }
-                          }
-                        }}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           !orgAllowsV2
-                            ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                            ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                             : formV2
-                            ? "cursor-pointer border-emerald-500/70 bg-emerald-500/5 text-foreground ring-1 ring-emerald-500/20 shadow-2xs"
-                            : formRouteEngineError
-                            ? "cursor-pointer border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "cursor-pointer border-success/60 bg-success/5 ring-1 ring-success/20"
+                              : formRouteEngineError
+                                ? "cursor-pointer border-destructive/60 bg-destructive/5"
+                                : "cursor-pointer border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Sliders className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Sliders className="size-4 shrink-0 text-success" />
                             <span>V2 Route Engine (Modern)</span>
                           </div>
                           <Checkbox
                             checked={formV2}
                             disabled={!orgAllowsV2}
-                            tabIndex={-1}
-                            className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                            onCheckedChange={(checked) => {
+                              if (!orgAllowsV2) return;
+                              const nextV2 = Boolean(checked);
+                              setFormV2(nextV2);
+                              if (nextV2 || formV1) {
+                                setFormRouteEngineError("");
+                              } else {
+                                setFormRouteEngineError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           {orgAllowsV2
                             ? "Multi-slide bilingual layouts & split-screen Unicode Kannada"
                             : "Not enabled on this organization"}
                         </p>
-                      </div>
+                      </label>
 
-                      {/* Card: V1 Route Legacy */}
-                      <div
-                        role="checkbox"
-                        aria-checked={formV1}
-                        aria-disabled={!orgAllowsV1}
-                        tabIndex={orgAllowsV1 ? 0 : -1}
-                        onClick={() => {
-                          if (!orgAllowsV1) return;
-                          const nextV1 = !formV1;
-                          setFormV1(nextV1);
-                          if (nextV1 || formV2) {
-                            setFormRouteEngineError("");
-                          } else {
-                            setFormRouteEngineError(
-                              "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                            );
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (!orgAllowsV1) return;
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            const nextV1 = !formV1;
-                            setFormV1(nextV1);
-                            if (nextV1 || formV2) {
-                              setFormRouteEngineError("");
-                            } else {
-                              setFormRouteEngineError(
-                                "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                              );
-                            }
-                          }
-                        }}
+                      <label
                         className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-ring text-left",
+                          "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
                           !orgAllowsV1
-                            ? "opacity-50 cursor-not-allowed border-border bg-muted/30 text-muted-foreground"
+                            ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                             : formV1
-                            ? "cursor-pointer border-amber-500/70 bg-amber-500/5 text-foreground ring-1 ring-amber-500/20 shadow-2xs"
-                            : formRouteEngineError
-                            ? "cursor-pointer border-destructive/60 bg-destructive/5 text-muted-foreground"
-                            : "cursor-pointer border-border bg-card/60 hover:bg-muted/40 text-muted-foreground"
+                              ? "cursor-pointer border-warning/60 bg-warning/5 ring-1 ring-warning/20"
+                              : formRouteEngineError
+                                ? "cursor-pointer border-destructive/60 bg-destructive/5"
+                                : "cursor-pointer border-border bg-card hover:bg-muted/40"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                            <Tag className="h-4 w-4 text-amber-600 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            <Tag className="size-4 shrink-0 text-warning" />
                             <span>V1 Route Engine (Legacy)</span>
                           </div>
                           <Checkbox
                             checked={formV1}
                             disabled={!orgAllowsV1}
-                            tabIndex={-1}
-                            className="size-5 rounded-md border-2 border-foreground/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground pointer-events-none mt-0.5 shadow-xs"
+                            onCheckedChange={(checked) => {
+                              if (!orgAllowsV1) return;
+                              const nextV1 = Boolean(checked);
+                              setFormV1(nextV1);
+                              if (nextV1 || formV2) {
+                                setFormRouteEngineError("");
+                              } else {
+                                setFormRouteEngineError(
+                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
+                                );
+                              }
+                            }}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2 leading-tight">
+                        <p className="mt-2 text-xs text-muted-foreground">
                           {orgAllowsV1
                             ? "Single destination scroll binary format (Firmware 1.x)"
                             : "Not enabled on this organization"}
                         </p>
-                      </div>
+                      </label>
                     </div>
 
                     <FieldErrorText message={formRouteEngineError} />
@@ -1851,51 +1633,49 @@ export function UsersPage() {
               </div>
             )}
 
-            {/* Stepper Footer Buttons */}
             {currentStep === 1 ? (
-              <DialogFooter className="flex items-center justify-end sm:justify-end pt-4 border-t border-border">
+              <DialogFooter>
                 <Button
                   type="button"
-                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsFormOpen(false)}
+                  disabled={isSubmitting || isCheckingStep}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
                   onClick={handleNext}
                   disabled={isSubmitting || isCheckingStep}
-                  className="text-xs font-semibold gap-1"
                 >
                   {isCheckingStep ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       <span>Checking...</span>
                     </>
                   ) : (
                     <>
                       <span>Continue</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight data-icon="inline-end" />
                     </>
                   )}
                 </Button>
               </DialogFooter>
             ) : (
-              <DialogFooter className="flex items-center justify-between sm:justify-between pt-4 border-t border-border">
+              <DialogFooter className="sm:items-center sm:justify-between">
                 <Button
                   type="button"
-                  variant="default"
-                  size="sm"
+                  variant="outline"
                   onClick={handleBack}
                   disabled={isSubmitting}
-                  className="text-xs font-semibold gap-1"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft data-icon="inline-start" />
                   <span>Back</span>
                 </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmitting}
-                  className="text-xs font-semibold gap-1.5"
-                >
+                <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       <span>Saving...</span>
                     </>
                   ) : (
@@ -1909,161 +1689,63 @@ export function UsersPage() {
       </Dialog>
 
       {/* Delete User Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingUser)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setDeletingUser(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setDeletingUser(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">
-              Delete STU User
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              {isLoadingImpact ? (
-                <span className="flex items-center gap-1.5 text-muted-foreground italic">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Calculating deletion impact...
-                </span>
-              ) : (
-                <span className="block text-destructive/90 font-medium">
-                  {deleteImpactMsg}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting || isLoadingImpact}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete User
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        tone="destructive"
+        title="Delete STU User"
+        description={
+          isLoadingImpact ? (
+            <span className="inline-flex items-center gap-2 text-muted-foreground">
+              <Spinner />
+              Calculating deletion impact...
+            </span>
+          ) : (
+            deleteImpactMsg
+          )
+        }
+        confirmLabel="Delete User"
+        loading={isDeleting}
+        disabled={isLoadingImpact}
+        onConfirm={handleDeleteConfirm}
+      />
 
       {/* Account Suspension / Activation Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(statusPromptUser)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setStatusPromptUser(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setStatusPromptUser(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div
-              className={cn(
-                "h-10 w-10 rounded-full flex items-center justify-center mb-2",
-                statusPromptUser?.nextActive
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-              )}
-            >
-              {statusPromptUser?.nextActive ? (
-                <CheckCircle2 className="h-5 w-5" />
-              ) : (
-                <AlertTriangle className="h-5 w-5" />
-              )}
-            </div>
-            <DialogTitle className="text-base font-bold">
-              {statusPromptUser?.nextActive
-                ? "Activate User Account"
-                : "Suspend User Account"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              {statusPromptUser?.nextActive ? (
-                <span>
-                  Are you sure you want to activate the account for{" "}
-                  <strong className="text-foreground">
-                    {statusPromptUser?.user.email}
-                  </strong>
-                  ? This staff member will immediately be allowed to sign in to
-                  the platform.
-                </span>
-              ) : (
-                <span>
-                  Are you sure you want to suspend the account for{" "}
-                  <strong className="text-foreground">
-                    {statusPromptUser?.user.email}
-                  </strong>
-                  ? The user will immediately be blocked from logging into the
-                  platform until reactivated.
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              size="sm"
-              onClick={handleConfirmStatusToggle}
-              disabled={isUpdatingStatus}
-              className={cn(
-                "text-xs font-semibold gap-1.5 text-white",
-                statusPromptUser?.nextActive
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-amber-600 hover:bg-amber-700"
-              )}
-            >
-              {isUpdatingStatus ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>
-                    {statusPromptUser?.nextActive
-                      ? "Activating..."
-                      : "Suspending..."}
-                  </span>
-                </>
-              ) : (
-                <span>
-                  {statusPromptUser?.nextActive
-                    ? "Yes, Activate"
-                    : "Yes, Suspend Account"}
-                </span>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        tone={statusPromptUser?.nextActive ? "default" : "warning"}
+        icon={statusPromptUser?.nextActive ? <CheckCircle2 className="size-5" /> : undefined}
+        title={
+          statusPromptUser?.nextActive ? "Activate User Account" : "Suspend User Account"
+        }
+        description={
+          statusPromptUser?.nextActive ? (
+            <>
+              Are you sure you want to activate the account for{" "}
+              <strong className="text-foreground">{statusPromptUser?.user.email}</strong>?
+              This staff member will immediately be allowed to sign in to the platform.
+            </>
+          ) : (
+            <>
+              Are you sure you want to suspend the account for{" "}
+              <strong className="text-foreground">{statusPromptUser?.user.email}</strong>?
+              The user will immediately be blocked from logging into the platform until
+              reactivated.
+            </>
+          )
+        }
+        confirmLabel={
+          statusPromptUser?.nextActive ? "Yes, Activate" : "Yes, Suspend Account"
+        }
+        loading={isUpdatingStatus}
+        onConfirm={handleConfirmStatusToggle}
+      />
+    </PageContainer>
   );
 }
 

@@ -9,10 +9,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { INDIAN_LANGUAGES } from "@/features/stops/services/edgeTtsService";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import {
@@ -23,13 +25,10 @@ import {
   Check,
   FileAudio,
   Languages,
-  Loader2,
   Play,
   Plus,
-  Search,
   Square,
   Volume2,
-  X,
 } from "lucide-react";
 
 export interface PremadeAudioPickerDialogProps {
@@ -127,44 +126,30 @@ export function PremadeAudioPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent className="sm:max-w-2xl p-0 gap-0 overflow-hidden bg-card">
-        <DialogHeader className="px-5 py-4 border-b border-border">
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
-              <Volume2 className="h-4 w-4" />
+            <div className="size-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+              <Volume2 className="size-4" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-foreground">
-                Add Slide from Premade Audios
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogTitle>Add Slide from Premade Audios</DialogTitle>
+              <DialogDescription>
                 Select a premade announcement to generate its LED bitmap and attach audio playback to the IN BUS board.
               </DialogDescription>
             </div>
           </div>
 
-          <div className="relative mt-3">
-            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by title, announcement text, or language..."
-              className="pl-8 pr-8 h-8 text-xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search by title, announcement text, or language..."
+            containerClassName="mt-2"
+            aria-label="Search premade audios"
+          />
         </DialogHeader>
 
-        <ScrollArea className="h-[360px] px-5 py-3">
+        <ScrollArea className="h-[360px] pr-2">
           {isLoading ? (
             <div className="space-y-2.5">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -176,24 +161,25 @@ export function PremadeAudioPickerDialog({
                     <Skeleton className="h-4 w-44" />
                     <Skeleton className="h-3 w-3/4" />
                   </div>
-                  <Skeleton className="h-7 w-24" />
+                  <Skeleton className="h-8 w-24" />
                 </div>
               ))}
             </div>
           ) : filteredAudios.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileAudio className="h-8 w-8 text-muted-foreground/40 mb-2" />
-              <p className="text-xs font-semibold text-foreground">
-                {searchTerm
+            <EmptyState
+              icon={<FileAudio className="size-5" />}
+              title={
+                searchTerm
                   ? "No matching premade audios found"
-                  : "No premade audios available"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-1 max-w-xs">
-                {searchTerm
+                  : "No premade audios available"
+              }
+              description={
+                searchTerm
                   ? "Try clearing the search query or searching by a different language or phrase."
-                  : "Premade announcement clips created in the Premade Audios repository will appear here."}
-              </p>
-            </div>
+                  : "Premade announcement clips created in the Premade Audios repository will appear here."
+              }
+              className="border-0 py-10"
+            />
           ) : (
             <div className="space-y-2.5 pr-1">
               {filteredAudios.map((audio) => {
@@ -218,19 +204,16 @@ export function PremadeAudioPickerDialog({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-foreground truncate">
+                        <span className="text-sm font-medium text-foreground truncate">
                           {audio.reference_text}
                         </span>
-                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 gap-1">
-                          <Languages className="h-2.5 w-2.5" />
+                        <Badge variant="outline" className="gap-1">
+                          <Languages className="size-3" />
                           {langMeta?.name || routeLang.toUpperCase()}
                         </Badge>
                         {isAlreadyAdded && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] py-0 px-1.5 gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          >
-                            <Check className="h-2.5 w-2.5" /> In Loop
+                          <Badge variant="success" className="gap-1">
+                            <Check className="size-3" /> In Loop
                           </Badge>
                         )}
                       </div>
@@ -248,19 +231,18 @@ export function PremadeAudioPickerDialog({
                         type="button"
                         variant={isPlaying ? "default" : "outline"}
                         size="sm"
-                        className="h-7 text-xs px-2.5 gap-1 cursor-pointer"
                         onClick={() => handleTogglePlay(audio)}
                         disabled={!audio.url}
                         title={isPlaying ? "Stop audio preview" : "Preview audio announcement"}
                       >
                         {isPlaying ? (
                           <>
-                            <Square className="h-3 w-3 fill-current" />
+                            <Square className="size-3 fill-current" data-icon="inline-start" />
                             <span>Stop</span>
                           </>
                         ) : (
                           <>
-                            <Play className="h-3 w-3 fill-current" />
+                            <Play className="size-3 fill-current" data-icon="inline-start" />
                             <span>Play</span>
                           </>
                         )}
@@ -270,18 +252,17 @@ export function PremadeAudioPickerDialog({
                         type="button"
                         size="sm"
                         variant={isAlreadyAdded ? "outline" : "default"}
-                        className="h-7 text-xs px-2.5 gap-1 font-semibold cursor-pointer"
                         disabled={addingId !== null}
                         onClick={() => handleAdd(audio)}
                       >
                         {isAdding ? (
                           <>
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Spinner data-icon="inline-start" />
                             <span>Adding...</span>
                           </>
                         ) : (
                           <>
-                            <Plus className="h-3 w-3" />
+                            <Plus className="size-3.5" data-icon="inline-start" />
                             <span>{isAlreadyAdded ? "Add Again" : "Add Slide"}</span>
                           </>
                         )}
@@ -294,16 +275,14 @@ export function PremadeAudioPickerDialog({
           )}
         </ScrollArea>
 
-        <DialogFooter className="px-5 py-3 border-t border-border flex items-center justify-between sm:justify-between">
-          <span className="text-[11px] text-muted-foreground">
+        <DialogFooter className="items-center sm:justify-between">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {filteredAudios.length} premade audio{filteredAudios.length === 1 ? "" : "s"}
           </span>
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => handleDialogOpenChange(false)}
-            className="h-8 text-xs font-medium px-4 cursor-pointer"
           >
             Done
           </Button>

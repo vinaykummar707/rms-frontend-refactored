@@ -11,19 +11,19 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
+  SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActionTooltip } from "@/components/common/ActionTooltip";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { formatDate } from "@/shared/utils/dateUtils";
 import type { IStopWithAudio, IStopAudio } from "@/shared/types/stop";
 import {
@@ -36,29 +36,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Upload,
-  Loader2,
+  MapPin,
 } from "lucide-react";
-
-const ActionTooltip: React.FC<{
-  content: React.ReactNode;
-  children: React.ReactElement;
-  side?: "top" | "bottom" | "left" | "right";
-  align?: "start" | "center" | "end";
-}> = ({ content, children, side = "top", align = "center" }) => {
-  if (!content) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent
-        side={side}
-        align={align}
-        className="text-[11px] font-medium py-1 px-2 z-50 shadow-sm"
-      >
-        {content}
-      </TooltipContent>
-    </Tooltip>
-  );
-};
 
 const PAGE_SIZE_OPTIONS = [
   { label: "10", value: "10" },
@@ -135,6 +114,8 @@ export function StopsTable({
   const [pageSize, setPageSize] = useState<number>(initialPageSize);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [targetStopForUpload, setTargetStopForUpload] = useState<IStopWithAudio | null>(null);
+  const [confirmDeleteAudioStop, setConfirmDeleteAudioStop] =
+    useState<IStopWithAudio | null>(null);
 
   const handleTriggerUpload = (stop: IStopWithAudio) => {
     setTargetStopForUpload(stop);
@@ -193,7 +174,7 @@ export function StopsTable({
   return (
     <div
       className={cn(
-        "w-full rounded-xl border border-border bg-card shadow-xs overflow-hidden",
+        "w-full rounded-xl border border-border bg-card shadow-surface overflow-hidden",
         className
       )}
     >
@@ -209,8 +190,8 @@ export function StopsTable({
       {/* Responsive Table Scroll Area */}
       <div className="relative w-full overflow-x-auto">
         <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow className="hover:bg-transparent border-b border-border/80">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
               {/* Checkbox Column */}
               <TableHead className="w-10 pl-3.5 pr-1">
                 <Checkbox
@@ -287,11 +268,13 @@ export function StopsTable({
               ))
             ) : paginatedStops.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={9}
-                  className="h-32 text-center text-xs text-muted-foreground"
-                >
-                  No stops found matching your search.
+                <TableCell colSpan={9} className="p-6">
+                  <EmptyState
+                    icon={<MapPin className="size-5 text-muted-foreground" />}
+                    title="No stops found"
+                    description="No stops found matching your search."
+                    className="border-none bg-transparent py-6"
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -306,13 +289,8 @@ export function StopsTable({
                   <TableRow
                     key={stop.id}
                     data-state={isSelected ? "selected" : undefined}
-                    className={cn(
-                      "transition-colors duration-150 border-b border-border/60 hover:bg-muted/40",
-                      isSelected && "bg-muted/30"
-                    )}
                   >
-                    {/* Checkbox */}
-                    <TableCell className="w-10 pl-3.5 pr-1">
+                    <TableCell className="w-10 pr-1 pl-3.5">
                       <Checkbox
                         checked={isSelected}
                         onCheckedChange={(checked: boolean) => {
@@ -322,25 +300,22 @@ export function StopsTable({
                       />
                     </TableCell>
 
-                    {/* Index */}
-                    <TableCell className="text-center font-mono text-xs text-muted-foreground py-3">
+                    <TableCell className="py-3 text-center font-mono text-xs tabular-nums text-muted-foreground">
                       #{serialNumber}
                     </TableCell>
 
-                    {/* Stop Name */}
-                    <TableCell className="min-w-[170px] font-medium py-3">
+                    <TableCell className="min-w-[170px] py-3 font-medium">
                       <span
-                        className="font-semibold text-xs text-foreground tracking-tight whitespace-nowrap block"
+                        className="block text-xs font-semibold tracking-tight whitespace-nowrap text-foreground"
                         title={stop.name}
                       >
                         {stop.name}
                       </span>
                     </TableCell>
 
-                    {/* Downward (Lat, Long) */}
-                    <TableCell className="hidden md:table-cell py-3">
+                    <TableCell className="hidden py-3 md:table-cell">
                       {stop.down_latitude != null && stop.down_longitude != null ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/60">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
                           {stop.down_latitude}, {stop.down_longitude}
                         </span>
                       ) : (
@@ -348,10 +323,9 @@ export function StopsTable({
                       )}
                     </TableCell>
 
-                    {/* Upward (Lat, Long) */}
-                    <TableCell className="hidden lg:table-cell py-3">
+                    <TableCell className="hidden py-3 lg:table-cell">
                       {stop.up_latitude != null && stop.up_longitude != null ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/60">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
                           {stop.up_latitude}, {stop.up_longitude}
                         </span>
                       ) : (
@@ -359,12 +333,11 @@ export function StopsTable({
                       )}
                     </TableCell>
 
-                    {/* Audio Announcement */}
-                    <TableCell className="min-w-[210px] text-center py-2">
+                    <TableCell className="min-w-[210px] py-2 text-center">
                       {hasAudio ? (
                         <div className="flex items-center justify-center gap-1.5">
                           <ActionTooltip
-                            content={
+                            label={
                               isPlaying
                                 ? "Pause audio announcement"
                                 : "Play audio announcement"
@@ -375,22 +348,16 @@ export function StopsTable({
                               type="button"
                               variant={isPlaying ? "default" : "outline"}
                               size="sm"
-                              className={cn(
-                                "h-7 text-xs px-2.5 gap-1.5 font-semibold shadow-xs transition-colors",
-                                isPlaying
-                                  ? "bg-primary text-primary-foreground"
-                                  : "border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground"
-                              )}
                               onClick={() => onPlayAudio(audio!.url)}
                             >
                               {isPlaying ? (
                                 <>
-                                  <span className="h-2 w-2 rounded-full bg-primary-foreground animate-ping inline-block" />
+                                  <span className="inline-block size-2 animate-ping rounded-full bg-current" />
                                   <span>Playing</span>
                                 </>
                               ) : (
                                 <>
-                                  <Play className="h-3.5 w-3.5 fill-current" />
+                                  <Play data-icon="inline-start" className="fill-current" />
                                   <span>Play</span>
                                 </>
                               )}
@@ -399,60 +366,60 @@ export function StopsTable({
 
                           {canManage && canManageAudio && (
                             <>
-                              <ActionTooltip content="Replace audio file (.mp3, .wav)" side="top">
+                              <ActionTooltip label="Replace audio file (.mp3, .wav)" side="top">
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
-                                  disabled={uploadingStopId === stop.id || generatingStopId === stop.id}
-                                  className="h-7 w-7 border-border hover:border-primary text-foreground hover:text-primary shadow-xs"
+                                  disabled={
+                                    uploadingStopId === stop.id ||
+                                    generatingStopId === stop.id
+                                  }
                                   onClick={() => handleTriggerUpload(stop)}
                                   aria-label={`Replace audio for ${stop.name}`}
                                 >
                                   {uploadingStopId === stop.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                                    <Spinner className="text-primary" />
                                   ) : (
-                                    <Upload className="h-3.5 w-3.5" />
+                                    <Upload />
                                   )}
                                 </Button>
                               </ActionTooltip>
 
-                              <ActionTooltip content="Regenerate announcement with Edge-TTS" side="top">
+                              <ActionTooltip
+                                label="Regenerate announcement with Edge-TTS"
+                                side="top"
+                              >
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
-                                  disabled={generatingStopId === stop.id || uploadingStopId === stop.id}
-                                  className="h-7 w-7 border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400 shadow-xs"
+                                  disabled={
+                                    generatingStopId === stop.id ||
+                                    uploadingStopId === stop.id
+                                  }
+                                  className="text-warning hover:border-warning/50 hover:bg-warning/10 hover:text-warning"
                                   onClick={() => onGenerateAudio?.(stop)}
                                   aria-label={`Regenerate audio for ${stop.name}`}
                                 >
                                   {generatingStopId === stop.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                                    <Spinner className="text-warning" />
                                   ) : (
-                                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                    <Sparkles />
                                   )}
                                 </Button>
                               </ActionTooltip>
 
-                              <ActionTooltip content="Delete audio announcement" side="top">
+                              <ActionTooltip label="Delete audio announcement" side="top">
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
-                                  className="h-7 w-7 border-border hover:border-destructive text-muted-foreground hover:text-destructive hover:bg-destructive/10 shadow-xs"
-                                  onClick={() => {
-                                    if (
-                                      confirm(
-                                        `Are you sure you want to delete the audio file for "${stop.name}"?`
-                                      )
-                                    ) {
-                                      onDeleteAudio(stop);
-                                    }
-                                  }}
+                                  className="text-muted-foreground hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => setConfirmDeleteAudioStop(stop)}
                                   aria-label={`Delete audio for ${stop.name}`}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 />
                                 </Button>
                               </ActionTooltip>
                             </>
@@ -462,47 +429,61 @@ export function StopsTable({
                         <div className="flex items-center justify-center gap-1.5">
                           {canManage && canManageAudio ? (
                             <>
-                              <ActionTooltip content="Upload audio file (.mp3, .wav)" side="top">
+                              <ActionTooltip label="Upload audio file (.mp3, .wav)" side="top">
                                 <Button
                                   type="button"
                                   variant="default"
                                   size="sm"
-                                  disabled={uploadingStopId === stop.id || generatingStopId === stop.id}
-                                  className="h-7 text-xs px-2.5 gap-1.5 font-semibold shadow-xs"
+                                  disabled={
+                                    uploadingStopId === stop.id ||
+                                    generatingStopId === stop.id
+                                  }
                                   onClick={() => handleTriggerUpload(stop)}
                                 >
                                   {uploadingStopId === stop.id ? (
                                     <>
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      <Spinner data-icon="inline-start" />
                                       <span>Uploading...</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Upload className="h-3.5 w-3.5" />
+                                      <Upload data-icon="inline-start" />
                                       <span>Upload Audio</span>
                                     </>
                                   )}
                                 </Button>
                               </ActionTooltip>
 
-                              <ActionTooltip content="Generate audio announcement using Edge-TTS" side="top">
+                              <ActionTooltip
+                                label="Generate audio announcement using Edge-TTS"
+                                side="top"
+                              >
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  disabled={generatingStopId === stop.id || uploadingStopId === stop.id}
-                                  className="h-7 text-xs px-2 gap-1 border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400 shadow-xs"
+                                  disabled={
+                                    generatingStopId === stop.id ||
+                                    uploadingStopId === stop.id
+                                  }
+                                  className="hover:border-warning/50 hover:bg-warning/10 hover:text-warning"
                                   onClick={() => onGenerateAudio?.(stop)}
                                 >
                                   {generatingStopId === stop.id ? (
                                     <>
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
-                                      <span className="text-xs">Generating...</span>
+                                      <Spinner
+                                        data-icon="inline-start"
+                                        className="text-warning"
+                                      />
+                                      <span>Generating...</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                                      <span className="text-xs font-medium">Auto Generate</span>
+                                      <Sparkles
+                                        data-icon="inline-start"
+                                        className="text-warning"
+                                      />
+                                      <span>Auto Generate</span>
                                     </>
                                   )}
                                 </Button>
@@ -515,55 +496,40 @@ export function StopsTable({
                       )}
                     </TableCell>
 
-                    {/* Status */}
-                    <TableCell className="hidden xl:table-cell text-center py-3">
-                      {stop.active !== false ? (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 font-medium text-[11px] h-5 px-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        >
-                          Active
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="secondary"
-                          className="gap-1 font-medium text-[11px] h-5 px-2 text-muted-foreground"
-                        >
-                          Disabled
-                        </Badge>
-                      )}
+                    <TableCell className="hidden py-3 text-center xl:table-cell">
+                      <Badge variant={stop.active !== false ? "success" : "secondary"}>
+                        {stop.active !== false ? "Active" : "Disabled"}
+                      </Badge>
                     </TableCell>
 
-                    {/* Created */}
-                    <TableCell className="hidden xl:table-cell text-xs text-muted-foreground whitespace-nowrap py-3">
+                    <TableCell className="hidden py-3 text-xs whitespace-nowrap tabular-nums text-muted-foreground xl:table-cell">
                       {formatDate(stop.created_at)}
                     </TableCell>
 
-                    {/* Actions Column (Secondary & Destructive Icon Buttons) */}
-                    <TableCell className="w-[148px] min-w-[148px] pr-4 text-right py-2">
+                    <TableCell className="w-[148px] min-w-[148px] py-2 pr-4 text-right">
                       {canManage && (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <ActionTooltip content="Edit Stop" side="top">
+                        <div className="flex items-center justify-end gap-1">
+                          <ActionTooltip label="Edit Stop" side="top">
                             <Button
-                              variant="secondary"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onEdit(stop)}
-                              className="h-7 w-7 text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-500/15 shadow-2xs"
+                              className="text-info hover:bg-info/10 hover:text-info"
                               aria-label={`Edit stop ${stop.name}`}
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="size-3.5" />
                             </Button>
                           </ActionTooltip>
 
-                          <ActionTooltip content="Delete Stop" side="top">
+                          <ActionTooltip label="Delete Stop" side="top">
                             <Button
-                              variant="destructive"
-                              size="icon-sm"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => onDelete(stop)}
-                              className="h-7 w-7 shadow-2xs"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                               aria-label={`Delete stop ${stop.name}`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="size-3.5" />
                             </Button>
                           </ActionTooltip>
                         </div>
@@ -620,10 +586,12 @@ export function StopsTable({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                  <SelectItem value="100">100</SelectItem>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -714,6 +682,26 @@ export function StopsTable({
           </div>
         </div>
       )}
+
+      <ConfirmAlertDialog
+        open={Boolean(confirmDeleteAudioStop)}
+        onOpenChange={(open) => !open && setConfirmDeleteAudioStop(null)}
+        tone="destructive"
+        title="Delete Audio Announcement"
+        description={
+          <>
+            Are you sure you want to delete the audio file for{" "}
+            <strong className="text-foreground">"{confirmDeleteAudioStop?.name}"</strong>?
+          </>
+        }
+        confirmLabel="Delete Audio"
+        onConfirm={() => {
+          if (confirmDeleteAudioStop) {
+            onDeleteAudio(confirmDeleteAudioStop);
+            setConfirmDeleteAudioStop(null);
+          }
+        }}
+      />
     </div>
   );
 }

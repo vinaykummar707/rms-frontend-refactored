@@ -9,9 +9,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   busSchema,
   normalizeRegistrationNumber,
@@ -23,15 +24,7 @@ import type {
   IBusUpdate,
   IBusWithCameras,
 } from "@/shared/types/bus";
-import {
-  AlertCircle,
-  Bus,
-  Camera,
-  Loader2,
-  Plus,
-  Trash2,
-  Wifi,
-} from "lucide-react";
+import { Bus, Camera, Plus, Trash2, Wifi } from "lucide-react";
 
 interface CameraDraft {
   key: string;
@@ -71,12 +64,7 @@ function makeCameraDraft(partial?: Partial<CameraDraft>): CameraDraft {
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
+  return <FieldError>{message}</FieldError>;
 }
 
 export function BusDialog({
@@ -278,17 +266,17 @@ export function BusDialog({
       }}
       disablePointerDismissal={true}
     >
-      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+      <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Bus className="h-5 w-5" />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Bus className="size-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold">
+              <DialogTitle>
                 {isEdit ? "Edit Bus Details" : "Register New Bus"}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogDescription>
                 {depotName
                   ? `Depot: ${depotName} — Registration number is required and unique per organization.`
                   : "Enter bus registration details, optional Wi-Fi IP, and attached cameras."}
@@ -297,14 +285,14 @@ export function BusDialog({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="flex-1 space-y-5 overflow-y-auto pr-1">
             {/* Primary Bus Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="bus-reg-number" className="text-xs font-semibold">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errors.registration_number) || undefined}>
+                <FieldLabel htmlFor="bus-reg-number">
                   Registration Number <span className="text-destructive">*</span>
-                </Label>
+                </FieldLabel>
                 <Input
                   id="bus-reg-number"
                   value={registrationNumber}
@@ -313,23 +301,19 @@ export function BusDialog({
                     clearError("registration_number");
                   }}
                   placeholder="e.g. KA-01-FA-1234"
-                  className="h-9 text-xs font-mono uppercase"
+                  className="font-mono uppercase"
+                  aria-invalid={Boolean(errors.registration_number)}
                   autoFocus
                 />
                 <FieldErrorText message={errors.registration_number} />
-              </div>
+              </Field>
 
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="bus-wifi-ip"
-                  className="text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Wifi className="h-3.5 w-3.5 text-muted-foreground" />
+              <Field data-invalid={Boolean(errors.wifi_ip) || undefined}>
+                <FieldLabel htmlFor="bus-wifi-ip" className="flex items-center gap-1.5">
+                  <Wifi className="size-3.5 text-muted-foreground" />
                   <span>Wi-Fi IP Address</span>
-                  <span className="text-[10px] font-normal text-muted-foreground">
-                    (Optional)
-                  </span>
-                </Label>
+                  <span className="font-normal text-muted-foreground">(Optional)</span>
+                </FieldLabel>
                 <Input
                   id="bus-wifi-ip"
                   value={wifiIp}
@@ -338,36 +322,41 @@ export function BusDialog({
                     clearError("wifi_ip");
                   }}
                   placeholder="e.g. 192.168.4.1"
-                  className="h-9 text-xs font-mono"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.wifi_ip)}
                 />
                 <FieldErrorText message={errors.wifi_ip} />
-              </div>
+              </Field>
             </div>
 
             {/* Active Status */}
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3.5 py-2.5">
               <div>
                 <p className="text-xs font-semibold text-foreground">Bus Active Status</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Mark whether this bus is currently active in depot operations.
                 </p>
               </div>
-              <Switch checked={active} onCheckedChange={setActive} />
+              <Switch
+                checked={active}
+                onCheckedChange={setActive}
+                aria-label="Bus Active Status"
+              />
             </div>
 
             {/* Attached Cameras Section */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Camera className="h-4 w-4 text-primary" />
+                  <Camera className="size-4 text-primary" />
                   <div>
-                    <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <h4 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                       <span>Attached Cameras</span>
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                      <Badge variant="secondary" className="tabular-nums">
                         {cameras.length}
                       </Badge>
                     </h4>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Optional — attach one or more IP cameras with label, serial number, and maker.
                     </p>
                   </div>
@@ -377,15 +366,14 @@ export function BusDialog({
                   variant="outline"
                   size="sm"
                   onClick={handleAddCamera}
-                  className="h-8 text-xs gap-1.5"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Camera</span>
+                  <Plus data-icon="inline-start" />
+                  Add Camera
                 </Button>
               </div>
 
               {cameras.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/10 p-4 text-center">
+                <div className="rounded-lg border border-dashed border-border bg-muted/15 p-4 text-center">
                   <p className="text-xs text-muted-foreground">
                     No cameras attached yet. Click &ldquo;Add Camera&rdquo; to assign camera IP addresses to this bus.
                   </p>
@@ -395,10 +383,10 @@ export function BusDialog({
                   {cameras.map((cam, idx) => (
                     <div
                       key={cam.key}
-                      className="rounded-lg border border-border bg-card p-3 space-y-3"
+                      className="space-y-3 rounded-lg border border-border bg-card p-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                           Camera #{idx + 1}
                         </span>
                         <Button
@@ -406,73 +394,79 @@ export function BusDialog({
                           variant="ghost"
                           size="icon-xs"
                           onClick={() => handleRemoveCamera(idx)}
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Remove camera ${idx + 1}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="size-3.5" />
                         </Button>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-medium">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Field
+                          data-invalid={Boolean(errors[`cameras.${idx}.camera_ip`]) || undefined}
+                        >
+                          <FieldLabel>
                             Camera IP Address <span className="text-destructive">*</span>
-                          </Label>
+                          </FieldLabel>
                           <Input
                             value={cam.camera_ip}
                             onChange={(e) =>
                               handleCameraFieldChange(idx, "camera_ip", e.target.value)
                             }
                             placeholder="e.g. 192.168.10.21"
-                            className="h-8 text-xs font-mono"
+                            className="font-mono"
+                            aria-invalid={Boolean(errors[`cameras.${idx}.camera_ip`])}
                           />
                           <FieldErrorText message={errors[`cameras.${idx}.camera_ip`]} />
-                        </div>
+                        </Field>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-medium">
-                            Label Name
-                          </Label>
+                        <Field
+                          data-invalid={Boolean(errors[`cameras.${idx}.label`]) || undefined}
+                        >
+                          <FieldLabel>Label Name</FieldLabel>
                           <Input
                             value={cam.label}
                             onChange={(e) =>
                               handleCameraFieldChange(idx, "label", e.target.value)
                             }
                             placeholder="e.g. Front Windshield, Cabin"
-                            className="h-8 text-xs"
+                            aria-invalid={Boolean(errors[`cameras.${idx}.label`])}
                           />
                           <FieldErrorText message={errors[`cameras.${idx}.label`]} />
-                        </div>
+                        </Field>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-medium">
-                            Serial Number
-                          </Label>
+                        <Field
+                          data-invalid={
+                            Boolean(errors[`cameras.${idx}.serial_number`]) || undefined
+                          }
+                        >
+                          <FieldLabel>Serial Number</FieldLabel>
                           <Input
                             value={cam.serial_number}
                             onChange={(e) =>
                               handleCameraFieldChange(idx, "serial_number", e.target.value)
                             }
                             placeholder="e.g. SN-HKV-2026001"
-                            className="h-8 text-xs font-mono"
+                            className="font-mono"
+                            aria-invalid={Boolean(errors[`cameras.${idx}.serial_number`])}
                           />
                           <FieldErrorText message={errors[`cameras.${idx}.serial_number`]} />
-                        </div>
+                        </Field>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-medium">
-                            Maker
-                          </Label>
+                        <Field
+                          data-invalid={Boolean(errors[`cameras.${idx}.maker`]) || undefined}
+                        >
+                          <FieldLabel>Maker</FieldLabel>
                           <Input
                             value={cam.maker}
                             onChange={(e) =>
                               handleCameraFieldChange(idx, "maker", e.target.value)
                             }
                             placeholder="e.g. Hikvision, Dahua, Axis"
-                            className="h-8 text-xs"
+                            aria-invalid={Boolean(errors[`cameras.${idx}.maker`])}
                           />
                           <FieldErrorText message={errors[`cameras.${idx}.maker`]} />
-                        </div>
+                        </Field>
                       </div>
                     </div>
                   ))}
@@ -481,26 +475,19 @@ export function BusDialog({
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-border bg-muted/10">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              size="sm"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="text-xs"
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting}
-              className="text-xs font-semibold gap-1.5"
-            >
+            <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner data-icon="inline-start" />
                   {isEdit ? "Saving..." : "Registering..."}
                 </>
               ) : (

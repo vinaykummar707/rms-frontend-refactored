@@ -1,7 +1,7 @@
 import { useLocation, Link } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
 import { useAuthStore } from "@/core/auth/authStore";
-import { useTheme } from "@/components/theme-provider";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { getRoleLabel } from "@/config/constants/roles";
 import { PROTECTED_ROUTES_METADATA } from "@/navigation/metadata";
 import { GlobalOrgSelector } from "./GlobalOrgSelector";
@@ -27,13 +27,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Sun, Moon, LogOut, Shield } from "lucide-react";
+import { LogOut, Shield } from "lucide-react";
 
 export function AppHeader() {
   const location = useLocation();
   const { signOut } = useAuth();
   const user = useAuthStore((state) => state.user);
-  const { theme, setTheme } = useTheme();
 
   // Find active route title
   const currentPathSegment = location.pathname.split("/").pop();
@@ -47,51 +46,41 @@ export function AppHeader() {
     : "NV";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/80 px-4 backdrop-blur-md transition-[width,height] ease-linear">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-card/90 px-4 shadow-2xs backdrop-blur-md transition-[width,height] ease-linear">
       {/* Left: Sidebar trigger + Breadcrumbs */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <SidebarTrigger className="-ml-1" />
+        <SidebarTrigger className="-ml-1 hover:bg-brand-subtle hover:text-brand-subtle-foreground" />
         <Separator orientation="vertical" className="h-4" />
 
         <Breadcrumb className="hidden sm:flex">
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/home" />}>Home</BreadcrumbLink>
+              <BreadcrumbLink
+                render={<Link to="/home" />}
+                className="text-muted-foreground hover:text-primary"
+              >
+                Home
+              </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage className="font-semibold text-foreground truncate max-w-[200px]">
-                {pageTitle}
+              <BreadcrumbPage className="inline-flex items-center gap-1.5 font-semibold text-foreground truncate max-w-[220px]">
+                <span className="size-1.5 rounded-full bg-primary shrink-0" />
+                <span className="truncate">{pageTitle}</span>
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
       </div>
 
-      {/* Right: Global Org Selector, Theme Toggle, Logout Button, and User Menu */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      {/* Right: Global Org Selector, Theme Toggle, and User Menu */}
+      <div className="flex items-center gap-2 shrink-0">
         <GlobalOrgSelector />
 
         <Separator orientation="vertical" className="h-4 mx-0.5 hidden sm:block" />
 
-        {/* Theme Toggle Button */}
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-          aria-label="Toggle theme"
-          title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-        >
-          {theme === "dark" ? (
-            <Sun className="h-3.5 w-3.5" />
-          ) : (
-            <Moon className="h-3.5 w-3.5" />
-          )}
-        </Button>
-
-        {/* Logout Icon Button */}
-       
+        {/* Quick Theme Switcher & Appearance Gallery */}
+        <ThemeSwitcher />
 
         {/* User Profile Dropdown */}
         <DropdownMenu>
@@ -99,57 +88,57 @@ export function AppHeader() {
             render={
               <Button
                 variant="ghost"
-                className="relative h-7 gap-2 rounded-full px-1 hover:bg-muted/60"
+                className="relative h-8 gap-2 rounded-full pl-1 pr-2.5 hover:bg-hover-surface"
               />
             }
           >
-            <Avatar className="h-6 w-6 rounded-full">
-              <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
+            <Avatar className="size-6 rounded-full ring-1 ring-brand-border">
+              <AvatarFallback className="text-xs font-bold bg-brand-subtle text-brand-subtle-foreground">
                 {userInitials}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden md:inline-block text-xs font-medium text-foreground max-w-[120px] truncate">
+            <span className="hidden md:inline-block text-xs font-medium text-foreground max-w-[140px] truncate">
               {user?.email}
             </span>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-56 p-1.5 space-y-1">
+          <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-normal px-2 py-1.5">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-xs font-semibold leading-none text-foreground truncate">
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col gap-1.5">
+                  <p className="truncate text-xs font-semibold leading-none text-foreground">
                     {user?.email}
                   </p>
-                  <div className="flex items-center gap-1.5 pt-0.5">
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="brand">
                       {getRoleLabel(user?.role?.name)}
                     </Badge>
                     {user?.customer_type === "regular" && (
-                      <span className="text-[10px] text-muted-foreground uppercase">
+                      <Badge variant="secondary" className="uppercase">
                         Regular
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
 
-            <DropdownMenuSeparator />
-
             {user?.organization && (
-              <div className="px-2 py-1 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Shield className="h-3 w-3 text-primary shrink-0" />
-                <span className="truncate">{user.organization.name}</span>
-              </div>
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="flex items-center gap-1.5 font-normal text-muted-foreground">
+                    <Shield className="size-3.5 shrink-0 text-primary" />
+                    <span className="truncate">{user.organization.name}</span>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+              </>
             )}
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem
-              onClick={() => signOut()}
-              className="cursor-pointer text-xs py-1.5 text-destructive focus:text-destructive flex items-center gap-2"
-            >
-              <LogOut className="h-3.5 w-3.5" />
+            <DropdownMenuItem variant="destructive" onClick={() => signOut()}>
+              <LogOut />
               <span>Sign out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>

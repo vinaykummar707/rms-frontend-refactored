@@ -13,6 +13,7 @@ import type { DisplayConfigPostRequest } from "@/shared/types/routeConfigV2";
 import type { IRoute } from "@/shared/types/route";
 import { RouteCreationLayout } from "./editor/RouteCreationLayout";
 import { notify } from "@/core/notifications/notificationService";
+import { Spinner } from "@/components/ui/spinner";
 
 interface RouteParams extends Record<string, string | undefined> {
   areaId?: string;
@@ -122,8 +123,8 @@ export const CreateRoutePage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center bg-background gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        <p className="text-xs text-muted-foreground animate-pulse font-medium">
+        <Spinner className="size-7 text-primary" />
+        <p className="text-sm text-muted-foreground font-medium">
           Loading route configuration...
         </p>
       </div>

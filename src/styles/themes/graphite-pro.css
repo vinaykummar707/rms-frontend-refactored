@@ -1,0 +1,87 @@
+/* Theme 11: Graphite Pro
+ * Category: Technical | Mode: Dark | Density: Compact | Radius: 4px
+ */
+[data-theme="graphite-pro"] {
+    --background: #181A1E;
+    --foreground: #F4F4F5;
+    --card: #25272D;
+    --card-foreground: #F4F4F5;
+    --popover: #2A2D34;
+    --popover-foreground: #F4F4F5;
+
+    --primary: #D4D4D8;
+    --primary-foreground: #181A1E;
+    --secondary: #30333A;
+    --secondary-foreground: #F4F4F5;
+    --muted: #292C32;
+    --muted-foreground: #A1A1AA;
+    --accent: #3F4249;
+    --accent-foreground: #F4F4F5;
+    --destructive: #F87171;
+    --destructive-foreground: #450A0A;
+    --border: #42454D;
+    --input: #4D515B;
+    --ring: #A1A1AA;
+
+    --surface: #1F2126;
+    --surface-raised: #2A2D34;
+    --surface-sunken: #121316;
+    --surface-tinted: #272930;
+    --surface-brand: #30333A;
+    --surface-brand-foreground: #F4F4F5;
+    --surface-hover: #31343C;
+    --surface-selected: #383C45;
+    --surface-selected-foreground: #FAFAFA;
+    --surface-overlay: rgba(8, 9, 11, 0.72);
+
+    --brand: #E4E4E7;
+    --brand-foreground: #181A1E;
+    --brand-subtle: #33363E;
+    --brand-subtle-foreground: #F4F4F5;
+    --brand-emphasis: #FFFFFF;
+    --brand-emphasis-foreground: #181A1E;
+    --brand-border: #525660;
+
+    /* High-visibility semantic status contrast against monochrome graphite */
+    --success: #34D399;
+    --success-foreground: #052E1E;
+    --success-subtle: #14362B;
+    --success-subtle-foreground: #6EE7B7;
+    --warning: #FBBF24;
+    --warning-foreground: #422006;
+    --warning-subtle: #3A2C12;
+    --warning-subtle-foreground: #FDE68A;
+    --info: #38BDF8;
+    --info-foreground: #082F49;
+    --info-subtle: #143247;
+    --info-subtle-foreground: #7DD3FC;
+    --destructive-subtle: #42191C;
+    --destructive-subtle-foreground: #FCA5A5;
+
+    --chart-1: #E4E4E7;
+    --chart-2: #38BDF8;
+    --chart-3: #34D399;
+    --chart-4: #FBBF24;
+    --chart-5: #A78BFA;
+
+    --sidebar: #101114;
+    --sidebar-foreground: #E4E4E7;
+    --sidebar-primary: #E4E4E7;
+    --sidebar-primary-foreground: #101114;
+    --sidebar-accent: #22242A;
+    --sidebar-accent-foreground: #FAFAFA;
+    --sidebar-border: #2D3037;
+    --sidebar-ring: #A1A1AA;
+
+    --radius: 0.25rem;
+    --page-padding: 1.125rem;
+    --section-gap: 1rem;
+    --card-padding: 0.875rem;
+    --table-cell-y: 0.45rem;
+    --font-weight-heading: 650;
+    --letter-spacing-heading: -0.015em;
+    --transition-fast: 110ms;
+    --shadow-color: rgba(0, 0, 0, 0.45);
+    --shadow-surface: 0 1px 2px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(66, 69, 77, 0.4);
+    --shadow-elevated: 0 6px 16px -4px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(82, 86, 96, 0.5);
+}

@@ -16,21 +16,21 @@ export const STAGE_TYPES: IStageTypeMeta[] = [
     label: "Current Stop Is",
     shortLabel: "Current Stop",
     description: "Announced when stationary at or departing a stop",
-    color: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
+    color: "bg-info/10 text-info border-info/30",
   },
   {
     type: "next_stop",
     label: "Next Stop Is",
     shortLabel: "Next Stop",
     description: "Announced after departing toward the next destination",
-    color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+    color: "bg-success/10 text-success border-success/30",
   },
   {
     type: "arriving_stop",
     label: "Arriving Stop Is",
     shortLabel: "Arriving Stop",
     description: "Announced when approaching the arrival perimeter geofence",
-    color: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    color: "bg-warning/10 text-warning border-warning/30",
   },
 ];
 

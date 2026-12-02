@@ -3,6 +3,7 @@ import { useAccess } from "@/core/access/useAccess";
 import type { PermissionKey } from "@/core/access/types";
 import type { UserRole } from "@/config/constants/roles";
 import { canAccessRole } from "@/core/authorization/permissions";
+import { AccessRestrictedState } from "@/components/common/StateFeedback";
 
 interface RoleGuardProps {
   /** Authoritative central access permissions (recommended) */
@@ -23,26 +24,15 @@ export function RoleGuard({
 }: RoleGuardProps) {
   const { user, accessProfile, can, hasFeature } = useAccess();
 
-  let allowed = true;
-
-  if (permission) {
-    allowed = can(permission) && extraPermissions.every((p) => can(p));
-  } else {
-    const hasRoleAccess = canAccessRole(user, roles, accessProfile);
-    const hasFeatureAccess =
-      !features || features.length === 0
-        ? true
-        : features.some((f) => hasFeature(f));
-    allowed = hasRoleAccess && hasFeatureAccess;
-  }
+  const allowed = permission
+    ? can(permission) && extraPermissions.every((p) => can(p))
+    : canAccessRole(user, roles, accessProfile) &&
+      (!features || features.length === 0 || features.some((f) => hasFeature(f)));
 
   if (!allowed) {
     return (
-      <div className="flex h-full w-full min-h-[300px] flex-col items-center justify-center gap-2 p-6 text-center">
-        <h2 className="text-xl font-semibold text-foreground">Access Denied</h2>
-        <p className="text-sm text-muted-foreground">
-          You do not have permission to view this content or feature.
-        </p>
+      <div className="flex h-full min-h-[300px] w-full items-center justify-center p-6">
+        <AccessRestrictedState className="w-full max-w-md" />
       </div>
     );
   }

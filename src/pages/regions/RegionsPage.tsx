@@ -23,8 +23,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
+import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
+import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import {
   Box,
   Building2,
@@ -40,11 +45,7 @@ import {
   Pencil,
   Trash2,
   Plus,
-  Search,
   RefreshCw,
-  AlertTriangle,
-  AlertCircle,
-  Loader2,
   Warehouse,
 } from "lucide-react";
 
@@ -291,147 +292,103 @@ export function RegionsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 w-full max-w-[1600px] mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 border-b border-border pb-4">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Regions
-          </h1>
-          <Badge variant="secondary" className="font-semibold text-xs px-2 py-0.5">
-            {filteredRegions.length} Total
-          </Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Manage administrative territories and operating divisions for{" "}
-          <strong className="text-foreground">{activeOrgName}</strong>.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Regions"
+        count={filteredRegions.length}
+        description={`Manage administrative territories and operating divisions for ${activeOrgName}.`}
+        actions={
+          <>
+            {canManage && (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Create Region
+              </Button>
+            )}
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isRefreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search regions by name..."
-            className="pl-9 h-9 text-xs"
-          />
-        </div>
-
-        {/* Action Controls */}
-        <div className="flex items-center gap-2">
-          {canManage && (
-            <Button
-              size="sm"
-              onClick={handleOpenCreate}
-              className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create Region</span>
-            </Button>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
-            <span>Refresh</span>
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          containerClassName="max-w-md"
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search regions by name..."
+        />
       </div>
 
-      {/* No Active Organization Selected (Super-admin state) */}
+      {/* No Active Organization Selected */}
       {!activeOrgId ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">
-            No Organization Selected
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            Please choose an active organization from the top bar selector to manage its administrative regions.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Building2 className="size-5 text-muted-foreground" />}
+          title="No Organization Selected"
+          description="Please choose an active organization from the top bar selector to manage its administrative regions."
+        />
       ) : isRegionsLoading ? (
-        /* Loading Skeletons */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Card key={i} className="space-y-4 p-4">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="space-y-1.5 flex-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex-row items-center gap-3">
+                <Skeleton className="size-9 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
-              </div>
-              <Skeleton className="h-6 w-1/2" />
-              <div className="flex justify-between pt-2">
-                <Skeleton className="h-7 w-16 rounded-md" />
-                <Skeleton className="h-7 w-16 rounded-md" />
-              </div>
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-4 w-1/2" />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-7 w-16" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : isError ? (
-        /* Error State */
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center">
-          <p className="text-sm font-medium text-destructive">
-            Failed to load regions. Please check your network connection.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            className="mt-3 text-xs"
-          >
-            Try Again
-          </Button>
-        </div>
+        <ErrorState
+          message="Failed to load regions. Please check your network connection."
+          onRetry={handleRefresh}
+          retryLabel="Try Again"
+        />
       ) : filteredRegions.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
-            <Box className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">No regions found</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-            {searchTerm
+        <EmptyState
+          icon={<Box className="size-5 text-muted-foreground" />}
+          title="No regions found"
+          description={
+            searchTerm
               ? `No regions match "${searchTerm}".`
-              : "No administrative divisions have been configured for this organization yet."}
-          </p>
-          {searchTerm ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSearchTerm("")}
-              className="mt-4 text-xs"
-            >
-              Clear Search
-            </Button>
-          ) : (
-            canManage && (
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                className="mt-4 text-xs font-semibold gap-1.5 shadow-xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Create First Region</span>
+              : "No administrative divisions have been configured for this organization yet."
+          }
+          action={
+            searchTerm ? (
+              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+                Clear Search
               </Button>
-            )
-          )}
-        </div>
+            ) : canManage ? (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Create First Region
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        /* Regions Cards Grid */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredRegions.map((region) => {
             const initials = region.name.slice(0, 2).toUpperCase();
             const depotCount = depotsByRegion.get(region.id) || 0;
@@ -439,71 +396,61 @@ export function RegionsPage() {
             return (
               <Card
                 key={region.id}
-                className="relative flex flex-col justify-between transition-all duration-200 border-border/80 bg-card hover:border-foreground/20 hover:shadow-md"
+                variant="interactive"
+                className="flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header */}
-                  <CardHeader className=" pb-2.5 block w-full min-w-0">
-                    <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 rounded-xl after:rounded-xl shrink-0 mt-0.5">
-                          <AvatarFallback className="rounded-xl text-xs font-bold text-white bg-blue-600 shadow-xs">
+                <div className="flex flex-col gap-3">
+                  <CardHeader className="pb-0">
+                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
+                          <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
                             {initials}
                           </AvatarFallback>
                         </Avatar>
-
-                       
-                      </div>
-
-                      {/* Depots Count Badge */}
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] px-1.5 py-0.5 gap-1 shrink-0 font-medium"
-                      >
-                        <Warehouse className="h-2.5 w-2.5 text-muted-foreground" />
-                        <span>{depotCount} Depots</span>
-                      </Badge>
-                    </div>
-                  </CardHeader>
-
-                  {/* Card Content */}
-                  <CardContent className=" pt-0 space-y-2">
-                     <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1">
                           <CardTitle
-                            className="text-sm font-semibold leading-snug text-foreground line-clamp-2 break-words [overflow-wrap:anywhere]"
+                            className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
                             title={region.name}
                           >
                             {region.name}
                           </CardTitle>
                         </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground pt-3 border-t border-border/60">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                      </div>
+
+                      <Badge variant="brand" className="shrink-0 tabular-nums">
+                        <Warehouse data-icon="inline-start" />
+                        {depotCount} Depots
+                      </Badge>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent>
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+                      <Calendar className="size-3.5 shrink-0" />
                       <span>Created {formatDate(region.created_at)}</span>
                     </div>
                   </CardContent>
                 </div>
 
-                {/* Card Footer */}
                 {canManage && (
-                  <CardFooter className="px-3.5 py-2.5 border-t border-border/80 flex items-center justify-end gap-1.5 bg-muted/20">
+                  <CardFooter className="justify-end gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(region)}
-                      className="h-7 text-xs px-2.5 gap-1 hover:bg-muted font-medium"
                     >
-                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                      <span>Edit</span>
+                      <Pencil data-icon="inline-start" />
+                      Edit
                     </Button>
-
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handlePromptDelete(region)}
-                      className="h-7 text-xs px-2.5 gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive border-input"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Delete</span>
+                      <Trash2 data-icon="inline-start" />
+                      Delete
                     </Button>
                   </CardFooter>
                 )}
@@ -516,12 +463,9 @@ export function RegionsPage() {
       {/* Create Region Dialog */}
       <Dialog
         open={isCreateOpen}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setIsCreateOpen(false);
@@ -529,26 +473,24 @@ export function RegionsPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <Plus className="h-4 w-4" />
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Plus className="size-4" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">Create Region</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Create Region</DialogTitle>
+                <DialogDescription>
                   Add an administrative division to {activeOrgName}.
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <form onSubmit={handleCreateSubmit} className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="create-region-name" className="text-xs font-semibold">
-                Region Name *
-              </Label>
+          <form onSubmit={handleCreateSubmit} className="space-y-4">
+            <Field data-invalid={!!createNameError || undefined}>
+              <FieldLabel htmlFor="create-region-name">Region Name *</FieldLabel>
               <Input
                 id="create-region-name"
                 value={createName}
@@ -557,35 +499,30 @@ export function RegionsPage() {
                   if (createNameError) setCreateNameError("");
                 }}
                 placeholder="e.g. Bangalore Central Division"
-                className={cn(
-                  "h-9 text-xs",
-                  createNameError && "border-destructive focus-visible:ring-destructive/20"
-                )}
+                aria-invalid={!!createNameError}
                 autoFocus
               />
-              {createNameError && (
-                <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                  <AlertCircle className="h-3 w-3 shrink-0" />
-                  <span>{createNameError}</span>
-                </p>
-              )}
-            </div>
+              {createNameError && <FieldError>{createNameError}</FieldError>}
+            </Field>
 
-            <DialogFooter className="pt-3 border-t border-border">
+            <DialogFooter>
               <Button
-                type="submit"
-                size="sm"
+                type="button"
+                variant="outline"
+                onClick={() => setIsCreateOpen(false)}
                 disabled={isCreating}
-                className="text-xs font-semibold gap-1.5"
               >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isCreating}>
                 {isCreating ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                     Creating...
                   </>
                 ) : (
                   <>
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus data-icon="inline-start" />
                     Create Region
                   </>
                 )}
@@ -598,12 +535,9 @@ export function RegionsPage() {
       {/* Edit Region Dialog */}
       <Dialog
         open={Boolean(editingRegion)}
-        onOpenChange={(open, details?: any) => {
+        onOpenChange={(open, details?: { reason?: string }) => {
           if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
+            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
               return;
             }
             setEditingRegion(null);
@@ -611,15 +545,15 @@ export function RegionsPage() {
         }}
         disablePointerDismissal={true}
       >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader className="pb-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <Pencil className="h-4 w-4" />
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Pencil className="size-4" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold">Edit Region</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogTitle>Edit Region</DialogTitle>
+                <DialogDescription>
                   Update administrative division parameters.
                 </DialogDescription>
               </div>
@@ -627,11 +561,9 @@ export function RegionsPage() {
           </DialogHeader>
 
           {editingRegion && (
-            <form onSubmit={handleEditSubmit} className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-region-name" className="text-xs font-semibold">
-                  Region Name *
-                </Label>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <Field data-invalid={!!editNameError || undefined}>
+                <FieldLabel htmlFor="edit-region-name">Region Name *</FieldLabel>
                 <Input
                   id="edit-region-name"
                   value={editName}
@@ -640,30 +572,25 @@ export function RegionsPage() {
                     if (editNameError) setEditNameError("");
                   }}
                   placeholder="e.g. Bangalore Central Division"
-                  className={cn(
-                    "h-9 text-xs",
-                    editNameError && "border-destructive focus-visible:ring-destructive/20"
-                  )}
+                  aria-invalid={!!editNameError}
                   autoFocus
                 />
-                {editNameError && (
-                  <p className="text-[11px] font-medium text-destructive mt-1 flex items-center gap-1 animate-in fade-in-50">
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                    <span>{editNameError}</span>
-                  </p>
-                )}
-              </div>
+                {editNameError && <FieldError>{editNameError}</FieldError>}
+              </Field>
 
-              <DialogFooter className="pt-3 border-t border-border">
+              <DialogFooter>
                 <Button
-                  type="submit"
-                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingRegion(null)}
                   disabled={isUpdating}
-                  className="text-xs font-semibold gap-1.5"
                 >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isUpdating}>
                   {isUpdating ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner data-icon="inline-start" />
                       Saving...
                     </>
                   ) : (
@@ -677,67 +604,30 @@ export function RegionsPage() {
       </Dialog>
 
       {/* Delete Region Confirmation Dialog */}
-      <Dialog
+      <ConfirmAlertDialog
         open={Boolean(deletingRegion)}
-        onOpenChange={(open, details?: any) => {
-          if (!open) {
-            if (
-              details?.reason === "outside-press" ||
-              details?.reason === "outsidePress"
-            ) {
-              return;
-            }
-            setDeletingRegion(null);
-          }
+        onOpenChange={(open) => {
+          if (!open) setDeletingRegion(null);
         }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md p-6">
-          <DialogHeader>
-            <div className="h-10 w-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-base font-bold">Delete Region</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground space-y-2 pt-1">
-              {isLoadingImpact ? (
-                <span className="flex items-center gap-1.5 text-muted-foreground italic">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Calculating deletion impact...
-                </span>
-              ) : (
-                <span className="block text-destructive/90 font-medium">
-                  {deleteImpactMsg ||
-                    "This action cannot be undone. All child depots, routes, and stops associated with this region will be detached or deleted."}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting || isLoadingImpact}
-              className="text-xs font-semibold gap-1.5"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete Region
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        tone="destructive"
+        title="Delete Region"
+        description={
+          isLoadingImpact ? (
+            <span className="inline-flex items-center gap-2 text-muted-foreground">
+              <Spinner />
+              Calculating deletion impact...
+            </span>
+          ) : (
+            deleteImpactMsg ||
+            "This action cannot be undone. All child depots, routes, and stops associated with this region will be detached or deleted."
+          )
+        }
+        confirmLabel="Delete Region"
+        loading={isDeleting}
+        disabled={isLoadingImpact}
+        onConfirm={handleDeleteConfirm}
+      />
+    </PageContainer>
   );
 }
 

@@ -607,16 +607,16 @@ export const ASSIGNABLE_ROLES_BY_ACTOR: Record<
  * Single Navigation Registry driving both AppSidebar and AppRouter protected routes.
  */
 export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
-  // {
-  //   id: "dashboard",
-  //   group: "overview",
-  //   title: "Dashboard",
-  //   path: "dashboard",
-  //   fullPath: ROUTES.DASHBOARD,
-  //   permission: PERMISSIONS.DASHBOARD_VIEW,
-  //   showInSidebar: true,
-  //   description: "Global or Tenant analytics & live telemetry",
-  // },
+  {
+    id: "dashboard",
+    group: "overview",
+    title: "Dashboard",
+    path: "dashboard",
+    fullPath: ROUTES.DASHBOARD,
+    permission: PERMISSIONS.DASHBOARD_VIEW,
+    showInSidebar: true,
+    description: "Global or Tenant analytics & live telemetry",
+  },
   {
     id: "organizations",
     group: "overview",

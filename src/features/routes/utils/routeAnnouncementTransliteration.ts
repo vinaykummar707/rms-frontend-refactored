@@ -159,12 +159,14 @@ export async function generateRouteStopRecords({
   depotStops = [],
   getFontFamily,
   fontHeight = 16,
+  fontWeight = "Bold",
 }: {
   stops: RouteSimStopOption[];
   languages: string[];
   depotStops?: any[];
   getFontFamily?: (lang: string, key: string, height?: number) => string;
   fontHeight?: number;
+  fontWeight?: "" | "Bold" | "Regular";
 }): Promise<IRouteStopRecord[]> {
   const targetLanguages = Array.from(new Set(languages.filter(Boolean)));
   if (targetLanguages.length === 0) {
@@ -216,7 +218,7 @@ export async function generateRouteStopRecords({
       let bitmapStr = "";
       try {
         const fontFamily = getFontFamily ? getFontFamily(lang, "text", fontHeight) : undefined;
-        const bitmapKey = `${baseLang}:${fontHeight}:${fontFamily || "default"}:${transliteratedText}`;
+        const bitmapKey = `${baseLang}:${fontHeight}:${fontWeight}:${fontFamily || "default"}:${transliteratedText}`;
 
         if (bitmapCache.has(bitmapKey)) {
           bitmapStr = bitmapCache.get(bitmapKey) || "";
@@ -224,7 +226,7 @@ export async function generateRouteStopRecords({
           bitmapStr = await fetchBitmapMatrix({
             text: transliteratedText,
             height: fontHeight,
-            weight: "Bold",
+            weight: fontWeight,
             family: fontFamily,
           });
           if (bitmapStr) {

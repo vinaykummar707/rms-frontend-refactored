@@ -508,6 +508,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const [simAnnouncementSlide, setSimAnnouncementSlide] = useState<Simulation | null>(null);
     const [stopsBoardHeight, setStopsBoardHeight] = useState<(typeof HEIGHT_OPTIONS)[number]>(16);
     const [stopsBoardWidth, setStopsBoardWidth] = useState<(typeof WIDTH_OPTIONS)[number]>(160);
+    const [stopsFontHeight, setStopsFontHeight] = useState<number>(16);
+    const [stopsFontWeight, setStopsFontWeight] = useState<FontWeight>("Bold");
     const [playbackPhase, setPlaybackPhase] = useState<"idle" | "playing_stage" | "playing_stop">("idle");
     const [playingSlideAudioUrl, setPlayingSlideAudioUrl] = useState<string | null>(null);
     const [isPremadePickerOpen, setIsPremadePickerOpen] = useState(false);
@@ -1476,9 +1478,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               text,
               scrollType: "Right To Left",
               scrollSpeed: 4,
-              fontHeight: stopsBoardHeight,
-              fontWidth: bitmap ? getBitmapColumns(bitmap) : (stopsBoardHeight === 32 ? 24 : 12),
-              fontWeight: "Bold",
+              fontHeight: stopsFontHeight,
+              fontWidth: bitmap ? getBitmapColumns(bitmap) : (stopsFontHeight === 32 ? 24 : 12),
+              fontWeight: stopsFontWeight,
               position: "Center",
               language: lang,
               bitmap,
@@ -1500,7 +1502,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         setSelectedSimulationIndex(0);
         setIsPaused(false);
       },
-      [setSelectedSimulationIndex, stopsBoardHeight, stopsBoardWidth]
+      [setSelectedSimulationIndex, stopsBoardHeight, stopsBoardWidth, stopsFontHeight, stopsFontWeight]
     );
 
     const prevSimTriggerRef = useRef<string>("");
@@ -1513,7 +1515,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       const activeLang = selectedStopLangRecord.language;
       const stageAudio = resolveStageAudioUrl(simStage, activeLang);
       const stopAudio = selectedStopRecord.audioFileUrl || null;
-      const triggerKey = `${selectedStopRecord.stopId}_${simStage}_${activeLang}_${stopsBoardHeight}_${stopsBoardWidth}_${selectedStopLangRecord.bitmap?.length || 0}`;
+      const triggerKey = `${selectedStopRecord.stopId}_${simStage}_${activeLang}_${stopsBoardHeight}_${stopsBoardWidth}_${stopsFontHeight}_${stopsFontWeight}_${selectedStopLangRecord.bitmap?.length || 0}`;
       if (prevSimTriggerRef.current === triggerKey) {
         return;
       }
@@ -1521,9 +1523,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
       const fetchBitmapForText = async (textToRender: string) => {
         try {
-          const fontFamily = getFontFileByLanguage(activeLang, "text", stopsBoardHeight);
+          const fontFamily = getFontFileByLanguage(activeLang, "text", stopsFontHeight);
           const params = buildZoneBitmapParams(
-            { text: textToRender, fontHeight: stopsBoardHeight, fontWeight: "Bold", language: activeLang },
+            { text: textToRender, fontHeight: stopsFontHeight, fontWeight: stopsFontWeight, language: activeLang },
             { rows: stopsBoardHeight, fontFamily, isRouteNumber: false }
           );
           return await fetchBitmapMatrix(params);
@@ -1607,6 +1609,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       simStage,
       stopsBoardHeight,
       stopsBoardWidth,
+      stopsFontHeight,
+      stopsFontWeight,
       resolveStageAudioUrl,
       simulationRouteStops,
       syncStopAnnouncementSimulation,
@@ -1643,7 +1647,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           languages: desiredLanguages,
           depotStops,
           getFontFamily: getFontFileByLanguage,
-          fontHeight: stopsBoardHeight,
+          fontHeight: stopsFontHeight,
+          fontWeight: stopsFontWeight,
         })
           .then((generatedStops) => {
             if (!isCancelled && generatedStops.length > 0) {
@@ -1662,7 +1667,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       return () => {
         isCancelled = true;
       };
-    }, [simulationRouteStops, desiredLanguages, depotStops, getFontFileByLanguage, stopsBoardHeight, setValue]);
+    }, [simulationRouteStops, desiredLanguages, depotStops, getFontFileByLanguage, stopsFontHeight, stopsFontWeight, setValue]);
 
     const handleToggleSplitRoute = (checked: boolean) => {
       setValue("is_split_route", checked, { shouldDirty: true });
@@ -1778,7 +1783,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const handleHeightChange = (newHeight: 16 | 32) => {
       if (selectedTab === Tab.ROUTE_INFO) return;
       if (isInternalStopsMode) {
+        const clampedFontHeight = Math.min(stopsFontHeight, newHeight);
         setStopsBoardHeight(newHeight);
+        setStopsFontHeight(clampedFontHeight);
         setSimAnnouncementSlide((prev) => {
           if (!prev) return null;
           return {
@@ -1788,7 +1795,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               ...prev.texts,
               text: {
                 ...(prev.texts as any)?.text,
-                fontHeight: newHeight,
+                fontHeight: clampedFontHeight,
                 bitmap: "",
               },
             },
@@ -2134,7 +2141,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               languages: desiredLanguages,
               depotStops,
               getFontFamily: getFontFileByLanguage,
-              fontHeight: stopsBoardHeight,
+              fontHeight: stopsFontHeight,
+              fontWeight: stopsFontWeight,
             });
             setValue("stops" as any, stopsPayload);
           } catch (stopGenError) {
@@ -2332,7 +2340,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   languages: desiredLanguages,
                                   depotStops,
                                   getFontFamily: getFontFileByLanguage,
-                                  fontHeight: stopsBoardHeight,
+                                  fontHeight: stopsFontHeight,
+                                  fontWeight: stopsFontWeight,
                                 })
                               : Promise.resolve([]);
                           const genStagesPromise =
@@ -3165,7 +3174,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </div>
             ) : (
               <>
-                {!isInternalStopsMode && visibleSimulations.length > 0 && currentSimulation && (
+                {(isInternalStopsMode || (visibleSimulations.length > 0 && currentSimulation)) && (
                   /* ------------------------------------------------------- */
                   /* COLUMN 2: CONTENT & SETTINGS CARD                       */
                   /* ------------------------------------------------------- */
@@ -3177,7 +3186,64 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </CardHeader>
 
               {/* Content Body */}
-              {!currentSimulation ? null : (
+              {isInternalStopsMode ? (
+                <CardContent className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pt-(--card-spacing)">
+                  <SettingRow label="Text Height">
+                    {(() => {
+                      const sizes = Array.from(new Set([...FONT_HEIGHT_GRID, stopsFontHeight]))
+                        .filter((size) => size <= stopsBoardHeight || size === stopsFontHeight)
+                        .sort((a, b) => a - b);
+                      return (
+                        <ToggleGroup
+                          size="sm"
+                          variant="outline"
+                          spacing={1}
+                          className="w-full flex flex-wrap"
+                          value={[String(stopsFontHeight)]}
+                          onValueChange={(val) => {
+                            if (val.length > 0) setStopsFontHeight(Number(val[0]));
+                          }}
+                        >
+                          {sizes.map((size) => (
+                            <ToggleGroupItem
+                              key={size}
+                              value={String(size)}
+                              aria-label={`Stops font height ${size}`}
+                              className="flex-1 min-w-[28px] text-xs px-1.5"
+                            >
+                              {size}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                      );
+                    })()}
+                  </SettingRow>
+
+                  <SettingRow label="Text Weight">
+                    <ToggleGroup
+                      size="sm"
+                      variant="outline"
+                      spacing={2}
+                      className="w-full flex"
+                      value={[stopsFontWeight]}
+                      onValueChange={(val) => {
+                        if (val.length > 0) setStopsFontWeight(val[0] as FontWeight);
+                      }}
+                    >
+                      {FONT_WEIGHTS.map((w) => (
+                        <ToggleGroupItem
+                          key={w}
+                          value={w}
+                          aria-label={`Stops font weight ${w}`}
+                          className="flex-1 text-xs"
+                        >
+                          {w}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </SettingRow>
+                </CardContent>
+              ) : !currentSimulation ? null : (
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Zone Sub-Tabs */}
                   {currentSimulation && currentFormat !== "single" && (

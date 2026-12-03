@@ -111,6 +111,7 @@ export function OrganizationsPage() {
   const [editWifiTransfer, setEditWifiTransfer] = useState(true);
   const [editTtsStudio, setEditTtsStudio] = useState(false);
   const [editStopSimulator, setEditStopSimulator] = useState(false);
+  const [editPremadeAudios, setEditPremadeAudios] = useState(false);
   const [editFontConfig, setEditFontConfig] = useState(false);
 
   const filteredOrgs = useMemo(() => {
@@ -209,6 +210,7 @@ export function OrganizationsPage() {
     setEditWifiTransfer(Boolean(org.PIS));
     setEditTtsStudio(Boolean(org.PAS));
     setEditStopSimulator(Boolean(org.PAS));
+    setEditPremadeAudios(Boolean(org.PAS));
     setEditFontConfig(false);
 
     try {
@@ -218,6 +220,7 @@ export function OrganizationsPage() {
         setEditWifiTransfer(fMap.get("wifi_transfer") ?? Boolean(org.PIS));
         setEditTtsStudio(fMap.get("tts_studio") ?? Boolean(org.PAS));
         setEditStopSimulator(fMap.get("stop_simulator") ?? Boolean(org.PAS));
+        setEditPremadeAudios(fMap.get("premade_audios") ?? Boolean(org.PAS));
         setEditFontConfig(fMap.get("font_configuration") ?? false);
       }
     } catch {
@@ -341,6 +344,11 @@ export function OrganizationsPage() {
           organizationId: editingOrg.id,
           featureKey: "stop_simulator",
           enabled: editPAS ? editStopSimulator : false,
+        }),
+        upsertOrganizationFeature({
+          organizationId: editingOrg.id,
+          featureKey: "premade_audios",
+          enabled: editPAS ? editPremadeAudios : false,
         }),
         upsertOrganizationFeature({
           organizationId: editingOrg.id,
@@ -986,6 +994,24 @@ export function OrganizationsPage() {
                         disabled={!editPAS}
                         onCheckedChange={setEditStopSimulator}
                         aria-label="Stop Simulator"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
+                      <div className="pr-2">
+                        <div className="text-xs font-semibold text-foreground">
+                          Premade Audios
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Requires PAS Audio
+                        </div>
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={editPAS && editPremadeAudios}
+                        disabled={!editPAS}
+                        onCheckedChange={setEditPremadeAudios}
+                        aria-label="Premade Audios"
                       />
                     </div>
 

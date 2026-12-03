@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { INDIAN_LANGUAGES } from "@/features/stops/services/edgeTtsService";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import {
@@ -22,8 +23,10 @@ import {
   resolveRouteLanguageFromPremade,
 } from "../utils/premadeAudioSlide";
 import {
+  Building2,
   Check,
   FileAudio,
+  Globe,
   Languages,
   Play,
   Plus,
@@ -49,6 +52,7 @@ export function PremadeAudioPickerDialog({
   onAddPremadeAudio,
 }: PremadeAudioPickerDialogProps) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "org" | "global">("all");
   const [addingId, setAddingId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -65,6 +69,7 @@ export function PremadeAudioPickerDialog({
     if (!nextOpen) {
       stopPreview();
       setSearchTerm("");
+      setScopeFilter("all");
     }
     onOpenChange(nextOpen);
   };
@@ -102,17 +107,26 @@ export function PremadeAudioPickerDialog({
 
   const existingUrlSet = useMemo(() => new Set(existingAudioUrls), [existingAudioUrls]);
 
+  const hasOrgAudios = useMemo(
+    () => audios.some((a) => Boolean(a.organization_id)),
+    [audios]
+  );
+
   const filteredAudios = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return audios;
-    return audios.filter(
-      (a) =>
+    return audios.filter((a) => {
+      if (scopeFilter === "org" && !a.organization_id) return false;
+      if (scopeFilter === "global" && a.organization_id) return false;
+      if (!q) return true;
+      return (
         a.reference_text.toLowerCase().includes(q) ||
         (a.announcement_text && a.announcement_text.toLowerCase().includes(q)) ||
         (a.language && a.language.toLowerCase().includes(q)) ||
+        (a.organization?.name && a.organization.name.toLowerCase().includes(q)) ||
         a.file_name.toLowerCase().includes(q)
-    );
-  }, [audios, searchTerm]);
+      );
+    });
+  }, [audios, searchTerm, scopeFilter]);
 
   const handleAdd = async (audio: IPremadeAudio) => {
     if (addingId) return;
@@ -147,6 +161,30 @@ export function PremadeAudioPickerDialog({
             containerClassName="mt-2"
             aria-label="Search premade audios"
           />
+
+          {hasOrgAudios && (
+            <Tabs
+              value={scopeFilter}
+              onValueChange={(val) => {
+                if (val === "all" || val === "org" || val === "global") {
+                  setScopeFilter(val);
+                }
+              }}
+              className="mt-1.5"
+            >
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="org" className="gap-1.5">
+                  <Building2 className="size-3" />
+                  <span>Organization</span>
+                </TabsTrigger>
+                <TabsTrigger value="global" className="gap-1.5">
+                  <Globe className="size-3" />
+                  <span>Global</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         </DialogHeader>
 
         <ScrollArea className="h-[360px] pr-2">
@@ -207,6 +245,19 @@ export function PremadeAudioPickerDialog({
                         <span className="text-sm font-medium text-foreground truncate">
                           {audio.reference_text}
                         </span>
+                        <Badge variant={audio.organization_id ? "secondary" : "brand"} className="gap-1">
+                          {audio.organization_id ? (
+                            <>
+                              <Building2 className="size-3" />
+                              <span>{audio.organization?.name || "Organization"}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Globe className="size-3" />
+                              <span>Global</span>
+                            </>
+                          )}
+                        </Badge>
                         <Badge variant="outline" className="gap-1">
                           <Languages className="size-3" />
                           {langMeta?.name || routeLang.toUpperCase()}

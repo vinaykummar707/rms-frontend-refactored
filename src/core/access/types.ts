@@ -18,6 +18,7 @@ export type FeatureKey =
   | "wifi_transfer"
   | "tts_studio"
   | "stop_simulator"
+  | "premade_audios"
   | "font_configuration";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";

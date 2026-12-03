@@ -8,6 +8,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
@@ -64,6 +65,8 @@ export interface PremadeAudioStudioDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   audio?: IPremadeAudio | null;
+  organizationId?: string | null;
+  scopeLabel?: string;
   onSave: (
     payload: {
       referenceText: string;
@@ -79,9 +82,19 @@ export function PremadeAudioStudioDialog({
   open,
   onOpenChange,
   audio,
+  organizationId = null,
+  scopeLabel,
   onSave,
 }: PremadeAudioStudioDialogProps) {
   const isEdit = Boolean(audio);
+  const targetOrganizationId = isEdit
+    ? (audio?.organization_id ?? null)
+    : (organizationId ?? null);
+  const resolvedScopeLabel =
+    scopeLabel ||
+    (targetOrganizationId
+      ? audio?.organization?.name || "Organization"
+      : "Global (Master)");
 
   const [referenceText, setReferenceText] = useState("");
   const [referenceTextError, setReferenceTextError] = useState("");
@@ -333,10 +346,11 @@ export function PremadeAudioStudioDialog({
       setIsCheckingDuplicate(true);
       setGeneralError("");
 
-      // Duplicate check: verify no record with same reference_text exists
+      // Duplicate check: verify no record with same reference_text exists in this scope
       const isDuplicate = await checkPremadeAudioDuplicate(
         trimmedRefText,
-        audio?.id
+        audio?.id,
+        targetOrganizationId
       );
 
       if (isDuplicate) {
@@ -399,9 +413,14 @@ export function PremadeAudioStudioDialog({
               {isEdit ? <Pencil className="size-4" /> : <Volume2 className="size-4" />}
             </div>
             <div>
-              <DialogTitle>
-                {isEdit ? "Edit Premade Audio" : "Generate or Upload Premade Audio"}
-              </DialogTitle>
+              <div className="flex items-center gap-2 flex-wrap">
+                <DialogTitle>
+                  {isEdit ? "Edit Premade Audio" : "Generate or Upload Premade Audio"}
+                </DialogTitle>
+                <Badge variant={targetOrganizationId ? "secondary" : "brand"}>
+                  {resolvedScopeLabel}
+                </Badge>
+              </div>
               <DialogDescription>
                 {isEdit
                   ? "Update reference identification, announcement speech text, or regenerate audio."

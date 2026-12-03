@@ -57,7 +57,8 @@ export interface SloganAudioStudioPanelProps {
     source: "on_demand";
   }) => void;
   onAudioDeleted: () => void;
-  onOpenPremadePicker: () => void;
+  onOpenPremadePicker?: () => void;
+  canPickPremade?: boolean;
   canUseTTS?: boolean;
 }
 
@@ -74,6 +75,7 @@ export function SloganAudioStudioPanel({
   onAudioAttached,
   onAudioDeleted,
   onOpenPremadePicker,
+  canPickPremade = true,
   canUseTTS = true,
 }: SloganAudioStudioPanelProps) {
   const [prevSlideLang, setPrevSlideLang] = useState(slideLanguage);
@@ -189,16 +191,18 @@ export function SloganAudioStudioPanel({
           <Volume2 className="size-3.5 text-primary" />
           <span>Slide Announcement Audio</span>
         </span>
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          onClick={onOpenPremadePicker}
-          disabled={isSynthesizing || isDeleting}
-        >
-          <FileAudio className="size-3" data-icon="inline-start" />
-          Pick Premade
-        </Button>
+        {canPickPremade && onOpenPremadePicker && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={onOpenPremadePicker}
+            disabled={isSynthesizing || isDeleting}
+          >
+            <FileAudio className="size-3" data-icon="inline-start" />
+            Pick Premade
+          </Button>
+        )}
       </div>
 
       {/* Attached Audio Playback & Delete Strip */}

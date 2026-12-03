@@ -18,12 +18,29 @@ import type {
 export const slugifyText = slugifyAudioText;
 
 /**
- * Checks if a premade audio record with the same reference_text already exists.
+ * Resolves the Supabase Storage object path inside the 'audios' bucket
+ * for global vs organization-owned premade audio files.
+ */
+export function buildPremadeStoragePath(
+  slug: string,
+  ext: string,
+  organizationId?: string | null
+): string {
+  const uniqueStorageName = `${Date.now()}-${slug}.${ext}`;
+  return organizationId
+    ? `premade/org-${organizationId}/${uniqueStorageName}`
+    : `premade/global/${uniqueStorageName}`;
+}
+
+/**
+ * Checks if a premade audio record with the same reference_text already exists
+ * within the same tenant scope (organization_id = orgId, or NULL for global).
  * In edit mode, excludeId skips the current record.
  */
 export async function checkPremadeAudioDuplicate(
   referenceText: string,
-  excludeId?: string
+  excludeId?: string,
+  organizationId?: string | null
 ): Promise<boolean> {
   const trimmed = referenceText.trim().toLowerCase();
   if (!trimmed) return false;
@@ -31,6 +48,12 @@ export async function checkPremadeAudioDuplicate(
   let query = supabase
     .from("premade_audios")
     .select("id, reference_text");
+
+  if (organizationId) {
+    query = query.eq("organization_id", organizationId);
+  } else {
+    query = query.is("organization_id", null);
+  }
 
   if (excludeId) {
     query = query.neq("id", excludeId);
@@ -61,6 +84,7 @@ export async function uploadPremadeAudioFile(
     voice?: string;
     speed?: string;
     createdBy?: string;
+    organizationId?: string | null;
   } = {}
 ): Promise<IPremadeAudio> {
   const trimmedRefText = referenceText.trim();
@@ -68,11 +92,11 @@ export async function uploadPremadeAudioFile(
     throw new Error("Reference text is required for premade audio.");
   }
 
+  const normalizedOrgId = metadata.organizationId || null;
   const ext = file.name.split(".").pop()?.toLowerCase() || "mp3";
   const slug = slugifyText(trimmedRefText) || "audio";
   const targetFileName = `${slug}.${ext}`;
-  const uniqueStorageName = `${Date.now()}-${slug}.${ext}`;
-  const storagePath = `premade/${uniqueStorageName}`;
+  const storagePath = buildPremadeStoragePath(slug, ext, normalizedOrgId);
 
   // 1. Upload file into Supabase Storage 'audios' bucket
   const { error: uploadError } = await supabase.storage
@@ -97,6 +121,7 @@ export async function uploadPremadeAudioFile(
 
   // 3. Insert record into 'premade_audios' table
   const payload: IPremadeAudioCreate = {
+    organization_id: normalizedOrgId,
     reference_text: trimmedRefText,
     announcement_text: metadata.announcementText?.trim() || null,
     file_name: targetFileName,
@@ -162,7 +187,8 @@ export async function generateAndUploadPremadeAudio(
   announcementText: string,
   referenceText: string,
   options: SynthesizeOptions = {},
-  createdBy?: string
+  createdBy?: string,
+  organizationId?: string | null
 ): Promise<IPremadeAudio> {
   const trimmedAnnouncement = announcementText.trim();
   const trimmedReference = referenceText.trim();
@@ -191,6 +217,7 @@ export async function generateAndUploadPremadeAudio(
     voice: voiceName,
     speed: options.rate || "-4%",
     createdBy,
+    organizationId,
   });
 }
 
@@ -229,8 +256,11 @@ export async function updatePremadeAudio(
     const ext = updates.file.name.split(".").pop()?.toLowerCase() || "mp3";
     const slug = slugifyText(trimmedRefText) || "audio";
     const targetFileName = `${slug}.${ext}`;
-    const uniqueStorageName = `${Date.now()}-${slug}.${ext}`;
-    const storagePath = `premade/${uniqueStorageName}`;
+    const storagePath = buildPremadeStoragePath(
+      slug,
+      ext,
+      existingAudio?.organization_id ?? null
+    );
 
     // Upload new file
     const { error: uploadError } = await supabase.storage

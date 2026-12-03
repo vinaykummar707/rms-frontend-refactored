@@ -123,7 +123,7 @@ import type { IRoute } from "@/shared/types/route";
 import { routeCrud } from "@/features/routes/api/routeCrud";
 import { stopCrud } from "@/features/stops/api/stopCrud";
 import { stageAudioCrud } from "@/features/stageAudios/api/stageAudioCrud";
-import { premadeAudioCrud } from "@/features/premadeAudios/api/premadeAudioCrud";
+import { usePremadeAudios } from "@/features/premadeAudios/hooks/usePremadeAudios";
 import {
   computeSyncAnnouncementText,
   getTransliteratedAnnouncementText,
@@ -343,6 +343,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const { selectedOrganization } = useOrganizationStore();
     const selectedDepot = useDepotStore((state) => state.selectedDepot);
     const {
+      user,
       isSuperAdmin: checkSuperAdmin,
       can,
       canAccessModule,
@@ -360,6 +361,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
     const canUseStopSimulator = useMemo(
       () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.STOP_SIMULATOR)),
+      [checkSuperAdmin, canUsePAS, hasFeature]
+    );
+    const canUsePremadeAudios = useMemo(
+      () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.PREMADE_AUDIOS)),
       [checkSuperAdmin, canUsePAS, hasFeature]
     );
     const visibleInternalSubTabs = useMemo(
@@ -404,6 +409,23 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const effectiveDepotId = useMemo(() => {
       return depotId || (watch("depot_id") as string) || selectedDepot?.id || "";
     }, [depotId, watch, selectedDepot?.id]);
+
+    const effectiveOrganizationId = useMemo(() => {
+      return (
+        selectedOrganization?.id ||
+        (watch("organization_id" as any) as string) ||
+        selectedDepot?.organization_id ||
+        user?.organization_id ||
+        user?.organization?.id ||
+        null
+      );
+    }, [
+      selectedOrganization?.id,
+      watch,
+      selectedDepot?.organization_id,
+      user?.organization_id,
+      user?.organization?.id,
+    ]);
 
     const { useCreate, useUpdate } = routeCrud;
     const { mutate: createRoute, isPending: isCreatingRoute } = useCreate();
@@ -844,12 +866,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     });
     const stageAudios = (stageAudiosResponse?.data as IStageAudio[]) || [];
 
-    const { data: premadeAudiosResponse, isLoading: isLoadingPremadeAudios } =
-      premadeAudioCrud.useList({
-        orderBy: { column: "created_at", ascending: false },
-        skip: selectedTab !== Tab.INTERNAL && !isPremadePickerOpen,
+    const { audios: premadeAudios, isLoading: isLoadingPremadeAudios } =
+      usePremadeAudios({
+        organizationId: effectiveOrganizationId,
+        scope: "all",
+        includeOrganization: true,
+        skip:
+          !canUsePremadeAudios ||
+          (selectedTab !== Tab.INTERNAL && !isPremadePickerOpen),
       });
-    const premadeAudios = (premadeAudiosResponse?.data as IPremadeAudio[]) || [];
 
     // Initialize viaStops from form on load
     useEffect(() => {
@@ -2432,9 +2457,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         stopScroll={isPaused}
                         ledColor={ledColor}
                         simulation={
-                          isInternalStopsMode
-                            ? (simAnnouncementSlide || undefined)
-                            : simulations.length > 0 && currentSimulation
+                          isInternalStopsMode && simAnnouncementSlide
+                            ? simAnnouncementSlide
+                            : !isInternalStopsMode && simulations.length > 0 && currentSimulation
                               ? undefined
                               : ({
                                   width: activeWidth,
@@ -3838,6 +3863,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         <SloganAudioStudioPanel
                           key={`slogan-audio-${safeSimulationIndex}`}
                           canUseTTS={canUseTTS}
+                          canPickPremade={canUsePremadeAudios}
                           slideText={currentText}
                           slideLanguage={currentLanguage}
                           audioFileUrl={currentSimulation.audioFileUrl}
@@ -3956,16 +3982,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <span className="text-xs text-muted-foreground">
                               No audio attached to this slide.
                             </span>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="outline"
-                              onClick={() => setIsPremadePickerOpen(true)}
-                              className="shrink-0"
-                            >
-                              <FileAudio className="size-3" data-icon="inline-start" />
-                              <span>Pick Premade</span>
-                            </Button>
+                            {canUsePremadeAudios && (
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => setIsPremadePickerOpen(true)}
+                                className="shrink-0"
+                              >
+                                <FileAudio className="size-3" data-icon="inline-start" />
+                                <span>Pick Premade</span>
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -4118,7 +4146,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               <span>Special Message</span>
                             </DropdownMenuItem>
                           )}
-                          {canUsePAS &&
+                          {canUsePremadeAudios &&
                             selectedTab === Tab.INTERNAL &&
                             internalSubTab === "special_messages" && (
                               <>
@@ -4639,8 +4667,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             )}
           </div>
 
-          {/* Premade Audios Picker Modal (Tab.INTERNAL, gated by PAS) */}
-          {canUsePAS && (
+          {/* Premade Audios Picker Modal (Tab.INTERNAL, gated by PAS & premade_audios feature) */}
+          {canUsePremadeAudios && (
             <PremadeAudioPickerDialog
               open={isPremadePickerOpen}
               onOpenChange={setIsPremadePickerOpen}

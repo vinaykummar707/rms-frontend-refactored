@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
-import { premadeAudioCrud } from "../api/premadeAudioCrud";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   deletePremadeAudio,
   uploadPremadeAudioFile,
@@ -10,7 +11,24 @@ import type { SynthesizeOptions } from "@/features/stops/services/edgeTtsService
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import { notify } from "@/core/notifications/notificationService";
 
-export function usePremadeAudios() {
+export type PremadeAudioScopeFilter = "all" | "global" | "org";
+
+export interface UsePremadeAudiosOptions {
+  organizationId?: string | null;
+  scope?: PremadeAudioScopeFilter;
+  includeOrganization?: boolean;
+  skip?: boolean;
+}
+
+export function usePremadeAudios(options: UsePremadeAudiosOptions = {}) {
+  const {
+    organizationId = null,
+    scope = "all",
+    includeOrganization = true,
+    skip = false,
+  } = options;
+  const queryClient = useQueryClient();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [playingAudioUrl, setPlayingAudioUrl] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -71,21 +89,53 @@ export function usePremadeAudios() {
     };
   }, []);
 
-  // Fetch all premade audios ordered by created_at DESC
+  const isQuerySkipped = Boolean(skip || (scope === "org" && !organizationId));
+
+  // Fetch premade audios ordered by created_at DESC within tenant scope
   const {
-    data: premadeAudioData,
+    data: premadeAudioList,
     isLoading,
     refetch,
     error,
-  } = premadeAudioCrud.useList({
-    orderBy: { column: "created_at", ascending: false },
+  } = useQuery<IPremadeAudio[]>({
+    queryKey: [
+      "premade_audios",
+      {
+        scope,
+        organizationId: organizationId || null,
+        includeOrganization,
+      },
+    ],
+    queryFn: async () => {
+      const baseTable = supabase.from("premade_audios");
+      let query = (
+        includeOrganization
+          ? baseTable.select("*, organization:organizations(id, name)")
+          : baseTable.select("*")
+      ).order("created_at", { ascending: false });
+
+      if (scope === "global") {
+        query = query.is("organization_id", null);
+      } else if (scope === "org" && organizationId) {
+        query = query.eq("organization_id", organizationId);
+      } else if (scope === "all" && organizationId) {
+        query = query.or(
+          `organization_id.is.null,organization_id.eq.${organizationId}`
+        );
+      }
+
+      const { data, error: fetchError } = await query;
+      if (fetchError) throw fetchError;
+      return (data as unknown as IPremadeAudio[]) || [];
+    },
+    enabled: !isQuerySkipped,
   });
 
   const audios: IPremadeAudio[] = useMemo(() => {
-    return (premadeAudioData?.data as IPremadeAudio[]) || [];
-  }, [premadeAudioData]);
+    return premadeAudioList || [];
+  }, [premadeAudioList]);
 
-  // Filtered audios by search term (searches reference_text, announcement_text, file_name, language)
+  // Filtered audios by search term (reference_text, announcement_text, file_name, language, voice, org)
   const filteredAudios = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return audios;
@@ -96,24 +146,46 @@ export function usePremadeAudios() {
         (a.announcement_text && a.announcement_text.toLowerCase().includes(q)) ||
         a.file_name.toLowerCase().includes(q) ||
         (a.language && a.language.toLowerCase().includes(q)) ||
-        (a.voice && a.voice.toLowerCase().includes(q))
+        (a.voice && a.voice.toLowerCase().includes(q)) ||
+        (a.organization?.name && a.organization.name.toLowerCase().includes(q))
     );
   }, [audios, searchTerm]);
+
+  const invalidateAndRefetch = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["premade_audios"] });
+    await refetch();
+  }, [queryClient, refetch]);
 
   // Upload an audio file with reference text & optional announcement text
   const handleUpload = async (
     file: File,
     referenceText: string,
-    metadata?: { announcementText?: string; language?: string; voice?: string; speed?: string }
+    metadata?: {
+      announcementText?: string;
+      language?: string;
+      voice?: string;
+      speed?: string;
+      createdBy?: string;
+      organizationId?: string | null;
+    }
   ) => {
     try {
       setIsUploading(true);
-      const created = await uploadPremadeAudioFile(file, referenceText, metadata);
+      const targetOrgId =
+        metadata && "organizationId" in metadata
+          ? metadata.organizationId ?? null
+          : organizationId ?? null;
+      const created = await uploadPremadeAudioFile(file, referenceText, {
+        ...metadata,
+        organizationId: targetOrgId,
+      });
       notify.success(`Premade audio "${created.reference_text}" saved successfully!`);
-      await refetch();
+      await invalidateAndRefetch();
       return created;
-    } catch (err: any) {
-      notify.error(err.message || "Failed to upload premade audio.");
+    } catch (err: unknown) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to upload premade audio."
+      );
       throw err;
     } finally {
       setIsUploading(false);
@@ -124,21 +196,31 @@ export function usePremadeAudios() {
   const handleGenerate = async (
     announcementText: string,
     referenceText: string,
-    options?: SynthesizeOptions
+    ttsOptions?: SynthesizeOptions,
+    createdBy?: string,
+    targetOrganizationId?: string | null
   ) => {
     try {
       setIsGenerating(true);
       notify.info(`Generating audio announcement for "${referenceText}"...`);
+      const resolvedOrgId =
+        targetOrganizationId !== undefined
+          ? targetOrganizationId
+          : organizationId ?? null;
       const created = await generateAndUploadPremadeAudio(
         announcementText,
         referenceText,
-        options
+        ttsOptions,
+        createdBy,
+        resolvedOrgId
       );
       notify.success(`Premade audio "${created.reference_text}" generated and saved!`);
-      await refetch();
+      await invalidateAndRefetch();
       return created;
-    } catch (err: any) {
-      notify.error(err.message || "Failed to generate premade audio.");
+    } catch (err: unknown) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to generate premade audio."
+      );
       throw err;
     } finally {
       setIsGenerating(false);
@@ -162,26 +244,30 @@ export function usePremadeAudios() {
       setIsUploading(true);
       const updated = await updatePremadeAudio(id, payload, existingAudio);
       notify.success(`Updated premade audio "${updated.reference_text}"`);
-      await refetch();
+      await invalidateAndRefetch();
       return updated;
-    } catch (err: any) {
-      notify.error(err.message || "Failed to update premade audio.");
+    } catch (err: unknown) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to update premade audio."
+      );
       throw err;
     } finally {
       setIsUploading(false);
     }
   };
 
-  // Delete audio from storage & database
+  // Delete audio from storage & database (hard delete)
   const handleDelete = async (audio: IPremadeAudio) => {
     try {
       setIsDeleting(true);
       stopAudio();
       await deletePremadeAudio(audio);
       notify.success(`Deleted audio "${audio.reference_text}"`);
-      await refetch();
-    } catch (err: any) {
-      notify.error(err.message || "Failed to delete audio.");
+      await invalidateAndRefetch();
+    } catch (err: unknown) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to delete audio."
+      );
       throw err;
     } finally {
       setIsDeleting(false);

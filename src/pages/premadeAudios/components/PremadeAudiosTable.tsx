@@ -23,6 +23,8 @@ import {
   FileAudio,
   Languages,
   Pencil,
+  Globe,
+  Building2,
 } from "lucide-react";
 
 function formatFileSize(bytes?: number): string {
@@ -39,6 +41,7 @@ export interface PremadeAudiosTableProps {
   onPlayAudio: (url: string) => void;
   onEdit?: (audio: IPremadeAudio) => void;
   onDelete: (audio: IPremadeAudio) => void;
+  canManageAudio?: (audio: IPremadeAudio) => boolean;
   pageSize?: number;
 }
 
@@ -49,6 +52,7 @@ export function PremadeAudiosTable({
   onPlayAudio,
   onEdit,
   onDelete,
+  canManageAudio,
   pageSize = 10,
 }: PremadeAudiosTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
@@ -87,6 +91,9 @@ export function PremadeAudiosTable({
               <TableHead className="min-w-[260px] font-semibold text-xs text-foreground">
                 Reference Announcement Text
               </TableHead>
+              <TableHead className="min-w-[140px] font-semibold text-xs text-foreground">
+                Scope
+              </TableHead>
               <TableHead className="w-[130px] min-w-[130px] text-center font-semibold text-xs text-foreground">
                 Playback
               </TableHead>
@@ -116,6 +123,9 @@ export function PremadeAudiosTable({
                     <Skeleton className="h-4 w-3/4 rounded mb-1" />
                     <Skeleton className="h-3 w-1/2 rounded" />
                   </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-5 w-20 rounded" />
+                  </TableCell>
                   <TableCell className="text-center">
                     <Skeleton className="h-7 w-20 mx-auto rounded-md" />
                   </TableCell>
@@ -137,7 +147,7 @@ export function PremadeAudiosTable({
               ))
             ) : paginatedAudios.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="p-6">
+                <TableCell colSpan={8} className="p-6">
                   <EmptyState
                     icon={<FileAudio className="size-5 text-muted-foreground" />}
                     title="No premade audios found"
@@ -150,6 +160,8 @@ export function PremadeAudiosTable({
               paginatedAudios.map((audio, idx) => {
                 const serialNumber = (currentPage - 1) * pageSize + idx + 1;
                 const isPlaying = playingAudioUrl === audio.url;
+                const isGlobal = !audio.organization_id;
+                const canManageRow = canManageAudio ? canManageAudio(audio) : true;
                 const langConfig = INDIAN_LANGUAGES.find(
                   (l) => l.code === audio.language
                 );
@@ -181,6 +193,25 @@ export function PremadeAudiosTable({
                           </p>
                         )}
                       </div>
+                    </TableCell>
+
+                    <TableCell className="min-w-[140px] py-3">
+                      {isGlobal ? (
+                        <Badge variant="brand">
+                          <Globe data-icon="inline-start" />
+                          <span>Global</span>
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          title={audio.organization?.name || "Organization"}
+                        >
+                          <Building2 data-icon="inline-start" />
+                          <span className="max-w-[130px] truncate">
+                            {audio.organization?.name || "Organization"}
+                          </span>
+                        </Badge>
+                      )}
                     </TableCell>
 
                     <TableCell className="w-[130px] py-2 text-center">
@@ -260,7 +291,7 @@ export function PremadeAudiosTable({
 
                     <TableCell className="w-[130px] py-3 pr-4 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        {onEdit && (
+                        {onEdit && canManageRow && (
                           <ActionTooltip
                             label="Edit reference or announcement audio"
                             side="top"
@@ -289,18 +320,20 @@ export function PremadeAudiosTable({
                           </Button>
                         </ActionTooltip>
 
-                        <ActionTooltip label="Delete audio from storage & inventory" side="top">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => onDelete(audio)}
-                            aria-label={`Delete audio ${audio.reference_text}`}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </ActionTooltip>
+                        {canManageRow && (
+                          <ActionTooltip label="Delete audio from storage & inventory" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => onDelete(audio)}
+                              aria-label={`Delete audio ${audio.reference_text}`}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </ActionTooltip>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

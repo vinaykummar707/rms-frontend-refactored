@@ -38,16 +38,9 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
+import { SearchInput } from "@/components/common/SearchInput";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import { MaintenanceControlPanel } from "@/components/maintenance/MaintenanceControlPanel";
 import { useMaintenance } from "@/core/maintenance/useMaintenance";
@@ -59,7 +52,58 @@ import {
   Database,
   Lock,
   Wrench,
+  Airplay,
+  Volume2,
+  Type,
+  LayoutDashboard,
+  Users,
+  Box,
+  Warehouse,
+  Bus,
+  MapPin,
+  Route as RouteIcon,
+  Settings,
 } from "lucide-react";
+
+const FEATURE_CATEGORIES: Array<{
+  id: string;
+  title: string;
+  description: string;
+  parentModule?: FeatureKey;
+  keys: FeatureKey[];
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    id: "core-modules",
+    title: "Core Transit Modules",
+    description: "Primary platform modules licensed to this organization.",
+    keys: ["PIS", "PAS", "ITMS"],
+    icon: Sliders,
+  },
+  {
+    id: "pis-features",
+    title: "PIS — Displays & Route Engines",
+    description: "Route builders and signboard transfer capabilities under PIS.",
+    parentModule: "PIS",
+    keys: ["v2_routes", "v1_routes", "wifi_transfer"],
+    icon: Airplay,
+  },
+  {
+    id: "pas-features",
+    title: "PAS — Audio & Announcements",
+    description: "Premade audio libraries, Edge-TTS synthesis, and stop simulation under PAS.",
+    parentModule: "PAS",
+    keys: ["premade_audios", "tts_studio", "stop_simulator"],
+    icon: Volume2,
+  },
+  {
+    id: "system-tools",
+    title: "System & Display Configuration",
+    description: "Specialized hardware display and font configuration tools.",
+    keys: ["font_configuration"],
+    icon: Type,
+  },
+];
 
 const SCOPE_OPTIONS: { value: AccessScope; label: string }[] = [
   { value: "global", label: "Global" },
@@ -69,6 +113,71 @@ const SCOPE_OPTIONS: { value: AccessScope; label: string }[] = [
   { value: "own", label: "Own Only" },
   { value: "none", label: "None" },
 ];
+
+const PERMISSION_CATEGORY_META: Record<
+  string,
+  {
+    title: string;
+    description: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  overview: {
+    title: "Overview & Analytics",
+    description: "Dashboard and tenant telemetry access.",
+    icon: LayoutDashboard,
+  },
+  organization: {
+    title: "Organization Management",
+    description: "STU organization provisioning and global tenant switching.",
+    icon: Building2,
+  },
+  regular_customer: {
+    title: "Regular Customers",
+    description: "Standalone individual transit customer management.",
+    icon: Users,
+  },
+  region: {
+    title: "Regions",
+    description: "Administrative operating regions within an organization.",
+    icon: Box,
+  },
+  depot: {
+    title: "Depots",
+    description: "Terminal depot facilities under operating regions.",
+    icon: Warehouse,
+  },
+  bus: {
+    title: "Bus Registry",
+    description: "Depot-scoped bus fleet and camera IP registry.",
+    icon: Bus,
+  },
+  user: {
+    title: "User Management",
+    description: "Staff user account provisioning and role assignments.",
+    icon: Users,
+  },
+  stop: {
+    title: "Bus Stops & Stop Audio",
+    description: "Stop directory and Edge-TTS stop announcement triggers.",
+    icon: MapPin,
+  },
+  audio: {
+    title: "Audio Studio Libraries",
+    description: "Premade audios and waypoint stage announcement clips.",
+    icon: Volume2,
+  },
+  route: {
+    title: "Routes & Display Engines",
+    description: "V1/V2 route builders, Wi-Fi transfer, and route configuration.",
+    icon: RouteIcon,
+  },
+  system: {
+    title: "System & Registry",
+    description: "Roles matrix, font configuration, settings, and utilities.",
+    icon: Settings,
+  },
+};
 
 export function AccessRegistryPage() {
   const { can, isSuperAdmin } = useAccess();
@@ -80,6 +189,8 @@ export function AccessRegistryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [rolePermSearch, setRolePermSearch] = useState<string>("");
 
   const requestedTab = searchParams.get("tab");
   const activeTab =
@@ -149,6 +260,18 @@ export function AccessRegistryPage() {
     return list.filter((r) => Boolean(normalizeRoleSlug(r.name)));
   }, [matrixData?.roles]);
 
+  const effectiveRole = useMemo(() => {
+    if (selectedRoleId) {
+      const matched = activeRoles.find((r) => r.id === selectedRoleId);
+      if (matched) return matched;
+    }
+    return (
+      activeRoles.find((r) => normalizeRoleSlug(r.name) === "organization_admin") ||
+      activeRoles[0] ||
+      null
+    );
+  }, [activeRoles, selectedRoleId]);
+
   const rolePermLookup = useMemo(() => {
     const map = new Map<string, { enabled: boolean; scope: AccessScope }>();
     (matrixData?.rolePermissions || []).forEach((rp) => {
@@ -183,6 +306,7 @@ export function AccessRegistryPage() {
       map.set("wifi_transfer", Boolean(activeOrg.PIS));
       map.set("tts_studio", Boolean(activeOrg.PAS));
       map.set("stop_simulator", Boolean(activeOrg.PAS));
+      map.set("premade_audios", Boolean(activeOrg.PAS));
       map.set("font_configuration", false);
     }
     return map;
@@ -270,153 +394,251 @@ export function AccessRegistryPage() {
 
         {/* Tab 1: Role Access Matrix */}
         <TabsContent value="roles" className="space-y-4">
-          {isMatrixLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-64 w-full" />
-            </div>
-          ) : (
-            permissionGroups.map(([category, defs]) => (
-              <Card key={category} className="overflow-hidden">
-                <CardHeader className="py-3 px-4 bg-surface-tinted/75 border-b border-brand-border/50">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-brand-subtle-foreground">
-                    {category.replace("_", " ")} Permissions
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <ShieldCheck className="size-4 text-primary" />
+                    <span>Role Access Matrix</span>
                   </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0 overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/20 hover:bg-muted/20">
-                        <TableHead className="min-w-[240px]">
-                          Permission / Module Gate
-                        </TableHead>
-                        {activeRoles.map((role) => (
-                          <TableHead
-                            key={role.id}
-                            className="text-center min-w-[140px]"
-                          >
-                            {getRoleLabel(role.name)}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {defs.map((def) => (
-                        <TableRow key={def.key}>
-                          <TableCell className="align-top whitespace-normal">
-                            <div className="text-sm font-medium text-foreground">
-                              {def.label}
-                            </div>
-                            <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <code className="font-mono">{def.key}</code>
-                              {def.requiredModules.length > 0 && (
-                                <span className="text-primary">
-                                  Modules: {def.requiredModules.join(" | ")}
-                                </span>
-                              )}
-                              {def.requiredFeatures.length > 0 && (
-                                <span className="text-info">
-                                  Flags: {def.requiredFeatures.join(", ")}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          {activeRoles.map((role) => {
-                            const canonical = normalizeRoleSlug(role.name);
-                            const isMasterRole = canonical === "master";
-                            const dbEntry = rolePermLookup.get(`${role.id}:${def.key}`);
-                            const defaultScope = canonical
-                              ? def.defaultRoles[canonical]
-                              : undefined;
-                            const enabled = isMasterRole
-                              ? true
-                              : dbEntry
+                  <CardDescription>
+                    Select a role to toggle its permissions and data scope per category.
+                  </CardDescription>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <SearchInput
+                    containerClassName="w-full sm:w-[220px]"
+                    value={rolePermSearch}
+                    onChange={setRolePermSearch}
+                    placeholder="Filter permissions..."
+                  />
+                  <div className="w-full sm:w-[220px]">
+                    <Select
+                      value={effectiveRole?.id || ""}
+                      onValueChange={(val) => val && setSelectedRoleId(val)}
+                      disabled={isMatrixLoading || activeRoles.length === 0}
+                      items={activeRoles.map((r) => ({
+                        label: getRoleLabel(r.name),
+                        value: r.id,
+                      }))}
+                    >
+                      <SelectTrigger aria-label="Select role">
+                        <SelectValue placeholder="Select role..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {activeRoles.map((role) => (
+                            <SelectItem key={role.id} value={role.id}>
+                              {getRoleLabel(role.name)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-6">
+              {isMatrixLoading || !effectiveRole ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-24 w-full" />
+                  <Skeleton className="h-64 w-full" />
+                </div>
+              ) : (
+                permissionGroups.map(([category, defs]) => {
+                  const q = rolePermSearch.trim().toLowerCase();
+                  const filteredDefs = q
+                    ? defs.filter(
+                        (d) =>
+                          d.label.toLowerCase().includes(q) ||
+                          d.key.toLowerCase().includes(q) ||
+                          d.description.toLowerCase().includes(q)
+                      )
+                    : defs;
+                  if (filteredDefs.length === 0) return null;
+
+                  const meta = PERMISSION_CATEGORY_META[category];
+                  const CategoryIcon = meta?.icon || ShieldCheck;
+                  const canonical = normalizeRoleSlug(effectiveRole.name);
+                  const isMasterRole = canonical === "master";
+
+                  const enabledCount = filteredDefs.filter((def) => {
+                    if (isMasterRole) return true;
+                    const dbEntry = rolePermLookup.get(
+                      `${effectiveRole.id}:${def.key}`
+                    );
+                    const defaultScope = canonical
+                      ? def.defaultRoles[canonical]
+                      : undefined;
+                    return dbEntry
+                      ? dbEntry.enabled && dbEntry.scope !== "none"
+                      : Boolean(defaultScope && defaultScope !== "none");
+                  }).length;
+
+                  return (
+                    <section key={category} className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
+                            <CategoryIcon className="size-3.5" />
+                          </div>
+                          <div>
+                            <h3 className="text-sm font-semibold text-foreground leading-none capitalize">
+                              {meta?.title || `${category.replace("_", " ")} Permissions`}
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {meta?.description ||
+                                `Manage ${category.replace("_", " ")} permissions for ${getRoleLabel(effectiveRole.name)}.`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {isMasterRole && (
+                            <Badge variant="secondary" className="gap-1">
+                              <Lock className="size-3" />
+                              Global Bypass
+                            </Badge>
+                          )}
+                          <Badge variant="secondary" className="font-mono tabular-nums">
+                            {enabledCount} / {filteredDefs.length} enabled
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {filteredDefs.map((def) => {
+                          const dbEntry = rolePermLookup.get(
+                            `${effectiveRole.id}:${def.key}`
+                          );
+                          const defaultScope = canonical
+                            ? def.defaultRoles[canonical]
+                            : undefined;
+                          const enabled = isMasterRole
+                            ? true
+                            : dbEntry
                               ? dbEntry.enabled && dbEntry.scope !== "none"
                               : Boolean(defaultScope && defaultScope !== "none");
-                            const scope: AccessScope = isMasterRole
-                              ? "global"
-                              : dbEntry?.scope || defaultScope || "none";
+                          const scope: AccessScope = isMasterRole
+                            ? "global"
+                            : dbEntry?.scope || defaultScope || "none";
 
-                            return (
-                              <TableCell key={role.id} className="text-center">
-                                <div className="flex flex-col items-center gap-1.5">
-                                  <div className="flex items-center gap-2">
-                                    {isMasterRole ? (
-                                      <Badge variant="secondary" className="gap-1">
-                                        <Lock className="size-3" />
-                                        Global
+                          return (
+                            <div
+                              key={def.key}
+                              className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                                enabled
+                                  ? "border-brand-border/75 bg-surface-tinted/50"
+                                  : "border-border bg-card hover:border-brand-border/40"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-sm font-semibold text-foreground">
+                                      {def.label}
+                                    </span>
+                                    {def.requiredModules.map((mod) => (
+                                      <Badge key={mod} variant="brand">
+                                        {mod}
                                       </Badge>
-                                    ) : (
-                                      <>
-                                        <Switch
-                                          size="sm"
-                                          checked={enabled}
-                                          aria-label={`Toggle ${def.label} for ${getRoleLabel(role.name)}`}
-                                          disabled={!isMigrated || rolePermMutation.isPending}
-                                          onCheckedChange={(checked) => {
-                                            rolePermMutation.mutate({
-                                              roleId: role.id,
-                                              permissionKey: def.key,
-                                              enabled: checked,
-                                              scope: checked
-                                                ? scope === "none"
-                                                  ? "org"
-                                                  : scope
-                                                : "none",
-                                            });
-                                          }}
-                                        />
-                                        {enabled && (
-                                          <Select
-                                            value={scope}
-                                            disabled={!isMigrated || rolePermMutation.isPending}
-                                            onValueChange={(val) => {
-                                              if (!val) return;
-                                              const nextScope = val as AccessScope;
-                                              rolePermMutation.mutate({
-                                                roleId: role.id,
-                                                permissionKey: def.key,
-                                                enabled: nextScope !== "none",
-                                                scope: nextScope,
-                                              });
-                                            }}
-                                            items={SCOPE_OPTIONS}
-                                          >
-                                            <SelectTrigger
-                                              className="w-[100px]"
-                                              aria-label={`Scope for ${def.label} (${getRoleLabel(role.name)})`}
-                                            >
-                                              <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                              <SelectGroup>
-                                                {SCOPE_OPTIONS.map((opt) => (
-                                                  <SelectItem
-                                                    key={opt.value}
-                                                    value={opt.value}
-                                                  >
-                                                    {opt.label}
-                                                  </SelectItem>
-                                                ))}
-                                              </SelectGroup>
-                                            </SelectContent>
-                                          </Select>
-                                        )}
-                                      </>
-                                    )}
+                                    ))}
+                                    {def.requiredFeatures.map((feat) => (
+                                      <Badge key={feat} variant="info">
+                                        {feat}
+                                      </Badge>
+                                    ))}
                                   </div>
+                                  <p className="text-xs text-muted-foreground leading-snug">
+                                    {def.description}
+                                  </p>
+                                  <code className="block text-xs font-mono text-muted-foreground">
+                                    {def.key}
+                                  </code>
                                 </div>
-                              </TableCell>
-                            );
-                          })}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            ))
-          )}
+
+                                {isMasterRole ? (
+                                  <Badge variant="secondary" className="gap-1 shrink-0">
+                                    <Lock className="size-3" />
+                                    Global
+                                  </Badge>
+                                ) : (
+                                  <Switch
+                                    checked={enabled}
+                                    aria-label={`Toggle ${def.label} for ${getRoleLabel(effectiveRole.name)}`}
+                                    disabled={!isMigrated || rolePermMutation.isPending}
+                                    onCheckedChange={(checked) => {
+                                      rolePermMutation.mutate({
+                                        roleId: effectiveRole.id,
+                                        permissionKey: def.key,
+                                        enabled: checked,
+                                        scope: checked
+                                          ? scope === "none"
+                                            ? "org"
+                                            : scope
+                                          : "none",
+                                      });
+                                    }}
+                                  />
+                                )}
+                              </div>
+
+                              {enabled && !isMasterRole && (
+                                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                                  <span className="text-xs font-medium text-muted-foreground">
+                                    Data Scope
+                                  </span>
+                                  <Select
+                                    value={scope}
+                                    disabled={!isMigrated || rolePermMutation.isPending}
+                                    onValueChange={(val) => {
+                                      if (!val) return;
+                                      const nextScope = val as AccessScope;
+                                      rolePermMutation.mutate({
+                                        roleId: effectiveRole.id,
+                                        permissionKey: def.key,
+                                        enabled: nextScope !== "none",
+                                        scope: nextScope,
+                                      });
+                                    }}
+                                    items={SCOPE_OPTIONS}
+                                  >
+                                    <SelectTrigger
+                                      size="sm"
+                                      className="w-[130px]"
+                                      aria-label={`Scope for ${def.label} (${getRoleLabel(effectiveRole.name)})`}
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectGroup>
+                                        {SCOPE_OPTIONS.map((opt) => (
+                                          <SelectItem
+                                            key={opt.value}
+                                            value={opt.value}
+                                          >
+                                            {opt.label}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectGroup>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Tab 2: Per-Organization Feature Toggles */}
@@ -458,63 +680,113 @@ export function AccessRegistryPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-6">
               {isOrgFeaturesLoading || !activeOrg ? (
                 <Skeleton className="h-40 w-full" />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {(Object.keys(FEATURE_CATALOG) as FeatureKey[]).map((key) => {
-                    const def = FEATURE_CATALOG[key];
-                    const enabled = orgFeatureMap.get(key) ?? false;
-                    const parentOk =
-                      !def.parentModule || (orgFeatureMap.get(def.parentModule) ?? false);
-                    return (
-                      <div
-                        key={key}
-                        className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
-                          enabled && parentOk
-                            ? "border-brand-border/75 bg-surface-tinted/50"
-                            : "border-border bg-card hover:border-brand-border/40"
-                        }`}
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-sm font-semibold text-foreground">
-                              {def.label}
-                            </span>
-                            {def.parentModule && (
-                              <Badge variant="brand">
-                                {def.parentModule}
-                              </Badge>
-                            )}
+                FEATURE_CATEGORIES.map((category) => {
+                  const CategoryIcon = category.icon;
+                  const parentEnabled =
+                    !category.parentModule ||
+                    (orgFeatureMap.get(category.parentModule) ?? false);
+                  const items = category.keys
+                    .map((k) => FEATURE_CATALOG[k])
+                    .filter(Boolean);
+                  const enabledCount = items.filter(
+                    (def) =>
+                      (orgFeatureMap.get(def.key) ?? false) &&
+                      (!def.parentModule || (orgFeatureMap.get(def.parentModule) ?? false))
+                  ).length;
+
+                  return (
+                    <section key={category.id} className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
+                            <CategoryIcon className="size-3.5" />
                           </div>
-                          <p className="text-xs text-muted-foreground leading-snug">
-                            {def.description}
-                          </p>
-                          <code className="block text-xs font-mono text-muted-foreground">
-                            {def.key}
-                          </code>
+                          <div>
+                            <h3 className="text-sm font-semibold text-foreground leading-none">
+                              {category.title}
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {category.description}
+                            </p>
+                          </div>
                         </div>
-                        <Switch
-                          checked={enabled && parentOk}
-                          aria-label={`Toggle ${def.label} for ${activeOrg.name}`}
-                          disabled={
-                            !orgFeaturesData?.migrated ||
-                            !parentOk ||
-                            orgFeatureMutation.isPending
-                          }
-                          onCheckedChange={(checked) => {
-                            orgFeatureMutation.mutate({
-                              organizationId: activeOrg.id,
-                              featureKey: key,
-                              enabled: checked,
-                            });
-                          }}
-                        />
+
+                        <div className="flex items-center gap-1.5">
+                          {category.parentModule && !parentEnabled && (
+                            <Badge variant="warning">
+                              Requires {category.parentModule}
+                            </Badge>
+                          )}
+                          <Badge variant="secondary" className="font-mono tabular-nums">
+                            {enabledCount} / {items.length} enabled
+                          </Badge>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {items.map((def) => {
+                          const enabled = orgFeatureMap.get(def.key) ?? false;
+                          const parentOk =
+                            !def.parentModule ||
+                            (orgFeatureMap.get(def.parentModule) ?? false);
+                          const isActive = enabled && parentOk;
+
+                          return (
+                            <div
+                              key={def.key}
+                              className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                                isActive
+                                  ? "border-brand-border/75 bg-surface-tinted/50"
+                                  : !parentOk
+                                    ? "border-border/60 bg-surface-sunken/50 opacity-75"
+                                    : "border-border bg-card hover:border-brand-border/40"
+                              }`}
+                            >
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {def.label}
+                                  </span>
+                                  {def.parentModule && (
+                                    <Badge variant={parentOk ? "brand" : "outline"}>
+                                      {def.parentModule}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground leading-snug">
+                                  {def.description}
+                                </p>
+                                <code className="block text-xs font-mono text-muted-foreground">
+                                  {def.key}
+                                </code>
+                              </div>
+                              <Switch
+                                checked={isActive}
+                                aria-label={`Toggle ${def.label} for ${activeOrg.name}`}
+                                disabled={
+                                  !orgFeaturesData?.migrated ||
+                                  !parentOk ||
+                                  orgFeatureMutation.isPending
+                                }
+                                onCheckedChange={(checked) => {
+                                  orgFeatureMutation.mutate({
+                                    organizationId: activeOrg.id,
+                                    featureKey: def.key,
+                                    enabled: checked,
+                                  });
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })
               )}
             </CardContent>
           </Card>

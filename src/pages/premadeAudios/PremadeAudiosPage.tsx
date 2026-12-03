@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS } from "@/core/access/registry";
-import { usePremadeAudios } from "@/features/premadeAudios/hooks/usePremadeAudios";
+import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
+import {
+  usePremadeAudios,
+  type PremadeAudioScopeFilter,
+} from "@/features/premadeAudios/hooks/usePremadeAudios";
 import { PremadeAudiosTable } from "./components/PremadeAudiosTable";
 import { PremadeAudioStudioDialog } from "./components/PremadeAudioStudioDialog";
 import { DeletePremadeAudioDialog } from "./components/DeletePremadeAudioDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { SearchInput } from "@/components/common/SearchInput";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
@@ -18,11 +23,59 @@ import {
   type IExportAudioItem,
 } from "@/shared/utils/audioExport";
 import { slugifyText } from "@/features/premadeAudios/services/premadeAudioService";
-import { Volume2, RefreshCw, Sparkles, Download } from "lucide-react";
+import {
+  Volume2,
+  RefreshCw,
+  Sparkles,
+  Download,
+  Globe,
+  Building2,
+  Layers,
+} from "lucide-react";
 
 export function PremadeAudiosPage() {
-  const { can } = useAccess();
+  const { user, can, isSuperAdmin } = useAccess();
+  const { selectedOrganization } = useOrganizationStore();
   const canViewPremade = can(PERMISSIONS.PREMADE_AUDIOS_VIEW);
+  const canManagePremade = can(PERMISSIONS.PREMADE_AUDIOS_MANAGE);
+
+  const activeOrgId = useMemo(() => {
+    if (isSuperAdmin) {
+      return selectedOrganization?.id ?? null;
+    }
+    return user?.organization_id || user?.organization?.id || null;
+  }, [isSuperAdmin, selectedOrganization?.id, user?.organization_id, user?.organization?.id]);
+
+  const activeOrgName = useMemo(() => {
+    if (isSuperAdmin) {
+      return selectedOrganization?.name || "All Organizations";
+    }
+    return user?.organization?.name || "Organization";
+  }, [isSuperAdmin, selectedOrganization?.name, user?.organization?.name]);
+
+  const [prevSelectedOrgId, setPrevSelectedOrgId] = useState<string | null>(
+    selectedOrganization?.id ?? null
+  );
+  const [scopeTab, setScopeTab] = useState<PremadeAudioScopeFilter>(() => {
+    if (isSuperAdmin) {
+      return selectedOrganization?.id ? "org" : "global";
+    }
+    return "org";
+  });
+
+  // Sync active scope tab when Master switches GlobalOrgSelector
+  if (isSuperAdmin && (selectedOrganization?.id ?? null) !== prevSelectedOrgId) {
+    setPrevSelectedOrgId(selectedOrganization?.id ?? null);
+    setScopeTab(selectedOrganization?.id ? "org" : "global");
+  }
+
+  const targetCreateOrgId = useMemo(() => {
+    if (!isSuperAdmin) return activeOrgId;
+    if (scopeTab === "global") return null;
+    return activeOrgId;
+  }, [isSuperAdmin, activeOrgId, scopeTab]);
+
+  const targetScopeLabel = targetCreateOrgId ? activeOrgName : "Global (Master)";
 
   const {
     filteredAudios,
@@ -36,7 +89,12 @@ export function PremadeAudiosPage() {
     handleUpdate,
     handleDelete,
     refetch,
-  } = usePremadeAudios();
+  } = usePremadeAudios({
+    organizationId: activeOrgId,
+    scope: scopeTab,
+    includeOrganization: true,
+    skip: !canViewPremade,
+  });
 
   const [isStudioOpen, setIsStudioOpen] = useState(false);
   const [editingAudio, setEditingAudio] = useState<IPremadeAudio | null>(null);
@@ -48,9 +106,19 @@ export function PremadeAudiosPage() {
   // Access check via Central Registry
   if (!canViewPremade) {
     return (
-      <AccessRestrictedState description="The Premade Audios repository is strictly reserved for Navitronix Super Administrators (Master). You do not have permission to view or manage global audio assets." />
+      <AccessRestrictedState description="You do not have permission or the Premade Audios feature enabled for your organization to view or manage premade audio assets." />
     );
   }
+
+  const canManageRow = (audio: IPremadeAudio): boolean => {
+    if (isSuperAdmin) return true;
+    if (!canManagePremade) return false;
+    return Boolean(activeOrgId && audio.organization_id === activeOrgId);
+  };
+
+  const canCreateInCurrentView =
+    isSuperAdmin ||
+    (canManagePremade && scopeTab === "org" && Boolean(activeOrgId));
 
   const handleRefresh = async () => {
     try {
@@ -91,6 +159,8 @@ export function PremadeAudiosPage() {
       await handleUpload(payload.file, payload.referenceText, {
         announcementText: payload.announcementText,
         ...payload.metadata,
+        createdBy: user?.id,
+        organizationId: targetCreateOrgId,
       });
     }
   };
@@ -133,9 +203,11 @@ export function PremadeAudiosPage() {
       );
 
       notify.success(`Exported ${result.count} premade audio files to ${result.zipName}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[PremadeAudiosPage] Export error:", err);
-      notify.error(err.message || "Failed to export premade audios.");
+      const message =
+        err instanceof Error ? err.message : "Failed to export premade audios.";
+      notify.error(message);
     } finally {
       setIsExporting(false);
       setExportProgress("");
@@ -148,8 +220,12 @@ export function PremadeAudiosPage() {
         title="Premade Audios"
         icon={<Volume2 />}
         count={filteredAudios.length}
-        badge={<Badge variant="brand">Audio Inventory</Badge>}
-        description="Centralized public address repository. Generate on-demand speech audio with Edge-TTS, upload master audio files, and manage transit announcements."
+        badge={
+          <Badge variant="brand">
+            {targetCreateOrgId ? activeOrgName : "Global Inventory"}
+          </Badge>
+        }
+        description="Global and organization public address repository. Generate on-demand speech audio with Edge-TTS, upload custom audio files, and manage announcements."
         actions={
           <>
             <Button
@@ -187,28 +263,75 @@ export function PremadeAudiosPage() {
               <span>Refresh</span>
             </Button>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setEditingAudio(null);
-                setIsStudioOpen(true);
-              }}
-            >
-              <Sparkles data-icon="inline-start" />
-              <span>Generate / Upload Audio</span>
-            </Button>
+            {canCreateInCurrentView && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingAudio(null);
+                  setIsStudioOpen(true);
+                }}
+              >
+                <Sparkles data-icon="inline-start" />
+                <span>Generate / Upload Audio</span>
+              </Button>
+            )}
           </>
         }
       />
 
-      {/* Action Toolbar */}
+      {/* Action Toolbar & Scope Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs
+          value={scopeTab}
+          onValueChange={(val) => {
+            if (val === "all" || val === "global" || val === "org") {
+              setScopeTab(val);
+            }
+          }}
+        >
+          <TabsList>
+            {isSuperAdmin ? (
+              <>
+                <TabsTrigger value="global" className="gap-1.5">
+                  <Globe className="size-3.5" />
+                  <span>Global (Master)</span>
+                </TabsTrigger>
+                {activeOrgId && (
+                  <TabsTrigger value="org" className="gap-1.5">
+                    <Building2 className="size-3.5" />
+                    <span className="max-w-[160px] truncate">{activeOrgName}</span>
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="all" className="gap-1.5">
+                  <Layers className="size-3.5" />
+                  <span>All</span>
+                </TabsTrigger>
+              </>
+            ) : (
+              <>
+                <TabsTrigger value="org" className="gap-1.5">
+                  <Building2 className="size-3.5" />
+                  <span className="max-w-[180px] truncate">{activeOrgName}</span>
+                </TabsTrigger>
+                <TabsTrigger value="global" className="gap-1.5">
+                  <Globe className="size-3.5" />
+                  <span>Global Library</span>
+                </TabsTrigger>
+                <TabsTrigger value="all" className="gap-1.5">
+                  <Layers className="size-3.5" />
+                  <span>All</span>
+                </TabsTrigger>
+              </>
+            )}
+          </TabsList>
+        </Tabs>
+
         <SearchInput
-          containerClassName="max-w-md"
+          containerClassName="max-w-md w-full"
           value={searchTerm}
           onChange={setSearchTerm}
-          placeholder="Search by announcement text, filename, or language..."
+          placeholder="Search by announcement text, filename, language, or org..."
         />
       </div>
 
@@ -218,11 +341,16 @@ export function PremadeAudiosPage() {
         isLoading={isLoading}
         playingAudioUrl={playingAudioUrl}
         onPlayAudio={playAudio}
+        canManageAudio={canManageRow}
         onEdit={(audio) => {
+          if (!canManageRow(audio)) return;
           setEditingAudio(audio);
           setIsStudioOpen(true);
         }}
-        onDelete={(audio) => setDeletingAudio(audio)}
+        onDelete={(audio) => {
+          if (!canManageRow(audio)) return;
+          setDeletingAudio(audio);
+        }}
       />
 
       {/* Audio Studio Dialog */}
@@ -233,6 +361,8 @@ export function PremadeAudiosPage() {
           if (!open) setEditingAudio(null);
         }}
         audio={editingAudio}
+        organizationId={targetCreateOrgId}
+        scopeLabel={targetScopeLabel}
         onSave={handleSaveAudio}
       />
 

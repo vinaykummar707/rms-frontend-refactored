@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   slugifyText,
+  buildPremadeStoragePath,
   uploadPremadeAudioFile,
   generateAndUploadPremadeAudio,
   generatePremadeAudioFile,
@@ -47,5 +48,13 @@ describe("Premade Audio Service & Helpers", () => {
     expect(resolveVoice("hi-IN", "male")).toBe("hi-IN-MadhurNeural");
     expect(resolveVoice("kn-IN", "female")).toBe("kn-IN-SapnaNeural");
     expect(resolveVoice("kn-IN", "male")).toBe("kn-IN-GaganNeural");
+  });
+
+  it("should separate global vs organization storage paths", () => {
+    const globalPath = buildPremadeStoragePath("door-closing", "mp3", null);
+    const orgPath = buildPremadeStoragePath("door-closing", "mp3", "org-123");
+
+    expect(globalPath).toMatch(/^premade\/global\/\d+-door-closing\.mp3$/);
+    expect(orgPath).toMatch(/^premade\/org-org-123\/\d+-door-closing\.mp3$/);
   });
 });

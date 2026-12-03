@@ -45,11 +45,54 @@ import {
   CheckCircle2,
   Database,
   Globe,
+  LayoutDashboard,
   Pencil,
+  Route as RouteIcon,
   Save,
+  Settings,
   ShieldAlert,
+  Users,
+  Volume2,
   Wrench,
 } from "lucide-react";
+
+const MAINTENANCE_CATEGORIES: Array<{
+  id: string;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    id: "overview",
+    title: "Overview & Portals",
+    description: "Dashboards, tenant portals, and standalone customer views.",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "operations",
+    title: "Operations & Transit",
+    description: "Regions, depots, bus registry, stops, routes, and route studio.",
+    icon: RouteIcon,
+  },
+  {
+    id: "audio",
+    title: "Audio Studio",
+    description: "Premade audio library and waypoint stage announcement clips.",
+    icon: Volume2,
+  },
+  {
+    id: "administration",
+    title: "Administration",
+    description: "Staff user account and role provisioning.",
+    icon: Users,
+  },
+  {
+    id: "system",
+    title: "System & Settings",
+    description: "Access registry, font configuration, settings, and utilities.",
+    icon: Settings,
+  },
+];
 
 type PageStatusFilter = "all" | "maintenance" | "live";
 
@@ -525,140 +568,178 @@ export function MaintenanceControlPanel() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {filteredTargets.map((target) => {
-                const record = map[target.key];
-                const enabled = Boolean(record?.is_enabled);
-                const isEditing = editingPageKey === target.key;
+            <div className="space-y-6">
+              {MAINTENANCE_CATEGORIES.map((category) => {
+                const items = filteredTargets.filter(
+                  (t) => t.group === category.id
+                );
+                if (items.length === 0) return null;
+
+                const CategoryIcon = category.icon;
+                const maintCount = items.filter((t) =>
+                  Boolean(map[t.key]?.is_enabled)
+                ).length;
 
                 return (
-                  <div
-                    key={target.key}
-                    className={cn(
-                      "flex flex-col gap-3 rounded-xl border p-3.5 transition-colors",
-                      enabled
-                        ? "border-warning/45 bg-warning-subtle/35"
-                        : "border-border bg-card hover:border-brand-border/60"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-semibold text-foreground">
-                            {target.label}
-                          </span>
-                          <Badge variant={enabled ? "warning" : "success"}>
-                            {enabled ? "Maintenance" : "Live"}
-                          </Badge>
-                          <Badge variant="secondary" className="uppercase">
-                            {target.group}
-                          </Badge>
+                  <section key={category.id} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
+                          <CategoryIcon className="size-3.5" />
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {target.description}
-                        </p>
-                        <code className="inline-block rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-foreground">
-                          {target.path}
-                        </code>
+                        <div>
+                          <h3 className="text-sm font-semibold text-foreground leading-none">
+                            {category.title}
+                          </h3>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {category.description}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          variant={isEditing ? "soft" : "ghost"}
-                          size="icon-xs"
-                          disabled={!migrated}
-                          onClick={() => handleOpenPageEditor(target, record)}
-                          aria-label={`Customize notice for ${target.label}`}
-                          title="Customize maintenance message & ETA"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Switch
-                          checked={enabled}
-                          disabled={!migrated || upsertMutation.isPending}
-                          aria-label={`Toggle maintenance mode for ${target.label}`}
-                          onCheckedChange={(checked) =>
-                            handleTogglePage(target, record, checked)
-                          }
-                          className="data-checked:bg-warning"
-                        />
-                      </div>
+                      <Badge
+                        variant={maintCount > 0 ? "warning" : "secondary"}
+                        className="font-mono tabular-nums"
+                      >
+                        {maintCount} / {items.length} in maintenance
+                      </Badge>
                     </div>
 
-                    {isEditing && (
-                      <div className="space-y-2.5 border-t border-border/60 pt-3">
-                        <Field>
-                          <FieldLabel htmlFor={`page-title-${target.key}`}>
-                            Custom Heading
-                          </FieldLabel>
-                          <Input
-                            id={`page-title-${target.key}`}
-                            value={pageDraft.title}
-                            placeholder={`${target.label} is Temporarily Under Maintenance`}
-                            onChange={(e) =>
-                              setPageDraft((prev) => ({
-                                ...prev,
-                                title: e.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor={`page-msg-${target.key}`}>
-                            Custom Notice Message
-                          </FieldLabel>
-                          <Textarea
-                            id={`page-msg-${target.key}`}
-                            rows={2}
-                            value={pageDraft.message}
-                            placeholder={`The ${target.label} module is temporarily paused while updates are applied.`}
-                            onChange={(e) =>
-                              setPageDraft((prev) => ({
-                                ...prev,
-                                message: e.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor={`page-eta-${target.key}`}>
-                            Estimated End Time (Optional)
-                          </FieldLabel>
-                          <Input
-                            id={`page-eta-${target.key}`}
-                            type="datetime-local"
-                            value={pageDraft.eta}
-                            onChange={(e) =>
-                              setPageDraft((prev) => ({
-                                ...prev,
-                                eta: e.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="xs"
-                            onClick={() => setEditingPageKey(null)}
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      {items.map((target) => {
+                        const record = map[target.key];
+                        const enabled = Boolean(record?.is_enabled);
+                        const isEditing = editingPageKey === target.key;
+
+                        return (
+                          <div
+                            key={target.key}
+                            className={cn(
+                              "flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                              enabled
+                                ? "border-warning/50 bg-warning-subtle/35"
+                                : "border-border bg-card hover:border-brand-border/40"
+                            )}
                           >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            size="xs"
-                            disabled={upsertMutation.isPending}
-                            onClick={() => handleSavePageNotice(target, record)}
-                          >
-                            <Save data-icon="inline-start" />
-                            Save Notice
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {target.label}
+                                  </span>
+                                  <Badge variant={enabled ? "warning" : "success"}>
+                                    {enabled ? "Maintenance" : "Live"}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground leading-snug">
+                                  {target.description}
+                                </p>
+                                <code className="inline-block rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                                  {target.path}
+                                </code>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant={isEditing ? "soft" : "ghost"}
+                                  size="icon-xs"
+                                  disabled={!migrated}
+                                  onClick={() => handleOpenPageEditor(target, record)}
+                                  aria-label={`Customize notice for ${target.label}`}
+                                  title="Customize maintenance message & ETA"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <Switch
+                                  checked={enabled}
+                                  disabled={!migrated || upsertMutation.isPending}
+                                  aria-label={`Toggle maintenance mode for ${target.label}`}
+                                  onCheckedChange={(checked) =>
+                                    handleTogglePage(target, record, checked)
+                                  }
+                                  className="data-checked:bg-warning"
+                                />
+                              </div>
+                            </div>
+
+                            {isEditing && (
+                              <div className="space-y-2.5 border-t border-border/60 pt-3">
+                                <Field>
+                                  <FieldLabel htmlFor={`page-title-${target.key}`}>
+                                    Custom Heading
+                                  </FieldLabel>
+                                  <Input
+                                    id={`page-title-${target.key}`}
+                                    value={pageDraft.title}
+                                    placeholder={`${target.label} is Temporarily Under Maintenance`}
+                                    onChange={(e) =>
+                                      setPageDraft((prev) => ({
+                                        ...prev,
+                                        title: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                                <Field>
+                                  <FieldLabel htmlFor={`page-msg-${target.key}`}>
+                                    Custom Notice Message
+                                  </FieldLabel>
+                                  <Textarea
+                                    id={`page-msg-${target.key}`}
+                                    rows={2}
+                                    value={pageDraft.message}
+                                    placeholder={`The ${target.label} module is temporarily paused while updates are applied.`}
+                                    onChange={(e) =>
+                                      setPageDraft((prev) => ({
+                                        ...prev,
+                                        message: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                                <Field>
+                                  <FieldLabel htmlFor={`page-eta-${target.key}`}>
+                                    Estimated End Time (Optional)
+                                  </FieldLabel>
+                                  <Input
+                                    id={`page-eta-${target.key}`}
+                                    type="datetime-local"
+                                    value={pageDraft.eta}
+                                    onChange={(e) =>
+                                      setPageDraft((prev) => ({
+                                        ...prev,
+                                        eta: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="xs"
+                                    onClick={() => setEditingPageKey(null)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    disabled={upsertMutation.isPending}
+                                    onClick={() => handleSavePageNotice(target, record)}
+                                  >
+                                    <Save data-icon="inline-start" />
+                                    Save Notice
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
                 );
               })}
             </div>

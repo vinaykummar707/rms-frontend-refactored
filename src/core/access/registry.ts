@@ -55,6 +55,7 @@ export const FEATURES = {
   WIFI_TRANSFER: "wifi_transfer",
   TTS_STUDIO: "tts_studio",
   STOP_SIMULATOR: "stop_simulator",
+  PREMADE_AUDIOS: "premade_audios",
   FONT_CONFIGURATION: "font_configuration",
 } as const satisfies Record<string, FeatureKey>;
 
@@ -122,6 +123,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: true,
     defaultForRegular: false,
     description: "In-bus stop announcement simulator inside Internal Board editor",
+  },
+  premade_audios: {
+    key: "premade_audios",
+    label: "Premade Audios",
+    parentModule: "PAS",
+    defaultForOrg: true,
+    defaultForRegular: false,
+    description: "Organization & global premade announcement audio library and route picker",
   },
   font_configuration: {
     key: "font_configuration",
@@ -362,9 +371,12 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
     label: "View Premade Audios",
     requiredModules: ["PAS"],
     moduleMatchMode: "any",
-    requiredFeatures: [],
-    description: "Access global premade audios inventory page",
-    defaultRoles: { master: "global" },
+    requiredFeatures: ["premade_audios"],
+    description: "Access global and organization premade audios inventory page",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+    },
   },
   "premade_audios.manage": {
     key: "premade_audios.manage",
@@ -372,9 +384,12 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
     label: "Manage Premade Audios",
     requiredModules: ["PAS"],
     moduleMatchMode: "any",
-    requiredFeatures: [],
-    description: "Create, edit, and delete global premade audios",
-    defaultRoles: { master: "global" },
+    requiredFeatures: ["premade_audios"],
+    description: "Create, edit, and delete premade audios within assigned scope",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+    },
   },
   "stage_audios.view": {
     key: "stage_audios.view",
@@ -592,16 +607,16 @@ export const ASSIGNABLE_ROLES_BY_ACTOR: Record<
  * Single Navigation Registry driving both AppSidebar and AppRouter protected routes.
  */
 export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
-  {
-    id: "dashboard",
-    group: "overview",
-    title: "Dashboard",
-    path: "dashboard",
-    fullPath: ROUTES.DASHBOARD,
-    permission: PERMISSIONS.DASHBOARD_VIEW,
-    showInSidebar: true,
-    description: "Global or Tenant analytics & live telemetry",
-  },
+  // {
+  //   id: "dashboard",
+  //   group: "overview",
+  //   title: "Dashboard",
+  //   path: "dashboard",
+  //   fullPath: ROUTES.DASHBOARD,
+  //   permission: PERMISSIONS.DASHBOARD_VIEW,
+  //   showInSidebar: true,
+  //   description: "Global or Tenant analytics & live telemetry",
+  // },
   {
     id: "organizations",
     group: "overview",
@@ -672,16 +687,16 @@ export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
     showInSidebar: true,
     description: "Bus transit routes & LED display assignment",
   },
-  {
-    id: "route-configuration",
-    group: "operations",
-    title: "Route Configuration",
-    path: "route-configuration",
-    fullPath: ROUTES.ROUTE_CONFIGURATION,
-    permission: PERMISSIONS.ROUTE_CONFIGURATION_VIEW,
-    showInSidebar: true,
-    description: "Configure route stops & PAS announcements",
-  },
+  // {
+  //   id: "route-configuration",
+  //   group: "operations",
+  //   title: "Route Configuration",
+  //   path: "route-configuration",
+  //   fullPath: ROUTES.ROUTE_CONFIGURATION,
+  //   permission: PERMISSIONS.ROUTE_CONFIGURATION_VIEW,
+  //   showInSidebar: true,
+  //   description: "Configure route stops & PAS announcements",
+  // },
   {
     id: "stops",
     group: "operations",
@@ -700,7 +715,7 @@ export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
     fullPath: ROUTES.PREMADE_AUDIOS,
     permission: PERMISSIONS.PREMADE_AUDIOS_VIEW,
     showInSidebar: true,
-    description: "Global pre-recorded and Edge-TTS generated audio clips for PIS & PAS",
+    description: "Global and organization pre-recorded and Edge-TTS audio clips for PIS & PAS",
   },
   {
     id: "stage-audios",

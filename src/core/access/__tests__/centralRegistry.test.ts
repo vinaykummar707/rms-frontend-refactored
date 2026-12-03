@@ -255,4 +255,59 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(evaluatePermission(regularUser, PERMISSIONS.BUSES_VIEW)).toBe(false);
     expect(evaluatePermission(noModulesOrgAdmin, PERMISSIONS.BUSES_VIEW)).toBe(false);
   });
+
+  it("gates organization and master Premade Audios access via PAS module and premade_audios feature toggle", () => {
+    const master = makeUser("master", { organization: null, organization_id: null });
+    const orgAdminPasOn = makeUser("organization_admin", {
+      organization: makeOrg({ PIS: true, PAS: true }),
+    });
+    const orgAdminPasOff = makeUser("organization_admin", {
+      organization: makeOrg({ PIS: true, PAS: false }),
+    });
+    const depotAdmin = makeUser("depot_admin", {
+      organization: makeOrg({ PIS: true, PAS: true }),
+    });
+    const regularUser = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+    });
+
+    expect(evaluatePermission(master, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(true);
+    expect(evaluatePermission(master, PERMISSIONS.PREMADE_AUDIOS_MANAGE)).toBe(true);
+    expect(evaluatePermission(orgAdminPasOn, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(true);
+    expect(evaluatePermission(orgAdminPasOn, PERMISSIONS.PREMADE_AUDIOS_MANAGE)).toBe(true);
+    expect(evaluatePermission(orgAdminPasOff, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(false);
+    expect(evaluatePermission(depotAdmin, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(false);
+    expect(evaluatePermission(regularUser, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(false);
+
+    const toggledOffProfile: AccessProfile = {
+      user_record_id: orgAdminPasOn.id,
+      role_id: orgAdminPasOn.role_id,
+      role_name: "organization_admin",
+      customer_tier: "stu",
+      default_route: "/home/dashboard",
+      hierarchy_rank: 80,
+      permissions: {
+        "premade_audios.view": { enabled: true, scope: "org" },
+        "premade_audios.manage": { enabled: true, scope: "org" },
+      },
+      org_features: {
+        PAS: true,
+        premade_audios: false,
+      },
+      effective_features: {
+        PAS: true,
+        premade_audios: false,
+      },
+    };
+
+    expect(evaluatePermission(orgAdminPasOn, PERMISSIONS.PREMADE_AUDIOS_VIEW, toggledOffProfile)).toBe(
+      false
+    );
+    expect(resolveFeatureEnabled(orgAdminPasOn, FEATURES.PREMADE_AUDIOS, toggledOffProfile)).toBe(
+      false
+    );
+    expect(evaluatePermission(master, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(true);
+  });
 });

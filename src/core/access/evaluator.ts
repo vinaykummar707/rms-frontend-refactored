@@ -157,7 +157,11 @@ export function resolveFeatureEnabled(
       // Derived sub-features fallback to parent module when not explicitly stored in legacy columns
       if (feature === "wifi_transfer") {
         orgAllowed = resolveFeatureEnabled(user, "PIS", null);
-      } else if (feature === "tts_studio" || feature === "stop_simulator") {
+      } else if (
+        feature === "tts_studio" ||
+        feature === "stop_simulator" ||
+        feature === "premade_audios"
+      ) {
         orgAllowed = resolveFeatureEnabled(user, "PAS", null);
       } else if (catalogDef) {
         orgAllowed = catalogDef.defaultForOrg;
@@ -179,7 +183,11 @@ export function resolveFeatureEnabled(
   // Fallback when STU org relation is absent (e.g., unit test fixtures)
   if (userFlag !== undefined) return userFlag;
   if (feature === "wifi_transfer") return resolveFeatureEnabled(user, "PIS", null);
-  if (feature === "tts_studio" || feature === "stop_simulator") {
+  if (
+    feature === "tts_studio" ||
+    feature === "stop_simulator" ||
+    feature === "premade_audios"
+  ) {
     return resolveFeatureEnabled(user, "PAS", null);
   }
   return catalogDef?.defaultForOrg ?? false;

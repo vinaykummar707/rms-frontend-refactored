@@ -121,16 +121,16 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(evaluatePermission(orgAdminWithStaleUserFlag, PERMISSIONS.DASHBOARD_VIEW)).toBe(true);
     expect(evaluatePermission(orgAdminWithStaleUserFlag, PERMISSIONS.STOPS_VIEW)).toBe(true);
 
-    // User override can further restrict a module enabled on the org
+    // STU users inherit modules directly from their organization (even if user.PAS is stale/false)
     const orgWithAll = makeOrg({ PIS: true, PAS: true, ITMS: true, v1_routes: true, v2_routes: true });
-    const restrictedRegionAdmin = makeUser("region_admin", {
+    const inheritedRegionAdmin = makeUser("region_admin", {
       PIS: true,
       PAS: false,
       organization: orgWithAll,
     });
-    expect(resolveFeatureEnabled(restrictedRegionAdmin, "PIS")).toBe(true);
-    expect(resolveFeatureEnabled(restrictedRegionAdmin, "PAS")).toBe(false);
-    expect(evaluatePermission(restrictedRegionAdmin, PERMISSIONS.STOPS_AUDIO)).toBe(false);
+    expect(resolveFeatureEnabled(inheritedRegionAdmin, "PIS")).toBe(true);
+    expect(resolveFeatureEnabled(inheritedRegionAdmin, "PAS")).toBe(true);
+    expect(evaluatePermission(inheritedRegionAdmin, PERMISSIONS.STOPS_AUDIO)).toBe(true);
   });
 
   it("uses hydrated Supabase AccessProfile permissions and scopes when present", () => {
@@ -309,5 +309,68 @@ describe("App Access Central Registry & Evaluator", () => {
       false
     );
     expect(evaluatePermission(master, PERMISSIONS.PREMADE_AUDIOS_VIEW)).toBe(true);
+  });
+
+  it("shows expected sidebar navigation items when PIS, PAS, or ITMS modules are enabled on an organization", () => {
+    const orgAdmin = makeUser("organization_admin", {
+      // Simulate legacy users."PAS" = false column default on org_admin user
+      PIS: true,
+      PAS: false,
+      ITMS: false,
+    });
+
+    const makeOrgAdminProfile = (features: Record<string, boolean>): AccessProfile => ({
+      user_record_id: orgAdmin.id,
+      role_id: orgAdmin.role_id,
+      role_name: "organization_admin",
+      customer_tier: "stu",
+      default_route: "/home/dashboard",
+      hierarchy_rank: 80,
+      permissions: {
+        "dashboard.view": { enabled: true, scope: "org" },
+        "regions.view": { enabled: true, scope: "org" },
+        "depots.view": { enabled: true, scope: "org" },
+        "buses.view": { enabled: true, scope: "org" },
+        "routes.view": { enabled: true, scope: "org" },
+        "route_configuration.view": { enabled: true, scope: "org" },
+        "stops.view": { enabled: true, scope: "org" },
+        "premade_audios.view": { enabled: true, scope: "org" },
+        "users.view": { enabled: true, scope: "org" },
+      },
+      org_features: features,
+      effective_features: features,
+    });
+
+    const getSidebarIds = (profile: AccessProfile) =>
+      APP_NAVIGATION_REGISTRY.filter(
+        (item) => item.showInSidebar && evaluatePermission(orgAdmin, item.permission, profile)
+      ).map((item) => item.id);
+
+    // 1. PIS only: stops & premade-audios hidden
+    const pisOnlyIds = getSidebarIds(
+      makeOrgAdminProfile({ PIS: true, PAS: false, ITMS: false, premade_audios: false })
+    );
+    expect(pisOnlyIds).toEqual(
+      expect.arrayContaining(["dashboard", "regions", "depots", "buses", "routes", "users"])
+    );
+    expect(pisOnlyIds).not.toContain("stops");
+    expect(pisOnlyIds).not.toContain("premade-audios");
+    expect(pisOnlyIds).not.toContain("stage-audios");
+
+    // 2. PAS enabled (+ premade_audios): stops & premade-audios visible
+    const pasEnabledIds = getSidebarIds(
+      makeOrgAdminProfile({ PIS: true, PAS: true, ITMS: false, premade_audios: true })
+    );
+    expect(pasEnabledIds).toEqual(
+      expect.arrayContaining(["stops", "premade-audios"])
+    );
+    expect(pasEnabledIds).not.toContain("stage-audios");
+
+    // 3. ITMS only: stops visible, premade-audios hidden (requires PAS)
+    const itmsOnlyIds = getSidebarIds(
+      makeOrgAdminProfile({ PIS: false, PAS: false, ITMS: true, premade_audios: false })
+    );
+    expect(itmsOnlyIds).toEqual(expect.arrayContaining(["stops"]));
+    expect(itmsOnlyIds).not.toContain("premade-audios");
   });
 });

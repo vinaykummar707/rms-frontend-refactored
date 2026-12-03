@@ -256,6 +256,31 @@ export const THEME_REGISTRY: readonly ThemeDefinition[] = [
       border: "#C7D6F1",
     },
   },
+  {
+    id: "mtn-south-africa",
+    name: "MTN South Africa",
+    shortName: "MTN ZA",
+    description:
+      "Signature MTN South Africa sunshine yellow primaries, deep charcoal navigation, and crisp high-contrast surfaces.",
+    mode: "light",
+    category: "Expressive",
+    collection: "Expressive",
+    density: "balanced",
+    radiusLabel: "8px",
+    elevationLabel: "Moderate",
+    typographyLabel: "Bold",
+    characteristics: ["MTN Yellow #FFCC00", "Charcoal Rail", "High Contrast"],
+    tags: ["mtn", "south africa", "yellow", "gold", "charcoal", "telecom", "light"],
+    preview: {
+      background: "#FAF8F2",
+      foreground: "#141414",
+      primary: "#FFCC00",
+      accent: "#FFE566",
+      sidebar: "#141414",
+      card: "#FFFFFF",
+      border: "#E5DFC9",
+    },
+  },
 
   // ─── Natural Collection ─────────────────────────────────────────────────────
   {

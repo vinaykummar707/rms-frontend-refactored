@@ -275,6 +275,9 @@ export async function provisionSTUOrganization(
           data: {
             organization_id: orgId,
             customer_type: "stu",
+            PIS: organization.PIS,
+            PAS: organization.PAS,
+            ITMS: organization.ITMS,
             v1_routes: organization.v1_routes,
             v2_routes: organization.v2_routes,
           },
@@ -298,20 +301,39 @@ export async function provisionSTUOrganization(
 
     // 7. Upsert record into public.users
     if (existingUser) {
-      const { error: userUpdateError } = await supabase
+      const updateAdminPayload = {
+        user_id: authUserId,
+        password: adminUser.password,
+        organization_id: orgId,
+        role_id: orgAdminRoleId,
+        customer_type: "stu",
+        active: true,
+        deleted: false,
+        PIS: organization.PIS,
+        PAS: organization.PAS,
+        ITMS: organization.ITMS,
+        v1_routes: organization.v1_routes,
+        v2_routes: organization.v2_routes,
+      };
+      let { error: userUpdateError } = await supabase
         .from("users")
-        .update({
-          user_id: authUserId,
-          password: adminUser.password,
-          organization_id: orgId,
-          role_id: orgAdminRoleId,
-          customer_type: "stu",
-          active: true,
-          deleted: false,
-          v1_routes: organization.v1_routes,
-          v2_routes: organization.v2_routes,
-        })
+        .update(updateAdminPayload)
         .eq("id", existingUser.id);
+
+      if (
+        userUpdateError &&
+        (userUpdateError.code === "PGRST204" || userUpdateError.code === "42703")
+      ) {
+        const fbPayload = { ...updateAdminPayload } as Record<string, unknown>;
+        delete fbPayload.PIS;
+        delete fbPayload.PAS;
+        delete fbPayload.ITMS;
+        const fbRes = await supabase
+          .from("users")
+          .update(fbPayload)
+          .eq("id", existingUser.id);
+        userUpdateError = fbRes.error;
+      }
 
       if (userUpdateError) {
         throw new Error(
@@ -319,7 +341,7 @@ export async function provisionSTUOrganization(
         );
       }
     } else {
-      const { error: userInsertError } = await supabase.from("users").insert({
+      const insertAdminPayload = {
         email: trimmedAdminEmail,
         user_id: authUserId,
         password: adminUser.password,
@@ -327,9 +349,27 @@ export async function provisionSTUOrganization(
         role_id: orgAdminRoleId,
         customer_type: "stu",
         active: true,
+        PIS: organization.PIS,
+        PAS: organization.PAS,
+        ITMS: organization.ITMS,
         v1_routes: organization.v1_routes,
         v2_routes: organization.v2_routes,
-      });
+      };
+      let { error: userInsertError } = await supabase
+        .from("users")
+        .insert(insertAdminPayload);
+
+      if (
+        userInsertError &&
+        (userInsertError.code === "PGRST204" || userInsertError.code === "42703")
+      ) {
+        const fbPayload = { ...insertAdminPayload } as Record<string, unknown>;
+        delete fbPayload.PIS;
+        delete fbPayload.PAS;
+        delete fbPayload.ITMS;
+        const fbRes = await supabase.from("users").insert(fbPayload);
+        userInsertError = fbRes.error;
+      }
 
       if (userInsertError) {
         throw new Error(

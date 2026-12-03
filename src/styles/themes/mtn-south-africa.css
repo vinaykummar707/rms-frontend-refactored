@@ -1,0 +1,86 @@
+/* Theme 17: MTN South Africa
+ * Category: Expressive | Mode: Light | Density: Balanced | Radius: 8px
+ */
+[data-theme="mtn-south-africa"] {
+    --background: #FAF8F2;
+    --foreground: #141414;
+    --card: #FFFFFF;
+    --card-foreground: #141414;
+    --popover: #FFFFFF;
+    --popover-foreground: #141414;
+
+    --primary: #FFCC00;
+    --primary-foreground: #141414;
+    --secondary: #F3EFE0;
+    --secondary-foreground: #1C1917;
+    --muted: #EFECE2;
+    --muted-foreground: #57534E;
+    --accent: #FFE566;
+    --accent-foreground: #141414;
+    --destructive: #B91C1C;
+    --destructive-foreground: #FFFFFF;
+    --border: #E5DFC9;
+    --input: #D6CEB2;
+    --ring: #D9A700;
+
+    --surface: #FFFDF7;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #F2EDE0;
+    --surface-tinted: #FFF9DC;
+    --surface-brand: #141414;
+    --surface-brand-foreground: #FFCC00;
+    --surface-hover: #FFF2B8;
+    --surface-selected: #FFE680;
+    --surface-selected-foreground: #141414;
+    --surface-overlay: rgba(20, 20, 20, 0.35);
+
+    --brand: #FFCC00;
+    --brand-foreground: #141414;
+    --brand-subtle: #FFF4BF;
+    --brand-subtle-foreground: #1C1917;
+    --brand-emphasis: #E6B800;
+    --brand-emphasis-foreground: #141414;
+    --brand-border: #F2C94C;
+
+    --success: #047857;
+    --success-foreground: #FFFFFF;
+    --success-subtle: #E6F7F0;
+    --success-subtle-foreground: #065F46;
+    --warning: #C2410C;
+    --warning-foreground: #FFFFFF;
+    --warning-subtle: #FFEDD5;
+    --warning-subtle-foreground: #9A3412;
+    --info: #005B82;
+    --info-foreground: #FFFFFF;
+    --info-subtle: #E0F2FE;
+    --info-subtle-foreground: #075985;
+    --destructive-subtle: #FEE2E2;
+    --destructive-subtle-foreground: #991B1B;
+
+    --chart-1: #E6B800;
+    --chart-2: #141414;
+    --chart-3: #005B82;
+    --chart-4: #047857;
+    --chart-5: #C2410C;
+
+    --sidebar: #141414;
+    --sidebar-foreground: #FBF9F1;
+    --sidebar-primary: #FFCC00;
+    --sidebar-primary-foreground: #141414;
+    --sidebar-accent: #262626;
+    --sidebar-accent-foreground: #FFCC00;
+    --sidebar-border: #2E2E2E;
+    --sidebar-ring: #FFCC00;
+
+    --radius: 0.5rem;
+    --page-padding: 1.5rem;
+    --section-gap: 1.375rem;
+    --card-padding: 1rem;
+    --table-cell-y: 0.625rem;
+    --font-weight-heading: 700;
+    --letter-spacing-heading: -0.02em;
+    --transition-fast: 150ms;
+    --shadow-color: rgba(20, 20, 20, 0.1);
+    --shadow-surface: 0 2px 5px -1px rgba(20, 20, 20, 0.08), 0 4px 12px -3px rgba(255, 204, 0, 0.12);
+    --shadow-elevated: 0 6px 16px -3px rgba(20, 20, 20, 0.14), 0 14px 28px -6px rgba(255, 204, 0, 0.16);
+}

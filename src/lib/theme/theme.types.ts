@@ -14,7 +14,8 @@ export type ThemeId =
   | "terracotta-studio"
   | "electric-cobalt"
   | "champagne-luxe"
-  | "midnight-aurora";
+  | "midnight-aurora"
+  | "mtn-south-africa";
 
 export type ThemeMode = "light" | "dark";
 

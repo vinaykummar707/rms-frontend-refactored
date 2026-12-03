@@ -12,7 +12,12 @@ import {
   upsertRolePermission,
   fetchOrganizationFeatures,
   upsertOrganizationFeature,
+  updateOrganizationTheme,
 } from "@/core/access/accessService";
+import { THEME_REGISTRY } from "@/lib/theme/theme.registry";
+import { isValidThemeId } from "@/lib/theme/theme.storage";
+import { getThemeDefinition } from "@/lib/theme/theme.utils";
+import type { ThemeId } from "@/lib/theme/theme.types";
 import { refreshCurrentAccessProfile } from "@/core/auth/authService";
 import { useOrganizations } from "@/features/organizations";
 import { getRoleLabel, normalizeRoleSlug } from "@/config/constants/roles";
@@ -63,6 +68,8 @@ import {
   MapPin,
   Route as RouteIcon,
   Settings,
+  Palette,
+  RotateCcw,
 } from "lucide-react";
 
 const FEATURE_CATEGORIES: Array<{
@@ -241,7 +248,32 @@ export function AccessRegistryPage() {
   });
 
   const orgFeatureMutation = useMutation({
-    mutationFn: upsertOrganizationFeature,
+    mutationFn: async (params: {
+      organizationId: string;
+      featureKey: string;
+      enabled: boolean;
+    }) => {
+      await upsertOrganizationFeature(params);
+
+      // When enabling a parent module (e.g., PAS or PIS), ensure default child features
+      // are also enabled so dependent pages (e.g., Premade Audios, V2 Routes) unlock cleanly.
+      if (params.enabled && (params.featureKey === "PAS" || params.featureKey === "PIS")) {
+        const childDefaults = (Object.keys(FEATURE_CATALOG) as FeatureKey[]).filter(
+          (k) =>
+            FEATURE_CATALOG[k].parentModule === params.featureKey &&
+            FEATURE_CATALOG[k].defaultForOrg
+        );
+        await Promise.all(
+          childDefaults.map((childKey) =>
+            upsertOrganizationFeature({
+              organizationId: params.organizationId,
+              featureKey: childKey,
+              enabled: true,
+            })
+          )
+        );
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["access-registry-org-features", effectiveOrgId],
@@ -252,6 +284,23 @@ export function AccessRegistryPage() {
     },
     onError: (err: any) => {
       notify.error(err?.message || "Failed to update organization feature");
+    },
+  });
+
+  const orgThemeMutation = useMutation({
+    mutationFn: updateOrganizationTheme,
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
+      void refreshCurrentAccessProfile();
+      const label = variables.themeId
+        ? getThemeDefinition(variables.themeId).name
+        : "Platform Default";
+      notify.success(`Organization theme set to ${label}`);
+    },
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error ? err.message : "Failed to update organization theme";
+      notify.error(msg);
     },
   });
 
@@ -684,7 +733,135 @@ export function AccessRegistryPage() {
               {isOrgFeaturesLoading || !activeOrg ? (
                 <Skeleton className="h-40 w-full" />
               ) : (
-                FEATURE_CATEGORIES.map((category) => {
+                <>
+                  {/* Organization Theme & Branding */}
+                  <section className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
+                          <Palette className="size-3.5" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-foreground leading-none">
+                            Organization Theme &amp; Branding
+                          </h3>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Automatically applies this theme whenever a user logs in under {activeOrg.name}.
+                          </p>
+                        </div>
+                      </div>
+
+                      <Badge
+                        variant={
+                          isValidThemeId(activeOrg.default_theme) ? "brand" : "secondary"
+                        }
+                      >
+                        {isValidThemeId(activeOrg.default_theme)
+                          ? getThemeDefinition(activeOrg.default_theme).name
+                          : "Platform Default"}
+                      </Badge>
+                    </div>
+
+                    {(() => {
+                      const assignedThemeId = isValidThemeId(activeOrg.default_theme)
+                        ? activeOrg.default_theme
+                        : null;
+                      const assignedThemeDef = assignedThemeId
+                        ? getThemeDefinition(assignedThemeId)
+                        : null;
+                      const themeItems = [
+                        { value: "__default__", label: "Platform Default (User Choice)" },
+                        ...THEME_REGISTRY.map((t) => ({
+                          value: t.id,
+                          label: `${t.name} (${t.mode})`,
+                        })),
+                      ];
+
+                      return (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-brand-border/75 bg-surface-tinted/50 p-4">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-semibold text-foreground">
+                                {assignedThemeDef
+                                  ? assignedThemeDef.name
+                                  : "Platform Default (User Choice)"}
+                              </span>
+                              {assignedThemeDef && (
+                                <>
+                                  <Badge variant="outline" className="capitalize">
+                                    {assignedThemeDef.mode}
+                                  </Badge>
+                                  <Badge variant="secondary">
+                                    {assignedThemeDef.collection}
+                                  </Badge>
+                                  <Badge variant="secondary" className="capitalize">
+                                    {assignedThemeDef.density}
+                                  </Badge>
+                                </>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-snug">
+                              {assignedThemeDef
+                                ? assignedThemeDef.description
+                                : "No organization-level theme override. Users keep their own selected theme."}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <div className="w-full sm:w-[250px]">
+                              <Select
+                                value={assignedThemeId || "__default__"}
+                                disabled={orgThemeMutation.isPending}
+                                onValueChange={(val) => {
+                                  if (!val) return;
+                                  const nextTheme =
+                                    val === "__default__" ? null : (val as ThemeId);
+                                  orgThemeMutation.mutate({
+                                    organizationId: activeOrg.id,
+                                    themeId: nextTheme,
+                                  });
+                                }}
+                                items={themeItems}
+                              >
+                                <SelectTrigger aria-label={`Select theme for ${activeOrg.name}`}>
+                                  <SelectValue placeholder="Choose theme..." />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-72">
+                                  <SelectGroup>
+                                    {themeItems.map((opt) => (
+                                      <SelectItem key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            {assignedThemeId && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={orgThemeMutation.isPending}
+                                onClick={() =>
+                                  orgThemeMutation.mutate({
+                                    organizationId: activeOrg.id,
+                                    themeId: null,
+                                  })
+                                }
+                              >
+                                <RotateCcw className="size-3.5" data-icon="inline-start" />
+                                <span>Reset</span>
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </section>
+
+                  {FEATURE_CATEGORIES.map((category) => {
                   const CategoryIcon = category.icon;
                   const parentEnabled =
                     !category.parentModule ||
@@ -786,7 +963,8 @@ export function AccessRegistryPage() {
                       </div>
                     </section>
                   );
-                })
+                })}
+                </>
               )}
             </CardContent>
           </Card>

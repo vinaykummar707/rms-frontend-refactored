@@ -21,7 +21,6 @@ import { notify } from "@/core/notifications/notificationService";
 import type { ILoggedUser, IRole } from "@/shared/types/user";
 import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
-import { Checkbox } from "@/components/ui/checkbox";
 import { PasswordViewerCell } from "@/pages/regularCustomers/components/PasswordViewerCell";
 import {
   Card,
@@ -77,14 +76,6 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Radio,
-  Sliders,
-  Volume2,
-  Cpu,
-  KeyRound,
 } from "lucide-react";
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -178,7 +169,6 @@ export function UsersPage() {
 
   // Dialog States
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentStep, setCurrentStep] = useState<number>(1);
   const [editingUser, setEditingUser] = useState<ILoggedUser | null>(null);
   const [deletingUser, setDeletingUser] = useState<ILoggedUser | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
@@ -205,20 +195,7 @@ export function UsersPage() {
   const [formDepotId, setFormDepotId] = useState("");
   const [formDepotError, setFormDepotError] = useState("");
   const [formActive, setFormActive] = useState(true);
-  const [formV1, setFormV1] = useState(false);
-  const [formV2, setFormV2] = useState(false);
-  const [formPIS, setFormPIS] = useState(false);
-  const [formPAS, setFormPAS] = useState(false);
-  const [formITMS, setFormITMS] = useState(false);
-  const [formRouteEngineError, setFormRouteEngineError] = useState("");
-  const [formModuleError, setFormModuleError] = useState("");
-  const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const steps = [
-    { num: 1, title: "Account Details", icon: KeyRound },
-    { num: 2, title: "Transit Modules", icon: Sliders },
-  ];
 
   // Scoped User Query (restricted by users.view scope: global / org / region)
   const userFilters = useMemo(() => {
@@ -359,7 +336,6 @@ export function UsersPage() {
   // Open Create Modal
   const handleOpenCreate = () => {
     setEditingUser(null);
-    setCurrentStep(1);
     setFormEmail("");
     setFormEmailError("");
     setFormPassword("");
@@ -372,20 +348,12 @@ export function UsersPage() {
     setFormDepotId("");
     setFormDepotError("");
     setFormActive(true);
-    setFormV1(false);
-    setFormV2(false);
-    setFormPIS(false);
-    setFormPAS(false);
-    setFormITMS(false);
-    setFormRouteEngineError("");
-    setFormModuleError("");
     setIsFormOpen(true);
   };
 
   // Open Edit Modal
   const handleOpenEdit = (userItem: ILoggedUser) => {
     setEditingUser(userItem);
-    setCurrentStep(1);
     setFormEmail(userItem.email || "");
     setFormEmailError("");
     setFormPassword(userItem.password || "");
@@ -398,16 +366,6 @@ export function UsersPage() {
     setFormDepotId(userItem.depot_id || "");
     setFormDepotError("");
     setFormActive(Boolean(userItem.active));
-    const nextPIS = Boolean((userItem as any).PIS) && orgAllowsPIS;
-    const nextPAS = Boolean((userItem as any).PAS) && orgAllowsPAS;
-    const nextITMS = Boolean((userItem as any).ITMS) && orgAllowsITMS;
-    setFormPIS(nextPIS);
-    setFormPAS(nextPAS);
-    setFormITMS(nextITMS);
-    setFormV1(nextPIS && Boolean(userItem.v1_routes) && orgAllowsV1);
-    setFormV2(nextPIS && Boolean(userItem.v2_routes) && orgAllowsV2);
-    setFormRouteEngineError("");
-    setFormModuleError("");
     setIsFormOpen(true);
   };
 
@@ -422,8 +380,10 @@ export function UsersPage() {
     selectedRoleName === "depot_admin";
   const requiresDepot = selectedRoleName === "depot_admin";
 
-  // Step Navigation
-  const handleNext = async () => {
+  // Form Submit Handler (STU users automatically inherit organization modules)
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
     let hasError = false;
     const trimmedEmail = formEmail.trim();
 
@@ -491,11 +451,10 @@ export function UsersPage() {
 
     if (hasError) return;
 
-    // Check email uniqueness & 1:1 hierarchy uniqueness check
     try {
-      setIsCheckingStep(true);
+      setIsSubmitting(true);
 
-      // 1. Check if user already exists
+      // 1. Check email uniqueness on create
       if (!editingUser) {
         const { data: existingUser } = await supabase
           .from("users")
@@ -505,6 +464,7 @@ export function UsersPage() {
 
         if (existingUser) {
           setFormEmailError("A user with this email address already exists.");
+          setIsSubmitting(false);
           return;
         }
       }
@@ -539,59 +499,15 @@ export function UsersPage() {
         } else if (selectedRoleName === "depot_admin") {
           setFormDepotError(errorMsg);
         }
-
+        setIsSubmitting(false);
         return;
       }
-    } catch (err: any) {
-      console.warn("Step 1 validation check error:", err);
-    } finally {
-      setIsCheckingStep(false);
-    }
 
-    setCurrentStep(2);
-  };
-
-  const handleBack = () => {
-    setFormRouteEngineError("");
-    setFormModuleError("");
-    setCurrentStep(1);
-  };
-
-  // Form Submit Handler
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (currentStep === 1) {
-      await handleNext();
-      return;
-    }
-
-    const trimmedEmail = formEmail.trim();
-
-    // Validation: At least one module must be selected
-    if (!formPIS && !formPAS && !formITMS) {
-      setFormModuleError(
-        "At least one intelligent transit module (PIS, PAS, or ITMS) must be enabled."
-      );
-      return;
-    }
-
-    // Validation: If PIS is enabled, at least 1 route engine (V1 or V2) must be selected
-    if (formPIS && !formV1 && !formV2) {
-      setFormRouteEngineError(
-        "At least one route engine (V1 or V2) must be selected when PIS is enabled."
-      );
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-
-      const clampedPIS = formPIS && orgAllowsPIS;
-      const clampedPAS = formPAS && orgAllowsPAS;
-      const clampedITMS = formITMS && orgAllowsITMS;
-      const clampedV1 = clampedPIS ? formV1 && orgAllowsV1 : false;
-      const clampedV2 = clampedPIS ? formV2 && orgAllowsV2 : false;
+      const clampedPIS = orgAllowsPIS;
+      const clampedPAS = orgAllowsPAS;
+      const clampedITMS = orgAllowsITMS;
+      const clampedV1 = clampedPIS ? orgAllowsV1 : false;
+      const clampedV2 = clampedPIS ? orgAllowsV2 : false;
 
       const payload: Record<string, any> = {
         role_id: toNullableUuid(formRoleId)!,
@@ -647,7 +563,6 @@ export function UsersPage() {
 
       if (existingUser) {
         setFormEmailError("A user with this email address already exists.");
-        setCurrentStep(1);
         setIsSubmitting(false);
         return;
       }
@@ -1162,45 +1077,14 @@ export function UsersPage() {
                 <DialogTitle>{editingUser ? "Edit STU User" : "Add STU User"}</DialogTitle>
                 <DialogDescription>
                   {editingUser
-                    ? "Modify staff credentials, hierarchy terminal, and transit modules."
-                    : `Provision a new staff account under ${activeOrgName}.`}
+                    ? "Modify staff credentials, hierarchy terminal, and active status. Modules are inherited from the organization."
+                    : `Provision a new staff account under ${activeOrgName}. Modules are inherited from the organization.`}
                 </DialogDescription>
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-3">
-              {steps.map((step) => {
-                const Icon = step.icon;
-                const isPassed = step.num < currentStep;
-                const isCurrent = step.num === currentStep;
-                return (
-                  <div
-                    key={step.num}
-                    className={cn(
-                      "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
-                      isCurrent
-                        ? "border-primary font-semibold text-primary"
-                        : isPassed
-                          ? "border-success text-success"
-                          : "border-border text-muted-foreground opacity-70"
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs">
-                      {isPassed ? (
-                        <Check className="size-3.5 stroke-[3]" />
-                      ) : (
-                        <Icon className="size-3.5" />
-                      )}
-                      <span className="font-medium">{step.title}</span>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </DialogHeader>
 
           <form onSubmit={handleFormSubmit} className="space-y-4">
-            {currentStep === 1 && (
               <div className="space-y-4">
                 <Field data-invalid={Boolean(formEmailError) || undefined}>
                   <FieldLabel htmlFor="user-email">Staff Email *</FieldLabel>
@@ -1415,262 +1299,15 @@ export function UsersPage() {
                   />
                 </div>
               </div>
-            )}
 
-            {currentStep === 2 && (
-              <div className="space-y-4">
-                <div>
-                  <span className="block text-sm font-semibold text-foreground">
-                    Intelligent Transit Modules
-                  </span>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Enable onboard hardware systems, telematics, and announcement technologies.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label
-                    className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      !orgAllowsPIS
-                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                        : formPIS
-                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
-                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Radio className="size-4 shrink-0 text-info" />
-                        <span>PIS Displays</span>
-                      </div>
-                      <Checkbox
-                        checked={formPIS}
-                        disabled={!orgAllowsPIS}
-                        onCheckedChange={(checked) => {
-                          if (!orgAllowsPIS) return;
-                          setFormPIS(Boolean(checked));
-                          setFormRouteEngineError("");
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {orgAllowsPIS
-                        ? "Passenger Information System & destination LED signs"
-                        : "Not enabled on this organization"}
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      !orgAllowsPAS
-                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                        : formPAS
-                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
-                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Volume2 className="size-4 shrink-0 text-primary" />
-                        <span>PAS Audio</span>
-                      </div>
-                      <Checkbox
-                        checked={formPAS}
-                        disabled={!orgAllowsPAS}
-                        onCheckedChange={(checked) => {
-                          if (!orgAllowsPAS) return;
-                          setFormPAS(Boolean(checked));
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {orgAllowsPAS
-                        ? "Synthesized speech announcements & stop arrival chimes"
-                        : "Not enabled on this organization"}
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      !orgAllowsITMS
-                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                        : formITMS
-                          ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary/20"
-                          : "cursor-pointer border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Cpu className="size-4 shrink-0 text-info" />
-                        <span>ITMS Telematics</span>
-                      </div>
-                      <Checkbox
-                        checked={formITMS}
-                        disabled={!orgAllowsITMS}
-                        onCheckedChange={(checked) => {
-                          if (!orgAllowsITMS) return;
-                          setFormITMS(Boolean(checked));
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {orgAllowsITMS
-                        ? "Real-time GPS telemetry & schedule compliance tracking"
-                        : "Not enabled on this organization"}
-                    </p>
-                  </label>
-                </div>
-
-                <FieldErrorText message={formModuleError} />
-
-                {formPIS && (
-                  <div className="space-y-3 border-t border-border pt-3">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          Allowed Route Engines
-                        </span>
-                        <Badge variant="outline">PIS Sub-Features</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Select supported route format engines for LED destination boards (select V1, V2, or both).
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label
-                        className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          !orgAllowsV2
-                            ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                            : formV2
-                              ? "cursor-pointer border-success/60 bg-success/5 ring-1 ring-success/20"
-                              : formRouteEngineError
-                                ? "cursor-pointer border-destructive/60 bg-destructive/5"
-                                : "cursor-pointer border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Sliders className="size-4 shrink-0 text-success" />
-                            <span>V2 Route Engine (Modern)</span>
-                          </div>
-                          <Checkbox
-                            checked={formV2}
-                            disabled={!orgAllowsV2}
-                            onCheckedChange={(checked) => {
-                              if (!orgAllowsV2) return;
-                              const nextV2 = Boolean(checked);
-                              setFormV2(nextV2);
-                              if (nextV2 || formV1) {
-                                setFormRouteEngineError("");
-                              } else {
-                                setFormRouteEngineError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {orgAllowsV2
-                            ? "Multi-slide bilingual layouts & split-screen Unicode Kannada"
-                            : "Not enabled on this organization"}
-                        </p>
-                      </label>
-
-                      <label
-                        className={cn(
-                          "flex flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          !orgAllowsV1
-                            ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                            : formV1
-                              ? "cursor-pointer border-warning/60 bg-warning/5 ring-1 ring-warning/20"
-                              : formRouteEngineError
-                                ? "cursor-pointer border-destructive/60 bg-destructive/5"
-                                : "cursor-pointer border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Tag className="size-4 shrink-0 text-warning" />
-                            <span>V1 Route Engine (Legacy)</span>
-                          </div>
-                          <Checkbox
-                            checked={formV1}
-                            disabled={!orgAllowsV1}
-                            onCheckedChange={(checked) => {
-                              if (!orgAllowsV1) return;
-                              const nextV1 = Boolean(checked);
-                              setFormV1(nextV1);
-                              if (nextV1 || formV2) {
-                                setFormRouteEngineError("");
-                              } else {
-                                setFormRouteEngineError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {orgAllowsV1
-                            ? "Single destination scroll binary format (Firmware 1.x)"
-                            : "Not enabled on this organization"}
-                        </p>
-                      </label>
-                    </div>
-
-                    <FieldErrorText message={formRouteEngineError} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {currentStep === 1 ? (
               <DialogFooter>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setIsFormOpen(false)}
-                  disabled={isSubmitting || isCheckingStep}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleNext}
-                  disabled={isSubmitting || isCheckingStep}
-                >
-                  {isCheckingStep ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      <span>Checking...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Continue</span>
-                      <ChevronRight data-icon="inline-end" />
-                    </>
-                  )}
-                </Button>
-              </DialogFooter>
-            ) : (
-              <DialogFooter className="sm:items-center sm:justify-between">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleBack}
                   disabled={isSubmitting}
                 >
-                  <ChevronLeft data-icon="inline-start" />
-                  <span>Back</span>
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? (
@@ -1683,7 +1320,6 @@ export function UsersPage() {
                   )}
                 </Button>
               </DialogFooter>
-            )}
           </form>
         </DialogContent>
       </Dialog>

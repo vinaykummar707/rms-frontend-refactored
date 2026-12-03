@@ -150,7 +150,7 @@ export function resolveFeatureEnabled(
     return catalogDef?.defaultForRegular ?? false;
   }
 
-  // STU tier: organization entitlement is the ceiling when organization is loaded
+  // STU tier: inherit directly from organization entitlement when organization is loaded
   if (user?.organization) {
     let orgAllowed: boolean | undefined = orgFlag;
     if (orgAllowed === undefined) {
@@ -170,14 +170,7 @@ export function resolveFeatureEnabled(
       }
     }
 
-    if (!orgAllowed) return false;
-
-    // User-level override may restrict STU user below org entitlement, never expand above it
-    if (userFlag !== undefined) {
-      return orgAllowed && userFlag;
-    }
-
-    return true;
+    return Boolean(orgAllowed);
   }
 
   // Fallback when STU org relation is absent (e.g., unit test fixtures)

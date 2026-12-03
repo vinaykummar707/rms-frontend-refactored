@@ -1,3 +1,5 @@
+import type { ThemeId } from "@/lib/theme/theme.types";
+
 export type CustomerTierType = "regular" | "stu";
 
 export interface IOrganization {
@@ -16,6 +18,7 @@ export interface IOrganization {
   v1_routes?: boolean | null;
   v2_routes?: boolean | null;
   customer_type?: CustomerTierType | null;
+  default_theme?: ThemeId | null;
   deleted?: boolean;
 }
 

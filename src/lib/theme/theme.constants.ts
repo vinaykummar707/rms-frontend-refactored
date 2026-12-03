@@ -25,6 +25,7 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   "electric-cobalt",
   "champagne-luxe",
   "midnight-aurora",
+  "mtn-south-africa",
 ] as const;
 
 export const THEME_COLLECTIONS_ORDER: readonly ThemeCollection[] = [

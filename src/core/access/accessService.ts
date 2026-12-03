@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { IRole } from "@/shared/types/user";
+import type { ThemeId } from "@/lib/theme/theme.types";
 import type {
   AccessPermissionRow,
   AccessProfile,
@@ -169,4 +170,15 @@ export async function upsertOrganizationFeature(params: {
       .update({ [col]: params.enabled })
       .eq("id", params.organizationId);
   }
+}
+
+export async function updateOrganizationTheme(params: {
+  organizationId: string;
+  themeId: ThemeId | null;
+}): Promise<void> {
+  const { error } = await supabase
+    .from("organizations")
+    .update({ default_theme: params.themeId })
+    .eq("id", params.organizationId);
+  if (error) throw error;
 }

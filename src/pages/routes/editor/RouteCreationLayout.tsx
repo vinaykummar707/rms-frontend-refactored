@@ -115,7 +115,7 @@ import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { useAuthorization } from "@/core/authorization/useAuthorization";
-import { FEATURES, PERMISSIONS } from "@/core/access/registry";
+import { FEATURES } from "@/core/access/registry";
 import { Controller, type SubmitHandler, useFormContext } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -345,7 +345,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const {
       user,
       isSuperAdmin: checkSuperAdmin,
-      can,
       canAccessModule,
       hasFeature,
     } = useAuthorization();
@@ -376,16 +375,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
 
     const canSelectStops = useMemo(() => {
-      return (
-        checkSuperAdmin ||
-        canAccessModule("PAS") ||
-        can(PERMISSIONS.STOPS_VIEW) ||
-        can(PERMISSIONS.ROUTES_MANAGE)
-      );
-    }, [checkSuperAdmin, canAccessModule, can]);
-
-    const isPISOnly = useMemo(() => {
-      return !checkSuperAdmin && canAccessModule("PIS") && !canAccessModule("PAS");
+      return checkSuperAdmin || canAccessModule("PAS");
     }, [checkSuperAdmin, canAccessModule]);
 
     // Global Stores
@@ -839,8 +829,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const getFontFileByLanguage = useFontFileByLanguage();
 
     const stopFilters = useMemo(
-      () => ({ depot_id: effectiveDepotId || "", organization_id: selectedOrganization?.id || "" }),
-      [effectiveDepotId, selectedOrganization?.id]
+      () => ({
+        depot_id: effectiveDepotId,
+        ...(effectiveOrganizationId ? { organization_id: effectiveOrganizationId } : {}),
+      }),
+      [effectiveDepotId, effectiveOrganizationId]
     );
 
     const { data: stopsData } = stopCrud.useList({
@@ -857,7 +850,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
            )`
         );
       },
-      skip: !effectiveDepotId,
+      skip: !effectiveDepotId || !canSelectStops,
     });
     const depotStops = (stopsData?.data as any[]) || [];
 
@@ -2912,8 +2905,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 type="button"
                                 variant="secondary"
                                 onClick={handleAddCustomVia}
-                                disabled={!customViaInput.trim() || isPISOnly}
-                                title={isPISOnly ? "Stop/Via creation is disabled for PIS-only profiles" : undefined}
+                                disabled={!customViaInput.trim()}
                               >
                                 <Plus data-icon="inline-start" /> Add
                               </Button>

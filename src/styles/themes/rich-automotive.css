@@ -3,39 +3,39 @@
  */
 [data-theme="rich-automotive"] {
     /* Canvas & Core Surfaces */
-    --background: #E9F3F1;
-    --foreground: #102F2D;
-    --card: #F8FCFB;
-    --card-foreground: #102F2D;
-    --popover: #F8FCFB;
-    --popover-foreground: #102F2D;
+    --background: #D0E3DF;
+    --foreground: #0A2422;
+    --card: #FAFDFC;
+    --card-foreground: #0A2422;
+    --popover: #FAFDFC;
+    --popover-foreground: #0A2422;
 
     /* Primary & Supporting Palette */
-    --primary: #0F766E;
+    --primary: #0D665F;
     --primary-foreground: #FFFFFF;
-    --secondary: #D4E9E5;
-    --secondary-foreground: #102F2D;
-    --muted: #DCEAE7;
-    --muted-foreground: #405B57;
-    --accent: #99F6E4;
-    --accent-foreground: #0D3835;
+    --secondary: #B9DCD5;
+    --secondary-foreground: #0A2927;
+    --muted: #C4DAD6;
+    --muted-foreground: #2F4946;
+    --accent: #7CE4D2;
+    --accent-foreground: #082926;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #B9D2CD;
-    --input: #9EC0B9;
+    --border: #93B8B0;
+    --input: #76A299;
     --ring: #0F766E;
 
     /* Surface Hierarchy */
-    --surface: #F2F9F8;
+    --surface: #E7F2F0;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #DCEAE7;
-    --surface-tinted: #E4F5F2;
+    --surface-sunken: #C3D9D4;
+    --surface-tinted: #CEE8E3;
     --surface-brand: #042F2E;
     --surface-brand-foreground: #D5F4EF;
-    --surface-hover: #D4EAE6;
-    --surface-selected: #BCEFE5;
-    --surface-selected-foreground: #092B29;
-    --surface-overlay: rgba(4, 47, 46, 0.35);
+    --surface-hover: #B8DAD3;
+    --surface-selected: #9AE2D5;
+    --surface-selected-foreground: #06211F;
+    --surface-overlay: rgba(4, 47, 46, 0.4);
 
     /* Brand Accents */
     --brand: #0F766E;
@@ -88,7 +88,7 @@
     --font-weight-heading: 700;
     --letter-spacing-heading: -0.015em;
     --transition-fast: 110ms;
-    --shadow-color: rgba(16, 47, 45, 0.08);
-    --shadow-surface: 0 1px 1px 0 rgba(16, 47, 45, 0.08);
-    --shadow-elevated: 0 2px 6px 0 rgba(16, 47, 45, 0.14);
+    --shadow-color: rgba(10, 36, 34, 0.14);
+    --shadow-surface: 0 1px 2px 0 rgba(10, 36, 34, 0.12);
+    --shadow-elevated: 0 4px 10px 0 rgba(10, 36, 34, 0.18);
 }

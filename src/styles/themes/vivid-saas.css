@@ -3,64 +3,64 @@
  */
 [data-theme="vivid-saas"] {
     /* Canvas & Core Surfaces */
-    --background: #F0FDFA;
-    --foreground: #134E4A;
+    --background: #D6EFE9;
+    --foreground: #0D3D3A;
     --card: #FFFFFF;
-    --card-foreground: #134E4A;
+    --card-foreground: #0D3D3A;
     --popover: #FFFFFF;
-    --popover-foreground: #134E4A;
+    --popover-foreground: #0D3D3A;
 
-    /* Primary & Supporting Palette (#0B8479 delivers >=4.5:1 AA contrast with #FFFFFF) */
-    --primary: #0B8479;
+    /* Primary & Supporting Palette (#0A756B delivers >=4.5:1 AA contrast with #FFFFFF) */
+    --primary: #0A756B;
     --primary-foreground: #FFFFFF;
-    --secondary: #CCFBF1;
-    --secondary-foreground: #115E59;
-    --muted: #E5F5F1;
-    --muted-foreground: #3E6862;
-    --accent: #99F6E4;
-    --accent-foreground: #134E4A;
-    --destructive: #DC2626;
+    --secondary: #B2EDE0;
+    --secondary-foreground: #0D4742;
+    --muted: #C6E5DD;
+    --muted-foreground: #2F5650;
+    --accent: #7CE8D3;
+    --accent-foreground: #0A3834;
+    --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #BCE5DD;
-    --input: #9FD6CC;
-    --ring: #14B8A6;
+    --border: #96CAC0;
+    --input: #77B8AC;
+    --ring: #0D9488;
 
     /* Surface Hierarchy */
-    --surface: #F7FEFC;
+    --surface: #ECF9F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E2F7F2;
-    --surface-tinted: #E4FBF5;
-    --surface-brand: #0B8479;
+    --surface-sunken: #C6E6DE;
+    --surface-tinted: #D0F1E9;
+    --surface-brand: #0A756B;
     --surface-brand-foreground: #FFFFFF;
-    --surface-hover: #DCF9F2;
-    --surface-selected: #CCFBF1;
-    --surface-selected-foreground: #0F524C;
-    --surface-overlay: rgba(13, 100, 92, 0.24);
+    --surface-hover: #BDECDF;
+    --surface-selected: #A3E9D8;
+    --surface-selected-foreground: #093D38;
+    --surface-overlay: rgba(13, 61, 58, 0.32);
 
     /* Brand Accents */
-    --brand: #14B8A6;
-    --brand-foreground: #042F2E;
-    --brand-subtle: #CCFBF1;
-    --brand-subtle-foreground: #0F6760;
-    --brand-emphasis: #096C63;
+    --brand: #0D9488;
+    --brand-foreground: #FFFFFF;
+    --brand-subtle: #B0EFE1;
+    --brand-subtle-foreground: #0B4D47;
+    --brand-emphasis: #085A52;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #6EE7D5;
+    --brand-border: #4CCBB7;
 
     /* Semantic Status Colors */
     --success: #047857;
     --success-foreground: #FFFFFF;
-    --success-subtle: #DDFBF0;
-    --success-subtle-foreground: #065F46;
+    --success-subtle: #C6F1DF;
+    --success-subtle-foreground: #064E3B;
     --warning: #B45309;
     --warning-foreground: #FFFFFF;
-    --warning-subtle: #FEF3C7;
-    --warning-subtle-foreground: #92400E;
+    --warning-subtle: #FCE6BD;
+    --warning-subtle-foreground: #78350F;
     --info: #0369A1;
     --info-foreground: #FFFFFF;
-    --info-subtle: #E0F2FE;
-    --info-subtle-foreground: #075985;
-    --destructive-subtle: #FEE2E2;
-    --destructive-subtle-foreground: #991B1B;
+    --info-subtle: #CCE8FA;
+    --info-subtle-foreground: #0C4A6E;
+    --destructive-subtle: #FAD4D4;
+    --destructive-subtle-foreground: #881313;
 
     /* Coordinated Charts */
     --chart-1: #0D9488;
@@ -70,14 +70,14 @@
     --chart-5: #8B5CF6;
 
     /* Crisp Light Modern Navigation Rail */
-    --sidebar: #FFFFFF;
-    --sidebar-foreground: #134E4A;
-    --sidebar-primary: #CCFBF1;
-    --sidebar-primary-foreground: #0F5E57;
-    --sidebar-accent: #E8FBF6;
-    --sidebar-accent-foreground: #0F5E57;
-    --sidebar-border: #BCE5DD;
-    --sidebar-ring: #14B8A6;
+    --sidebar: #F4FBF9;
+    --sidebar-foreground: #0D3D3A;
+    --sidebar-primary: #99F6E4;
+    --sidebar-primary-foreground: #093E3A;
+    --sidebar-accent: #CBEFE7;
+    --sidebar-accent-foreground: #093E3A;
+    --sidebar-border: #96CAC0;
+    --sidebar-ring: #0D9488;
 
     /* Soft Rounded SaaS Radii, Comfortable Density & Glow Elevation */
     --radius: 0.7rem;

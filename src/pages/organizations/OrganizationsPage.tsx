@@ -21,7 +21,6 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -50,19 +49,12 @@ import {
   Save,
   Volume2,
   Cpu,
-  Layers,
-  Sliders,
   CheckCircle2,
   Airplay,
 } from "lucide-react";
 import type { IOrganization } from "@/shared/types/organization";
 import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS } from "@/core/access/registry";
-import {
-  fetchOrganizationFeatures,
-  upsertOrganizationFeature,
-} from "@/core/access/accessService";
-import { refreshCurrentAccessProfile } from "@/core/auth/authService";
 
 export function OrganizationsPage() {
   const { can } = useAccess();
@@ -99,20 +91,8 @@ export function OrganizationsPage() {
   const [editEmailError, setEditEmailError] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editPhoneError, setEditPhoneError] = useState("");
-  const [editModuleError, setEditModuleError] = useState("");
-  const [editRouteError, setEditRouteError] = useState("");
   const [isValidatingDuplicates, setIsValidatingDuplicates] = useState(false);
   const [editActive, setEditActive] = useState(true);
-  const [editPIS, setEditPIS] = useState(true);
-  const [editPAS, setEditPAS] = useState(true);
-  const [editITMS, setEditITMS] = useState(false);
-  const [editV1, setEditV1] = useState(false);
-  const [editV2, setEditV2] = useState(true);
-  const [editWifiTransfer, setEditWifiTransfer] = useState(true);
-  const [editTtsStudio, setEditTtsStudio] = useState(false);
-  const [editStopSimulator, setEditStopSimulator] = useState(false);
-  const [editPremadeAudios, setEditPremadeAudios] = useState(false);
-  const [editFontConfig, setEditFontConfig] = useState(false);
 
   const filteredOrgs = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
@@ -191,41 +171,15 @@ export function OrganizationsPage() {
   };
 
   // Open Edit Dialog
-  const handleOpenEdit = async (org: IOrganization) => {
+  const handleOpenEdit = (org: IOrganization) => {
     setEditingOrg(org);
     setEditNameError("");
     setEditEmailError("");
     setEditPhoneError("");
-    setEditModuleError("");
-    setEditRouteError("");
     setEditName(org.name || "");
     setEditEmail(org.email || "");
     setEditPhone(org.phone || "");
     setEditActive(Boolean(org.active));
-    setEditPIS(Boolean(org.PIS));
-    setEditPAS(Boolean(org.PAS));
-    setEditITMS(Boolean(org.ITMS));
-    setEditV1(Boolean(org.v1_routes));
-    setEditV2(Boolean(org.v2_routes ?? true));
-    setEditWifiTransfer(Boolean(org.PIS));
-    setEditTtsStudio(Boolean(org.PAS));
-    setEditStopSimulator(Boolean(org.PAS));
-    setEditPremadeAudios(Boolean(org.PAS));
-    setEditFontConfig(false);
-
-    try {
-      const res = await fetchOrganizationFeatures(org.id);
-      if (res.migrated && res.features.length > 0) {
-        const fMap = new Map(res.features.map((f) => [f.feature_key, f.enabled]));
-        setEditWifiTransfer(fMap.get("wifi_transfer") ?? Boolean(org.PIS));
-        setEditTtsStudio(fMap.get("tts_studio") ?? Boolean(org.PAS));
-        setEditStopSimulator(fMap.get("stop_simulator") ?? Boolean(org.PAS));
-        setEditPremadeAudios(fMap.get("premade_audios") ?? Boolean(org.PAS));
-        setEditFontConfig(fMap.get("font_configuration") ?? false);
-      }
-    } catch {
-      // Fallback already populated from org modules
-    }
   };
 
   // Submit Update
@@ -259,18 +213,6 @@ export function OrganizationsPage() {
       hasError = true;
     } else if (trimmedPhone.length !== 10 || !/^\d{10}$/.test(trimmedPhone)) {
       setEditPhoneError("Mobile number must be exactly 10 digits.");
-      hasError = true;
-    }
-
-    // Validate modules
-    if (!editPIS && !editPAS && !editITMS) {
-      setEditModuleError("At least one transit module (PIS, PAS, or ITMS) must be enabled.");
-      hasError = true;
-    }
-
-    // Validate PIS routes
-    if (editPIS && !editV1 && !editV2) {
-      setEditRouteError("At least one route format engine (V1 or V2) must be selected when PIS is enabled.");
       hasError = true;
     }
 
@@ -321,43 +263,14 @@ export function OrganizationsPage() {
           phone: trimmedPhone,
           customer_type: editingOrg.customer_type ?? "stu",
           active: editActive,
-          PIS: editPIS,
-          PAS: editPAS,
-          ITMS: editITMS,
-          v1_routes: editPIS ? editV1 : false,
-          v2_routes: editPIS ? editV2 : false,
+          PIS: Boolean(editingOrg.PIS),
+          PAS: Boolean(editingOrg.PAS),
+          ITMS: Boolean(editingOrg.ITMS),
+          v1_routes: Boolean(editingOrg.v1_routes),
+          v2_routes: Boolean(editingOrg.v2_routes ?? true),
         },
       });
 
-      await Promise.allSettled([
-        upsertOrganizationFeature({
-          organizationId: editingOrg.id,
-          featureKey: "wifi_transfer",
-          enabled: editPIS ? editWifiTransfer : false,
-        }),
-        upsertOrganizationFeature({
-          organizationId: editingOrg.id,
-          featureKey: "tts_studio",
-          enabled: editPAS ? editTtsStudio : false,
-        }),
-        upsertOrganizationFeature({
-          organizationId: editingOrg.id,
-          featureKey: "stop_simulator",
-          enabled: editPAS ? editStopSimulator : false,
-        }),
-        upsertOrganizationFeature({
-          organizationId: editingOrg.id,
-          featureKey: "premade_audios",
-          enabled: editPAS ? editPremadeAudios : false,
-        }),
-        upsertOrganizationFeature({
-          organizationId: editingOrg.id,
-          featureKey: "font_configuration",
-          enabled: editFontConfig,
-        }),
-      ]);
-
-      await refreshCurrentAccessProfile();
       notify.success("Organization updated successfully", `Saved changes for "${trimmedName}"`);
       setEditingOrg(null);
       refetch();
@@ -689,7 +602,7 @@ export function OrganizationsPage() {
               <div>
                 <DialogTitle>Edit Organization</DialogTitle>
                 <DialogDescription>
-                  Update corporate parameters, modules, and operating state.
+                  Update corporate parameters and contact details.
                 </DialogDescription>
               </div>
             </div>
@@ -752,288 +665,6 @@ export function OrganizationsPage() {
                   {editPhoneError && <FieldError>{editPhoneError}</FieldError>}
                 </Field>
               </FieldGroup>
-
-              {/* Checkbox Cards Grid of Columns */}
-              <div className="space-y-4">
-                <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Transit Modules &amp; Operational Settings
-                </span>
-
-                {/* Primary Modules Grid */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      editPIS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Airplay className="size-4 shrink-0 text-info" />
-                        <span>PIS Displays</span>
-                      </div>
-                      <Checkbox
-                        checked={editPIS}
-                        onCheckedChange={(checked) => {
-                          const next = Boolean(checked);
-                          setEditPIS(next);
-                          if (next && !editV1 && !editV2) {
-                            setEditV2(true);
-                          }
-                          setEditRouteError("");
-                          if (next || editPAS || editITMS) {
-                            setEditModuleError("");
-                          }
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Destination LED signs &amp; in-bus screen displays
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      editPAS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Volume2 className="size-4 shrink-0 text-primary" />
-                        <span>PAS Audio</span>
-                      </div>
-                      <Checkbox
-                        checked={editPAS}
-                        onCheckedChange={(checked) => {
-                          const next = Boolean(checked);
-                          setEditPAS(next);
-                          if (next || editPIS || editITMS) {
-                            setEditModuleError("");
-                          }
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Synthesized announcements &amp; stop chimes
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      editITMS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Cpu className="size-4 shrink-0 text-info" />
-                        <span>ITMS Telematics</span>
-                      </div>
-                      <Checkbox
-                        checked={editITMS}
-                        onCheckedChange={(checked) => {
-                          const next = Boolean(checked);
-                          setEditITMS(next);
-                          if (next || editPIS || editPAS) {
-                            setEditModuleError("");
-                          }
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Live GPS telemetry &amp; fleet schedule tracking
-                    </p>
-                  </label>
-                </div>
-
-                {editModuleError && <FieldError>{editModuleError}</FieldError>}
-
-                {/* PIS Features: V1 & V2 Route Access */}
-                {editPIS && (
-                  <div className="space-y-2.5 border-t border-border pt-3">
-                    <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                      PIS Route Formats &amp; Display Engines *
-                    </span>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label
-                        className={cn(
-                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          editV2
-                            ? "border-success/60 bg-success/5 ring-1 ring-success/20"
-                            : editRouteError
-                              ? "border-destructive/60 bg-destructive/5"
-                              : "border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Sliders className="size-4 shrink-0 text-success" />
-                            <span>V2 Route Engine (Modern)</span>
-                          </div>
-                          <Checkbox
-                            checked={editV2}
-                            onCheckedChange={(checked) => {
-                              const nextV2 = Boolean(checked);
-                              setEditV2(nextV2);
-                              if (nextV2 || editV1) {
-                                setEditRouteError("");
-                              } else {
-                                setEditRouteError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Multi-slide layouts &amp; Unicode Kannada fonts
-                        </p>
-                      </label>
-
-                      <label
-                        className={cn(
-                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          editV1
-                            ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
-                            : editRouteError
-                              ? "border-destructive/60 bg-destructive/5"
-                              : "border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Layers className="size-4 shrink-0 text-warning" />
-                            <span>V1 Route Legacy</span>
-                          </div>
-                          <Checkbox
-                            checked={editV1}
-                            onCheckedChange={(checked) => {
-                              const nextV1 = Boolean(checked);
-                              setEditV1(nextV1);
-                              if (nextV1 || editV2) {
-                                setEditRouteError("");
-                              } else {
-                                setEditRouteError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Legacy single-line LED microcontrollers
-                        </p>
-                      </label>
-                    </div>
-
-                    {editRouteError && <FieldError>{editRouteError}</FieldError>}
-                  </div>
-                )}
-
-                {/* Feature Toggles (Add-ons) */}
-                <div className="space-y-2.5 border-t border-border pt-3">
-                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    Feature Toggles
-                  </span>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">
-                          Wi-Fi Board Transfer
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Requires PIS Displays
-                        </div>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={editPIS && editWifiTransfer}
-                        disabled={!editPIS}
-                        onCheckedChange={setEditWifiTransfer}
-                        aria-label="Wi-Fi Board Transfer"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">
-                          Edge-TTS Studio
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Requires PAS Audio
-                        </div>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={editPAS && editTtsStudio}
-                        disabled={!editPAS}
-                        onCheckedChange={setEditTtsStudio}
-                        aria-label="Edge-TTS Studio"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">
-                          Stop Simulator
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Requires PAS Audio
-                        </div>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={editPAS && editStopSimulator}
-                        disabled={!editPAS}
-                        onCheckedChange={setEditStopSimulator}
-                        aria-label="Stop Simulator"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">
-                          Premade Audios
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Requires PAS Audio
-                        </div>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={editPAS && editPremadeAudios}
-                        disabled={!editPAS}
-                        onCheckedChange={setEditPremadeAudios}
-                        aria-label="Premade Audios"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="pr-2">
-                        <div className="text-xs font-semibold text-foreground">
-                          Font Configuration
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Custom bitmap glyphs
-                        </div>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={editFontConfig}
-                        onCheckedChange={setEditFontConfig}
-                        aria-label="Font Configuration"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
 
               <DialogFooter>
                 <Button

@@ -4,10 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   provisionSTUOrganization,
   checkOrganizationNameDuplicate,
-  checkOrganizationEmailDuplicate,
   checkOrganizationPhoneDuplicate,
 } from "@/features/organizations";
 import { notify } from "@/core/notifications/notificationService";
+import { validateAccountPassword } from "@/shared/schemas/user.schema";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { EmptyState } from "@/components/common/StateFeedback";
@@ -44,15 +43,10 @@ import {
   KeyRound,
   Plus,
   Trash2,
-  Radio,
-  Sliders,
   Sparkles,
   AlertCircle,
   Eye,
   EyeOff,
-  Volume2,
-  Cpu,
-  Layers,
 } from "lucide-react";
 
 export interface STUOnboardingWizardDialogProps {
@@ -88,27 +82,19 @@ export function STUOnboardingWizardDialog({
 
   // Step 1: Customer Details
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [logo, setLogo] = useState("");
 
-  // Step 2: Capabilities & Modules (none selected by default)
-  const [enablePIS, setEnablePIS] = useState(false);
-  const [enablePAS, setEnablePAS] = useState(false);
-  const [enableITMS, setEnableITMS] = useState(false);
-  const [enableV2Routes, setEnableV2Routes] = useState(false);
-  const [enableV1Routes, setEnableV1Routes] = useState(false);
-
-  // Step 3: Administrative Regions
+  // Step 2: Administrative Regions
   const [regions, setRegions] = useState<IRegionItem[]>([]);
   const [newRegionName, setNewRegionName] = useState("");
 
-  // Step 4: Depots
+  // Step 3: Depots
   const [depots, setDepots] = useState<IDepotItem[]>([]);
   const [newDepotName, setNewDepotName] = useState("");
   const [newDepotRegion, setNewDepotRegion] = useState("");
 
-  // Step 5: Administrator Account
+  // Step 4: Administrator Account
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
 
@@ -127,14 +113,8 @@ export function STUOnboardingWizardDialog({
     setErrors({});
     setShowPassword(false);
     setName("");
-    setEmail("");
     setPhone("");
     setLogo("");
-    setEnablePIS(false);
-    setEnablePAS(false);
-    setEnableITMS(false);
-    setEnableV2Routes(false);
-    setEnableV1Routes(false);
     setRegions([]);
     setNewRegionName("");
     setDepots([]);
@@ -150,7 +130,6 @@ export function STUOnboardingWizardDialog({
     currentStep > 1 ||
     Boolean(
       name.trim() ||
-      email.trim() ||
       phone.trim() ||
       regions.length > 0 ||
       depots.length > 0 ||
@@ -190,6 +169,14 @@ export function STUOnboardingWizardDialog({
   // Step 3 Handlers (Regions)
   // ----------------------------------------------------
   const handleAddRegion = () => {
+    if (regions.length >= 1) {
+      setErrors((prev) => ({
+        ...prev,
+        newRegionName: "Maximum 1 region is allowed during organization onboarding.",
+      }));
+      return;
+    }
+
     const trimmedName = newRegionName.trim();
     const regionErrors: Record<string, string> = {};
 
@@ -244,6 +231,14 @@ export function STUOnboardingWizardDialog({
   // Step 4 Handlers (Depots)
   // ----------------------------------------------------
   const handleAddDepot = () => {
+    if (depots.length >= 1) {
+      setErrors((prev) => ({
+        ...prev,
+        newDepotName: "Maximum 1 depot is allowed during organization onboarding.",
+      }));
+      return;
+    }
+
     const trimmedDepot = newDepotName.trim();
     const depotErrors: Record<string, string> = {};
 
@@ -298,7 +293,6 @@ export function STUOnboardingWizardDialog({
     if (currentStep === 1) {
       const step1Errors: Record<string, string> = {};
       const trimmedName = name.trim();
-      const trimmedEmail = email.trim();
       const trimmedPhone = phone.trim();
       const trimmedLogo = logo.trim();
 
@@ -308,15 +302,6 @@ export function STUOnboardingWizardDialog({
         step1Errors.name = "Organization name must be between 2 and 100 characters.";
       } else if (!/^[a-zA-Z0-9\s&.,'_-]+$/.test(trimmedName)) {
         step1Errors.name = "Organization name contains invalid characters.";
-      }
-
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!trimmedEmail) {
-        step1Errors.email = "Corporate email is required.";
-      } else if (!emailRegex.test(trimmedEmail)) {
-        step1Errors.email = "Please enter a valid corporate email address (e.g. contact@agency.gov.in).";
-      } else if (adminEmail.trim() && trimmedEmail.toLowerCase() === adminEmail.trim().toLowerCase()) {
-        step1Errors.email = "Corporate email and administrative email cannot be the same.";
       }
 
       if (!trimmedPhone) {
@@ -343,12 +328,6 @@ export function STUOnboardingWizardDialog({
           return;
         }
 
-        const emailDuplicate = await checkOrganizationEmailDuplicate(trimmedEmail);
-        if (emailDuplicate) {
-          setErrors({ email: `An organization with the email "${trimmedEmail}" already exists.` });
-          return;
-        }
-
         const phoneDuplicate = await checkOrganizationPhoneDuplicate(trimmedPhone);
         if (phoneDuplicate) {
           setErrors({ phone: `An organization with the mobile number "${trimmedPhone}" already exists.` });
@@ -363,24 +342,8 @@ export function STUOnboardingWizardDialog({
       setErrors({});
     }
 
-    // Step 2 Validation
+    // Step 2 Validation: Regions
     if (currentStep === 2) {
-      const step2Errors: Record<string, string> = {};
-      if (!enablePIS && !enablePAS && !enableITMS) {
-        step2Errors.modules = "At least one intelligent transit module (PIS, PAS, or ITMS) must be enabled.";
-      }
-      if (enablePIS && !enableV1Routes && !enableV2Routes) {
-        step2Errors.routes = "At least one route format engine (V2 or V1) must be enabled when PIS is enabled.";
-      }
-      if (Object.keys(step2Errors).length > 0) {
-        setErrors(step2Errors);
-        return;
-      }
-      setErrors({});
-    }
-
-    // Step 3 Validation
-    if (currentStep === 3) {
       if (regions.length === 0) {
         setErrors({
           regionsList: "Please add at least one administrative region before continuing.",
@@ -390,8 +353,8 @@ export function STUOnboardingWizardDialog({
       setErrors({});
     }
 
-    // Step 4 Validation
-    if (currentStep === 4) {
+    // Step 3 Validation: Depots
+    if (currentStep === 3) {
       if (depots.length === 0) {
         setErrors({
           depotsList: "Please add at least one depot before continuing.",
@@ -402,7 +365,7 @@ export function STUOnboardingWizardDialog({
     }
 
     setErrors({});
-    setCurrentStep((prev) => Math.min(prev + 1, 5));
+    setCurrentStep((prev) => Math.min(prev + 1, 4));
   };
 
   const handleBack = () => {
@@ -411,48 +374,26 @@ export function STUOnboardingWizardDialog({
   };
 
   // ----------------------------------------------------
-  // Step 5: Final Submission
+  // Step 4: Final Submission
   // ----------------------------------------------------
   const handleSubmitProvisioning = async () => {
-    const step5Errors: Record<string, string> = {};
+    const step4Errors: Record<string, string> = {};
     const trimmedAdminEmail = adminEmail.trim();
-
-    // Verify transit modules & route capabilities before submitting
-    if (enablePIS && !enableV1Routes && !enableV2Routes) {
-      setErrors({
-        submit: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-        routes: "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-      });
-      setCurrentStep(2);
-      return;
-    }
-
-    if (!enablePIS && !enablePAS && !enableITMS) {
-      setErrors({
-        submit: "At least one intelligent transit module (PIS, PAS, or ITMS) must be enabled.",
-        modules: "At least one intelligent transit module (PIS, PAS, or ITMS) must be enabled.",
-      });
-      setCurrentStep(2);
-      return;
-    }
 
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!trimmedAdminEmail) {
-      step5Errors.adminEmail = "Administrator login email is required.";
+      step4Errors.adminEmail = "Administrator login email is required.";
     } else if (!emailRegex.test(trimmedAdminEmail)) {
-      step5Errors.adminEmail = "Please enter a valid administrator email address.";
-    } else if (trimmedAdminEmail.toLowerCase() === email.trim().toLowerCase()) {
-      step5Errors.adminEmail = "Administrative email and corporate email cannot be the same.";
+      step4Errors.adminEmail = "Please enter a valid administrator email address.";
     }
 
-    if (!adminPassword) {
-      step5Errors.adminPassword = "Administrator password is required.";
-    } else if (adminPassword.length < 8) {
-      step5Errors.adminPassword = "Password must be at least 8 characters long.";
+    const passwordError = validateAccountPassword(adminPassword);
+    if (passwordError) {
+      step4Errors.adminPassword = passwordError;
     }
 
-    if (Object.keys(step5Errors).length > 0) {
-      setErrors(step5Errors);
+    if (Object.keys(step4Errors).length > 0) {
+      setErrors(step4Errors);
       return;
     }
 
@@ -463,14 +404,14 @@ export function STUOnboardingWizardDialog({
       await provisionSTUOrganization({
         organization: {
           name: name.trim(),
-          email: email.trim(),
+          email: "",
           phone: phone.trim(),
           logo: logo.trim() || null,
-          PIS: enablePIS,
-          PAS: enablePAS,
-          ITMS: enableITMS,
-          v1_routes: enablePIS ? enableV1Routes : false,
-          v2_routes: enablePIS ? enableV2Routes : false,
+          PIS: true,
+          PAS: false,
+          ITMS: false,
+          v1_routes: false,
+          v2_routes: true,
         },
         regions: regions.map((r) => r.name),
         depots: depots.map((d) => ({ name: d.name, regionName: d.regionName })),
@@ -508,10 +449,9 @@ export function STUOnboardingWizardDialog({
 
   const steps = [
     { num: 1, title: "Organization Details", icon: Building2 },
-    { num: 2, title: "Capabilities", icon: Sliders },
-    { num: 3, title: "Regions", icon: Compass },
-    { num: 4, title: "Bus Depots", icon: Warehouse },
-    { num: 5, title: "Admin & Create", icon: KeyRound },
+    { num: 2, title: "Regions", icon: Compass },
+    { num: 3, title: "Bus Depots", icon: Warehouse },
+    { num: 4, title: "Admin & Create", icon: KeyRound },
   ];
 
   return (
@@ -533,7 +473,7 @@ export function STUOnboardingWizardDialog({
             </div>
 
             {/* Stepper Wizard Bar */}
-            <div className="grid grid-cols-5 gap-2 pt-4">
+            <div className="grid grid-cols-4 gap-2 pt-4">
               {steps.map((step) => {
                 const Icon = step.icon;
                 const isPassed = step.num < currentStep;
@@ -601,46 +541,6 @@ export function STUOnboardingWizardDialog({
               </Field>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field data-invalid={Boolean(errors.email) || undefined}>
-                  <FieldLabel htmlFor="stu-email">Corporate Contact Email *</FieldLabel>
-                  <Input
-                    id="stu-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      clearError("email");
-                    }}
-                    onBlur={async () => {
-                      const trimmed = email.trim();
-                      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-                      if (trimmed && emailRegex.test(trimmed)) {
-                        if (adminEmail.trim() && trimmed.toLowerCase() === adminEmail.trim().toLowerCase()) {
-                          setErrors((prev) => ({
-                            ...prev,
-                            email: "Corporate email and administrative email cannot be the same.",
-                          }));
-                          return;
-                        }
-                        try {
-                          const isDup = await checkOrganizationEmailDuplicate(trimmed);
-                          if (isDup) {
-                            setErrors((prev) => ({
-                              ...prev,
-                              email: `An organization with the email "${trimmed}" already exists.`,
-                            }));
-                          }
-                        } catch (err) {
-                          console.warn("Email duplicate check error:", err);
-                        }
-                      }
-                    }}
-                    placeholder="contact@agency.gov.in"
-                    aria-invalid={Boolean(errors.email)}
-                  />
-                  <FieldErrorText message={errors.email} />
-                </Field>
-
                 <Field data-invalid={Boolean(errors.phone) || undefined}>
                   <FieldLabel htmlFor="stu-phone">Mobile Number *</FieldLabel>
                   <Input
@@ -684,228 +584,35 @@ export function STUOnboardingWizardDialog({
                   />
                   <FieldErrorText message={errors.phone} />
                 </Field>
-              </div>
 
-              <Field data-invalid={Boolean(errors.logo) || undefined}>
-                <FieldLabel htmlFor="stu-logo">Agency Logo URL (Optional)</FieldLabel>
-                <Input
-                  id="stu-logo"
-                  type="url"
-                  value={logo}
-                  onChange={(e) => {
-                    setLogo(e.target.value);
-                    clearError("logo");
-                  }}
-                  placeholder="https://cdn.agency.gov.in/logo.png"
-                  aria-invalid={Boolean(errors.logo)}
-                />
-                <FieldErrorText message={errors.logo} />
-              </Field>
+                <Field data-invalid={Boolean(errors.logo) || undefined}>
+                  <FieldLabel htmlFor="stu-logo">Agency Logo URL (Optional)</FieldLabel>
+                  <Input
+                    id="stu-logo"
+                    type="url"
+                    value={logo}
+                    onChange={(e) => {
+                      setLogo(e.target.value);
+                      clearError("logo");
+                    }}
+                    placeholder="https://cdn.agency.gov.in/logo.png"
+                    aria-invalid={Boolean(errors.logo)}
+                  />
+                  <FieldErrorText message={errors.logo} />
+                </Field>
+              </div>
             </div>
           )}
 
-          {/* Step 2: Transit Capabilities & Modules */}
+          {/* Step 2: Administrative Regions */}
           {currentStep === 2 && (
-            <div className="space-y-4 py-1">
-              <div>
-                <span className="block text-sm font-semibold text-foreground">
-                  Intelligent Transit Modules
-                </span>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Enable onboard hardware systems, telematics, and announcement technologies.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                <label
-                  className={cn(
-                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                    enablePIS
-                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                      : "border-border bg-card hover:bg-muted/40"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Radio className="size-4 shrink-0 text-info" />
-                      <span>PIS Displays</span>
-                    </div>
-                    <Checkbox
-                      checked={enablePIS}
-                      onCheckedChange={(checked) => {
-                        const nextPIS = Boolean(checked);
-                        setEnablePIS(nextPIS);
-                        if (nextPIS && !enableV1Routes && !enableV2Routes) {
-                          setEnableV2Routes(true);
-                        }
-                        clearError("modules");
-                        clearError("routes");
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Passenger Information System &amp; destination LED signs
-                  </p>
-                </label>
-
-                <label
-                  className={cn(
-                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                    enablePAS
-                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                      : "border-border bg-card hover:bg-muted/40"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Volume2 className="size-4 shrink-0 text-primary" />
-                      <span>PAS Audio</span>
-                    </div>
-                    <Checkbox
-                      checked={enablePAS}
-                      onCheckedChange={(checked) => {
-                        setEnablePAS(Boolean(checked));
-                        clearError("modules");
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Synthesized speech announcements &amp; stop arrival chimes
-                  </p>
-                </label>
-
-                <label
-                  className={cn(
-                    "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                    enableITMS
-                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                      : "border-border bg-card hover:bg-muted/40"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Cpu className="size-4 shrink-0 text-info" />
-                      <span>ITMS Telematics</span>
-                    </div>
-                    <Checkbox
-                      checked={enableITMS}
-                      onCheckedChange={(checked) => {
-                        setEnableITMS(Boolean(checked));
-                        clearError("modules");
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Real-time GPS telemetry &amp; schedule compliance tracking
-                  </p>
-                </label>
-              </div>
-              <FieldErrorText message={errors.modules} />
-
-              {enablePIS && (
-                <div className="space-y-3 border-t border-border pt-3">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-foreground">
-                        PIS Route Display Engines *
-                      </span>
-                      <Badge variant="outline">PIS Sub-Features</Badge>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Select supported route format engines for LED destination boards and in-bus screens (select V1, V2, or both).
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label
-                      className={cn(
-                        "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                        enableV2Routes
-                          ? "border-success/60 bg-success/5 ring-1 ring-success/20"
-                          : errors.routes
-                            ? "border-destructive/60 bg-destructive/5"
-                            : "border-border bg-card hover:bg-muted/40"
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                          <Sliders className="size-4 shrink-0 text-success" />
-                          <span>V2 Route Engine (Modern)</span>
-                        </div>
-                        <Checkbox
-                          checked={enableV2Routes}
-                          onCheckedChange={(checked) => {
-                            const nextV2 = Boolean(checked);
-                            setEnableV2Routes(nextV2);
-                            if (nextV2 || enableV1Routes) {
-                              clearError("routes");
-                            } else {
-                              setErrors((prev) => ({
-                                ...prev,
-                                routes:
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                              }));
-                            }
-                          }}
-                        />
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Multi-slide bilingual layouts &amp; split-screen Unicode Kannada
-                      </p>
-                    </label>
-
-                    <label
-                      className={cn(
-                        "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                        enableV1Routes
-                          ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
-                          : errors.routes
-                            ? "border-destructive/60 bg-destructive/5"
-                            : "border-border bg-card hover:bg-muted/40"
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                          <Layers className="size-4 shrink-0 text-warning" />
-                          <span>V1 Route Legacy</span>
-                        </div>
-                        <Checkbox
-                          checked={enableV1Routes}
-                          onCheckedChange={(checked) => {
-                            const nextV1 = Boolean(checked);
-                            setEnableV1Routes(nextV1);
-                            if (nextV1 || enableV2Routes) {
-                              clearError("routes");
-                            } else {
-                              setErrors((prev) => ({
-                                ...prev,
-                                routes:
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled.",
-                              }));
-                            }
-                          }}
-                        />
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Backwards compatibility for legacy onboard LED microcontrollers
-                      </p>
-                    </label>
-                  </div>
-                  <FieldErrorText message={errors.routes} />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Step 3: Administrative Regions */}
-          {currentStep === 3 && (
             <div className="space-y-3 py-1">
               <div>
                 <span className="block text-sm font-semibold text-foreground">
                   Administrative Regions
                 </span>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Define the administrative operating regions governing this undertaking.
+                  Define the administrative operating region governing this undertaking (maximum 1 region during onboarding).
                 </p>
               </div>
 
@@ -927,14 +634,24 @@ export function STUOnboardingWizardDialog({
                           handleAddRegion();
                         }
                       }}
-                      placeholder="e.g. Bangalore Central Region, Mysore Region..."
+                      disabled={regions.length >= 1}
+                      placeholder={
+                        regions.length >= 1
+                          ? "Maximum 1 region reached"
+                          : "e.g. Bangalore Central Region, Mysore Region..."
+                      }
                       aria-invalid={Boolean(errors.newRegionName)}
                       autoFocus
                     />
                     <FieldErrorText message={errors.newRegionName} />
                   </Field>
 
-                  <Button type="button" onClick={handleAddRegion} className="shrink-0">
+                  <Button
+                    type="button"
+                    onClick={handleAddRegion}
+                    disabled={regions.length >= 1}
+                    className="shrink-0"
+                  >
                     <Plus data-icon="inline-start" />
                     Add Region
                   </Button>
@@ -944,7 +661,7 @@ export function STUOnboardingWizardDialog({
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between px-0.5 text-xs">
                   <span className="font-semibold text-foreground">
-                    Configured Regions ({regions.length})
+                    Configured Region ({regions.length}/1)
                   </span>
                 </div>
 
@@ -1001,15 +718,15 @@ export function STUOnboardingWizardDialog({
             </div>
           )}
 
-          {/* Step 4: Depots & Operational Units */}
-          {currentStep === 4 && (
+          {/* Step 3: Depots & Operational Units */}
+          {currentStep === 3 && (
             <div className="space-y-3 py-1">
               <div>
                 <span className="block text-sm font-semibold text-foreground">
                   Operational Bus Depots
                 </span>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Register bus depots and map each depot to its parent administrative region.
+                  Register the bus depot and map it to its parent administrative region (maximum 1 depot during onboarding).
                 </p>
               </div>
 
@@ -1066,14 +783,24 @@ export function STUOnboardingWizardDialog({
                           handleAddDepot();
                         }
                       }}
-                      placeholder="e.g. Depot 28 - Hebbal"
+                      disabled={depots.length >= 1}
+                      placeholder={
+                        depots.length >= 1
+                          ? "Maximum 1 depot reached"
+                          : "e.g. Depot 28 - Hebbal"
+                      }
                       aria-invalid={Boolean(errors.newDepotName)}
                       autoFocus
                     />
                     <FieldErrorText message={errors.newDepotName} />
                   </Field>
 
-                  <Button type="button" onClick={handleAddDepot} className="shrink-0">
+                  <Button
+                    type="button"
+                    onClick={handleAddDepot}
+                    disabled={depots.length >= 1}
+                    className="shrink-0"
+                  >
                     <Plus data-icon="inline-start" />
                     Add Depot
                   </Button>
@@ -1083,7 +810,7 @@ export function STUOnboardingWizardDialog({
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between px-0.5 text-xs">
                   <span className="font-semibold text-foreground">
-                    Configured Depots ({depots.length})
+                    Configured Depot ({depots.length}/1)
                   </span>
                 </div>
 
@@ -1133,8 +860,8 @@ export function STUOnboardingWizardDialog({
             </div>
           )}
 
-          {/* Step 5: Administrator Account & Review */}
-          {currentStep === 5 && (
+          {/* Step 4: Administrator Account & Review */}
+          {currentStep === 4 && (
             <div className="space-y-4 py-1">
               <div>
                 <span className="block text-sm font-semibold text-foreground">
@@ -1161,14 +888,6 @@ export function STUOnboardingWizardDialog({
                         const trimmed = adminEmail.trim();
                         const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
                         if (trimmed && emailRegex.test(trimmed)) {
-                          if (trimmed.toLowerCase() === email.trim().toLowerCase()) {
-                            setErrors((prev) => ({
-                              ...prev,
-                              adminEmail:
-                                "Administrative email and corporate email cannot be the same.",
-                            }));
-                            return;
-                          }
                           try {
                             const { data: existingUser } = await supabase
                               .from("users")
@@ -1240,9 +959,6 @@ export function STUOnboardingWizardDialog({
                         <Building2 className="size-3.5 shrink-0 text-primary" />
                         <span className="truncate">{name || "—"}</span>
                       </div>
-                      <span className="block truncate text-muted-foreground">
-                        Contact: {email || "—"}
-                      </span>
                     </div>
 
                     <div className="space-y-1 sm:border-r sm:border-border/60 sm:pr-3">
@@ -1263,18 +979,13 @@ export function STUOnboardingWizardDialog({
                     </div>
 
                     <div className="space-y-1">
-                      <span className="block text-muted-foreground">Enabled Capabilities</span>
+                      <span className="block text-muted-foreground">Module Access</span>
                       <div className="flex flex-wrap gap-1.5">
-                        {enablePIS && (
-                          <Badge variant="info">
-                            {enableV2Routes && enableV1Routes && "PIS - V1 & V2"}
-                            {enableV2Routes && !enableV1Routes && "PIS - V2"}
-                            {!enableV2Routes && enableV1Routes && "PIS - V1"}
-                          </Badge>
-                        )}
-                        {enablePAS && <Badge variant="secondary">PAS</Badge>}
-                        {enableITMS && <Badge variant="outline">ITMS</Badge>}
+                        <Badge variant="info">PIS - V2 (Default)</Badge>
                       </div>
+                      <span className="block text-muted-foreground">
+                        Configure modules in Access Registry
+                      </span>
                     </div>
                   </div>
                 </CardContent>
@@ -1307,7 +1018,7 @@ export function STUOnboardingWizardDialog({
             </div>
 
             <div className="flex items-center gap-2">
-              {currentStep < 5 ? (
+              {currentStep < 4 ? (
                 <Button
                   type="button"
                   onClick={handleNext}

@@ -19,7 +19,8 @@ export type FeatureKey =
   | "tts_studio"
   | "stop_simulator"
   | "premade_audios"
-  | "font_configuration";
+  | "font_configuration"
+  | "excel_import";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 
@@ -98,6 +99,13 @@ export interface OrgFeatureRow {
   feature_key: FeatureKey | string;
   enabled: boolean;
   config?: Record<string, any>;
+  updated_at?: string;
+}
+
+export interface UserFeatureRow {
+  user_id: string;
+  feature_key: FeatureKey | string;
+  enabled: boolean;
   updated_at?: string;
 }
 

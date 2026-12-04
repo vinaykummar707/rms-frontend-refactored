@@ -3,6 +3,30 @@ import { z } from "zod";
 export const PASSWORD_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{8,}$/;
 
+export const PASSWORD_REQUIREMENTS_MESSAGE =
+  "Password must be at least 8 characters and include uppercase, lowercase, number, and a special character.";
+
+export function validateAccountPassword(
+  password: string,
+  options?: { isEdit?: boolean; existingPassword?: string | null }
+): string {
+  const trimmed = password.trim();
+  if (!trimmed) {
+    return "Password is required.";
+  }
+  if (
+    options?.isEdit &&
+    options.existingPassword &&
+    password === options.existingPassword
+  ) {
+    return "";
+  }
+  if (!PASSWORD_REGEX.test(password)) {
+    return PASSWORD_REQUIREMENTS_MESSAGE;
+  }
+  return "";
+}
+
 export const EMAIL_REGEX =
   /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 

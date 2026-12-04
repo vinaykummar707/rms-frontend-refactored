@@ -159,7 +159,7 @@ export function PremadeAudiosPage() {
       await handleUpload(payload.file, payload.referenceText, {
         announcementText: payload.announcementText,
         ...payload.metadata,
-        createdBy: user?.id,
+        createdBy: user?.user_id || user?.id,
         organizationId: targetCreateOrgId,
       });
     }

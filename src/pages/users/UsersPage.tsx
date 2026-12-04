@@ -17,6 +17,7 @@ import { PERMISSIONS } from "@/core/access/registry";
 import { fetchOrganizationFeatures } from "@/core/access/accessService";
 import { getRoleLabel } from "@/config/constants/roles";
 import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
+import { validateAccountPassword } from "@/shared/schemas/user.schema";
 import { notify } from "@/core/notifications/notificationService";
 import type { ILoggedUser, IRole } from "@/shared/types/user";
 import type { IRegion } from "@/shared/types/region";
@@ -79,8 +80,6 @@ import {
 } from "lucide-react";
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const PASSWORD_REGEX =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
@@ -397,30 +396,15 @@ export function UsersPage() {
       setFormEmailError("");
     }
 
-    if (!editingUser) {
-      if (!formPassword) {
-        setFormPasswordError("Password is required.");
-        hasError = true;
-      } else if (!PASSWORD_REGEX.test(formPassword)) {
-        setFormPasswordError(
-          "Password must be at least 8 characters and include uppercase, lowercase, number, and a special character."
-        );
-        hasError = true;
-      } else {
-        setFormPasswordError("");
-      }
+    const passwordError = validateAccountPassword(formPassword, {
+      isEdit: Boolean(editingUser),
+      existingPassword: editingUser?.password,
+    });
+    if (passwordError) {
+      setFormPasswordError(passwordError);
+      hasError = true;
     } else {
-      if (!formPassword || formPassword.trim().length === 0) {
-        setFormPasswordError("Password is required.");
-        hasError = true;
-      } else if (formPassword !== (editingUser.password || "") && !PASSWORD_REGEX.test(formPassword)) {
-        setFormPasswordError(
-          "Password must be at least 8 characters and include uppercase, lowercase, number, and a special character."
-        );
-        hasError = true;
-      } else {
-        setFormPasswordError("");
-      }
+      setFormPasswordError("");
     }
 
     if (!formRoleId) {

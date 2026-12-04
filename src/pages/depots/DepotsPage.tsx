@@ -48,6 +48,9 @@ import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { validateDepotImportRows } from "@/shared/utils/excelImport";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Warehouse,
   Building2,
@@ -59,13 +62,14 @@ import {
   Compass,
   Filter,
   Box,
+  FileSpreadsheet,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 
 export function DepotsPage() {
-  const { user, can, scopeOf } = useAccess();
+  const { user, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore(
@@ -81,6 +85,7 @@ export function DepotsPage() {
   const viewScope = scopeOf(PERMISSIONS.DEPOTS_VIEW);
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const canManage = can(PERMISSIONS.DEPOTS_MANAGE);
+  const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState("");
@@ -102,6 +107,7 @@ export function DepotsPage() {
   const [deletingDepot, setDeletingDepot] = useState<IDepot | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   // Fetch Regions for this organization
   const { useList: useRegionList } = regionCrud;
@@ -368,6 +374,22 @@ export function DepotsPage() {
         description={`Manage operating terminals, fleet sheds, and division allocations for ${activeOrgName}.`}
         actions={
           <>
+            {canExcelImport && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+                disabled={regions.length === 0 || !activeOrgId}
+                title={
+                  regions.length === 0
+                    ? "Create at least one region first before importing depots"
+                    : "Import Depots from Excel"
+                }
+              >
+                <FileSpreadsheet data-icon="inline-start" />
+                Import Excel
+              </Button>
+            )}
             {canManage && (
               <Button
                 size="sm"
@@ -837,6 +859,40 @@ export function DepotsPage() {
         disabled={isLoadingImpact}
         onConfirm={handleDeleteConfirm}
       />
+
+      {activeOrgId && (
+        <ExcelImportDialog
+          open={isImportOpen}
+          onOpenChange={setIsImportOpen}
+          entity="depots"
+          title="Import Depots from Excel"
+          description={`Batch create depots for ${activeOrgName} in a single atomic transaction.`}
+          sampleRows={[
+            {
+              name: "Depot 28 - Hebbal",
+              region_name: regions[0]?.name || "Central Region",
+            },
+          ]}
+          validateRows={(headers, rawRows) =>
+            validateDepotImportRows({
+              headers,
+              rawRows,
+              organizationId: activeOrgId,
+              regions,
+              existingDepots: (filteredDepots || []).map((d) => ({
+                name: d.name,
+                region_id: d.region_id,
+              })),
+            })
+          }
+          onImportBatch={async (payloads) => {
+            const { error } = await supabase.from("depots").insert(payloads);
+            if (error) throw new Error(error.message);
+            await refetchDepots();
+            notify.success(`Imported ${payloads.length} depot(s)`);
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

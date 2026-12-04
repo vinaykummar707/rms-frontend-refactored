@@ -5,9 +5,9 @@ import { loggedUserCrud } from "@/features/users/api/userCrud";
 import { roleCrud } from "@/features/users/api/roleCrud";
 import { useAuthStore } from "@/core/auth/authStore";
 import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
+import { validateAccountPassword } from "@/shared/schemas/user.schema";
 import { notify } from "@/core/notifications/notificationService";
 import type { ILoggedUser } from "@/shared/types/user";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardHeader,
@@ -47,16 +47,8 @@ import {
   Layers,
   UserCheck,
   CheckCircle2,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Radio,
-  Sliders,
-  Volume2,
-  Cpu,
   Eye,
   EyeOff,
-  KeyRound,
 } from "lucide-react";
 
 const REGULAR_ROLE_ID = "fd72d0e0-831e-494c-96a5-3e153ab3e2db";
@@ -76,7 +68,6 @@ export function RegularCustomersPage() {
 
   // Dialog States
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentStep, setCurrentStep] = useState<number>(1);
   const [editingCustomer, setEditingCustomer] = useState<ILoggedUser | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<ILoggedUser | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -95,20 +86,7 @@ export function RegularCustomersPage() {
   const [formPasswordError, setFormPasswordError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [formActive, setFormActive] = useState(true);
-  const [formV1, setFormV1] = useState(false);
-  const [formV2, setFormV2] = useState(false);
-  const [formPIS, setFormPIS] = useState(false);
-  const [formPAS, setFormPAS] = useState(false);
-  const [formITMS, setFormITMS] = useState(false);
-  const [formRouteEngineError, setFormRouteEngineError] = useState("");
-  const [formModuleError, setFormModuleError] = useState("");
-  const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const steps = [
-    { num: 1, title: "Customer Details", icon: KeyRound },
-    { num: 2, title: "Transit Modules", icon: Sliders },
-  ];
 
   // Query Regular Customers
   const { useList } = loggedUserCrud;
@@ -185,45 +163,31 @@ export function RegularCustomersPage() {
   // Open Create Modal
   const handleOpenCreate = () => {
     setEditingCustomer(null);
-    setCurrentStep(1);
     setFormEmail("");
     setFormEmailError("");
     setFormPassword("");
     setFormPasswordError("");
     setShowPassword(false);
     setFormActive(true);
-    setFormV1(false);
-    setFormV2(false);
-    setFormPIS(false);
-    setFormPAS(false);
-    setFormITMS(false);
-    setFormRouteEngineError("");
-    setFormModuleError("");
     setIsFormOpen(true);
   };
 
   // Open Edit Modal
   const handleOpenEdit = (customer: ILoggedUser) => {
     setEditingCustomer(customer);
-    setCurrentStep(1);
     setFormEmail(customer.email || "");
     setFormEmailError("");
     setFormPassword(customer.password || "");
     setFormPasswordError("");
     setShowPassword(false);
     setFormActive(Boolean(customer.active));
-    setFormV1(Boolean(customer.v1_routes));
-    setFormV2(Boolean(customer.v2_routes));
-    setFormPIS(Boolean((customer as any).PIS));
-    setFormPAS(Boolean((customer as any).PAS));
-    setFormITMS(Boolean((customer as any).ITMS));
-    setFormRouteEngineError("");
-    setFormModuleError("");
     setIsFormOpen(true);
   };
 
-  // Wizard Step Navigation
-  const handleNext = async () => {
+  // Form Submit Handler
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
     let hasError = false;
     const trimmedEmail = formEmail.trim();
 
@@ -237,86 +201,18 @@ export function RegularCustomersPage() {
       setFormEmailError("");
     }
 
-    if (!editingCustomer) {
-      if (!formPassword) {
-        setFormPasswordError("Password is required.");
-        hasError = true;
-      } else if (formPassword.length < 6) {
-        setFormPasswordError("Password must be at least 6 characters.");
-        hasError = true;
-      } else {
-        setFormPasswordError("");
-      }
+    const passwordError = validateAccountPassword(formPassword, {
+      isEdit: Boolean(editingCustomer),
+      existingPassword: editingCustomer?.password,
+    });
+    if (passwordError) {
+      setFormPasswordError(passwordError);
+      hasError = true;
     } else {
-      if (!formPassword || formPassword.trim().length === 0) {
-        setFormPasswordError("Password is required.");
-        hasError = true;
-      } else if (formPassword.length < 6) {
-        setFormPasswordError("Password must be at least 6 characters.");
-        hasError = true;
-      } else {
-        setFormPasswordError("");
-      }
+      setFormPasswordError("");
     }
 
     if (hasError) return;
-
-    // Check if customer email already exists in Supabase users table (Step 1 error check)
-    if (!editingCustomer) {
-      try {
-        setIsCheckingStep(true);
-        const { data: existingUser } = await supabase
-          .from("users")
-          .select("id")
-          .eq("email", trimmedEmail)
-          .maybeSingle();
-
-        if (existingUser) {
-          setFormEmailError("A customer with this email address already exists.");
-          return;
-        }
-      } catch (err: any) {
-        console.warn("Customer email check error:", err);
-      } finally {
-        setIsCheckingStep(false);
-      }
-    }
-
-    setCurrentStep(2);
-  };
-
-  const handleBack = () => {
-    setFormRouteEngineError("");
-    setFormModuleError("");
-    setCurrentStep(1);
-  };
-
-  // Form Submit Handler
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (currentStep === 1) {
-      await handleNext();
-      return;
-    }
-
-    const trimmedEmail = formEmail.trim();
-
-    // Validation: At least one module must be selected
-    if (!formPIS && !formPAS && !formITMS) {
-      setFormModuleError(
-        "At least one intelligent transit module (PIS, PAS, or ITMS) must be enabled."
-      );
-      return;
-    }
-
-    // Validation: If PIS is enabled, at least 1 route engine (V1 or V2) must be selected
-    if (formPIS && !formV1 && !formV2) {
-      setFormRouteEngineError(
-        "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-      );
-      return;
-    }
 
     const roleId = regularRole?.id || REGULAR_ROLE_ID;
 
@@ -327,11 +223,15 @@ export function RegularCustomersPage() {
       region_id: null,
       depot_id: null,
       active: Boolean(formActive),
-      v1_routes: Boolean(formV1),
-      v2_routes: Boolean(formV2),
-      PIS: Boolean(formPIS),
-      PAS: Boolean(formPAS),
-      ITMS: Boolean(formITMS),
+      ...(editingCustomer
+        ? {}
+        : {
+            v1_routes: false,
+            v2_routes: true,
+            PIS: true,
+            PAS: false,
+            ITMS: false,
+          }),
     };
 
     try {
@@ -377,7 +277,6 @@ export function RegularCustomersPage() {
 
       if (existingUser) {
         setFormEmailError("A customer with this email address already exists.");
-        setCurrentStep(1);
         setIsSubmitting(false);
         return;
       }
@@ -390,11 +289,11 @@ export function RegularCustomersPage() {
           options: {
             data: {
               customer_type: "regular",
-              v1_routes: formV1,
-              v2_routes: formV2,
-              PIS: formPIS,
-              PAS: formPAS,
-              ITMS: formITMS,
+              v1_routes: false,
+              v2_routes: true,
+              PIS: true,
+              PAS: false,
+              ITMS: false,
             },
           },
         });
@@ -782,45 +681,14 @@ export function RegularCustomersPage() {
                 </DialogTitle>
                 <DialogDescription>
                   {editingCustomer
-                    ? "Update account credentials and module access."
-                    : "Provision a new standalone commercial customer account."}
+                    ? "Update account credentials and active status. Modules are managed in Access Registry."
+                    : "Provision a new standalone commercial customer account. Modules are configured in Access Registry."}
                 </DialogDescription>
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-3">
-              {steps.map((step) => {
-                const Icon = step.icon;
-                const isPassed = step.num < currentStep;
-                const isCurrent = step.num === currentStep;
-                return (
-                  <div
-                    key={step.num}
-                    className={cn(
-                      "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
-                      isCurrent
-                        ? "border-primary font-semibold text-primary"
-                        : isPassed
-                          ? "border-success text-success"
-                          : "border-border text-muted-foreground opacity-70"
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs">
-                      {isPassed ? (
-                        <Check className="size-3.5 stroke-[3]" />
-                      ) : (
-                        <Icon className="size-3.5" />
-                      )}
-                      <span className="font-medium">{step.title}</span>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </DialogHeader>
 
           <form onSubmit={handleFormSubmit} className="space-y-4">
-            {currentStep === 1 && (
               <div className="space-y-4">
                 <Field data-invalid={Boolean(formEmailError) || undefined}>
                   <FieldLabel htmlFor="customer-email">Customer Email *</FieldLabel>
@@ -856,7 +724,7 @@ export function RegularCustomersPage() {
                       placeholder={
                         editingCustomer
                           ? "Enter new password or leave current"
-                          : "Minimum 6 characters"
+                          : "Min 8 chars: upper, lower, number & symbol"
                       }
                       className="pr-9"
                       aria-invalid={Boolean(formPasswordError)}
@@ -890,236 +758,15 @@ export function RegularCustomersPage() {
                   />
                 </div>
               </div>
-            )}
 
-            {currentStep === 2 && (
-              <div className="space-y-4">
-                <div>
-                  <span className="block text-sm font-semibold text-foreground">
-                    Intelligent Transit Modules
-                  </span>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Enable onboard hardware systems, telematics, and announcement technologies.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      formPIS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Radio className="size-4 shrink-0 text-info" />
-                        <span>PIS Displays</span>
-                      </div>
-                      <Checkbox
-                        checked={formPIS}
-                        onCheckedChange={(checked) => {
-                          const nextPIS = Boolean(checked);
-                          setFormPIS(nextPIS);
-                          if (nextPIS && !formV1 && !formV2) {
-                            setFormV2(true);
-                          }
-                          setFormRouteEngineError("");
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Passenger Information System &amp; destination LED signs
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      formPAS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Volume2 className="size-4 shrink-0 text-primary" />
-                        <span>PAS Audio</span>
-                      </div>
-                      <Checkbox
-                        checked={formPAS}
-                        onCheckedChange={(checked) => {
-                          setFormPAS(Boolean(checked));
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Synthesized speech announcements &amp; stop arrival chimes
-                    </p>
-                  </label>
-
-                  <label
-                    className={cn(
-                      "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                      formITMS
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Cpu className="size-4 shrink-0 text-info" />
-                        <span>ITMS Telematics</span>
-                      </div>
-                      <Checkbox
-                        checked={formITMS}
-                        onCheckedChange={(checked) => {
-                          setFormITMS(Boolean(checked));
-                          if (formModuleError) setFormModuleError("");
-                        }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Real-time GPS telemetry &amp; schedule compliance tracking
-                    </p>
-                  </label>
-                </div>
-
-                <FieldErrorText message={formModuleError} />
-
-                {formPIS && (
-                  <div className="space-y-3 border-t border-border pt-3">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          PIS Route Display Engines *
-                        </span>
-                        <Badge variant="outline">PIS Sub-Features</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Select supported route format engines for LED destination boards (select V1, V2, or both).
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label
-                        className={cn(
-                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          formV2
-                            ? "border-success/60 bg-success/5 ring-1 ring-success/20"
-                            : formRouteEngineError
-                              ? "border-destructive/60 bg-destructive/5"
-                              : "border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Sliders className="size-4 shrink-0 text-success" />
-                            <span>V2 Route Engine (Modern)</span>
-                          </div>
-                          <Checkbox
-                            checked={formV2}
-                            onCheckedChange={(checked) => {
-                              const nextV2 = Boolean(checked);
-                              setFormV2(nextV2);
-                              if (nextV2 || formV1) {
-                                setFormRouteEngineError("");
-                              } else {
-                                setFormRouteEngineError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Multi-slide bilingual layouts &amp; split-screen Unicode Kannada
-                        </p>
-                      </label>
-
-                      <label
-                        className={cn(
-                          "flex cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors select-none",
-                          formV1
-                            ? "border-warning/60 bg-warning/5 ring-1 ring-warning/20"
-                            : formRouteEngineError
-                              ? "border-destructive/60 bg-destructive/5"
-                              : "border-border bg-card hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                            <Tag className="size-4 shrink-0 text-warning" />
-                            <span>V1 Route Engine (Legacy)</span>
-                          </div>
-                          <Checkbox
-                            checked={formV1}
-                            onCheckedChange={(checked) => {
-                              const nextV1 = Boolean(checked);
-                              setFormV1(nextV1);
-                              if (nextV1 || formV2) {
-                                setFormRouteEngineError("");
-                              } else {
-                                setFormRouteEngineError(
-                                  "At least one route format engine (V1 or V2) must be selected when PIS is enabled."
-                                );
-                              }
-                            }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Single destination scroll binary format (Firmware 1.x)
-                        </p>
-                      </label>
-                    </div>
-
-                    <FieldErrorText message={formRouteEngineError} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {currentStep === 1 ? (
               <DialogFooter>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setIsFormOpen(false)}
-                  disabled={isSubmitting || isCheckingStep}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleNext}
-                  disabled={isSubmitting || isCheckingStep}
-                >
-                  {isCheckingStep ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      <span>Checking...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Continue</span>
-                      <ChevronRight data-icon="inline-end" />
-                    </>
-                  )}
-                </Button>
-              </DialogFooter>
-            ) : (
-              <DialogFooter className="sm:items-center sm:justify-between">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleBack}
                   disabled={isSubmitting}
                 >
-                  <ChevronLeft data-icon="inline-start" />
-                  <span>Back</span>
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? (
@@ -1132,7 +779,6 @@ export function RegularCustomersPage() {
                   )}
                 </Button>
               </DialogFooter>
-            )}
           </form>
         </DialogContent>
       </Dialog>

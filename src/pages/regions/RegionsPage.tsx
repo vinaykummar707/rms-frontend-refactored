@@ -38,6 +38,8 @@ import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { validateRegionImportRows } from "@/shared/utils/excelImport";
 import {
   Box,
   Building2,
@@ -47,13 +49,14 @@ import {
   Plus,
   RefreshCw,
   Warehouse,
+  FileSpreadsheet,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 
 export function RegionsPage() {
-  const { user, can, scopeOf } = useAccess();
+  const { user, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedRegion, setSelectedRegion } = useRegionStore();
 
@@ -63,6 +66,7 @@ export function RegionsPage() {
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
   const canManage = can(PERMISSIONS.REGIONS_MANAGE);
+  const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const viewScope = scopeOf(PERMISSIONS.REGIONS_VIEW);
   const assignedRegionId = user?.region?.id || user?.region_id;
 
@@ -82,6 +86,7 @@ export function RegionsPage() {
   const [deletingRegion, setDeletingRegion] = useState<IRegion | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   // CRUD API Hooks
   const { useList, useCreate, useUpdate, useDelete } = regionCrud;
@@ -299,6 +304,17 @@ export function RegionsPage() {
         description={`Manage administrative territories and operating divisions for ${activeOrgName}.`}
         actions={
           <>
+            {canExcelImport && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+                disabled={!activeOrgId}
+              >
+                <FileSpreadsheet data-icon="inline-start" />
+                Import Excel
+              </Button>
+            )}
             {canManage && (
               <Button size="sm" onClick={handleOpenCreate}>
                 <Plus data-icon="inline-start" />
@@ -627,6 +643,36 @@ export function RegionsPage() {
         disabled={isLoadingImpact}
         onConfirm={handleDeleteConfirm}
       />
+
+      {activeOrgId && (
+        <ExcelImportDialog
+          open={isImportOpen}
+          onOpenChange={setIsImportOpen}
+          entity="regions"
+          title="Import Regions from Excel"
+          description={`Batch create administrative regions for ${activeOrgName} in a single atomic transaction.`}
+          sampleRows={[
+            { name: "Bangalore Central" },
+            { name: "Mysore Division" },
+          ]}
+          validateRows={(headers, rawRows) =>
+            validateRegionImportRows({
+              headers,
+              rawRows,
+              organizationId: activeOrgId,
+              existingNames: ((regionsData?.data || []) as IRegion[]).map(
+                (r) => r.name
+              ),
+            })
+          }
+          onImportBatch={async (payloads) => {
+            const { error } = await supabase.from("regions").insert(payloads);
+            if (error) throw new Error(error.message);
+            await refetchRegions();
+            notify.success(`Imported ${payloads.length} region(s)`);
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

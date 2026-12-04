@@ -5,7 +5,7 @@ import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { useBuses } from "@/features/buses/hooks/useBuses";
@@ -29,6 +29,9 @@ import { EmptyState } from "@/components/common/StateFeedback";
 import { BusTable } from "./components/BusTable";
 import { BusDialog } from "./components/BusDialog";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
+import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { validateBusImportRows } from "@/shared/utils/excelImport";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Box,
   Building2,
@@ -36,10 +39,11 @@ import {
   Plus,
   RefreshCw,
   Warehouse,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export function BusRegistryPage() {
-  const { user, can, scopeOf } = useAccess();
+  const { user, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
@@ -54,6 +58,7 @@ export function BusRegistryPage() {
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.BUSES_MANAGE);
+  const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
 
   const userRegionId = user?.region?.id || user?.region_id;
   const userDepotId = user?.depot?.id || user?.depot_id;
@@ -62,6 +67,7 @@ export function BusRegistryPage() {
   const [editingBus, setEditingBus] = useState<IBusWithCameras | null>(null);
   const [deletingBus, setDeletingBus] = useState<IBusWithCameras | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   // Fetch Regions for active organization
   const {
@@ -265,6 +271,16 @@ export function BusRegistryPage() {
               />
               Refresh
             </Button>
+            {canExcelImport && selectedDepot && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+              >
+                <FileSpreadsheet data-icon="inline-start" />
+                Import Excel
+              </Button>
+            )}
             {canManage && selectedDepot && (
               <Button
                 size="sm"
@@ -439,6 +455,52 @@ export function BusRegistryPage() {
         isDeleting={isDeleting}
         onConfirm={handleConfirmDelete}
       />
+
+      {activeOrgId && selectedRegion && selectedDepot && (
+        <ExcelImportDialog
+          open={isImportOpen}
+          onOpenChange={setIsImportOpen}
+          entity="buses"
+          title="Import Buses from Excel"
+          description={`Batch register buses and camera IPs under ${selectedDepot.name} in a single atomic transaction.`}
+          sampleRows={[
+            {
+              registration_number: "KA01F1234",
+              region_name: selectedRegion.name,
+              depot_name: selectedDepot.name,
+              wifi_ip: "192.168.4.1",
+              camera_ips: "192.168.1.50, 192.168.1.51",
+              camera_labels: "Front Door, Rear Door",
+              camera_serial_numbers: "SN-CAM-001, SN-CAM-002",
+              camera_makers: "Hikvision, Dahua",
+              camera_display_orders: "0, 1",
+              active: "true",
+            },
+          ]}
+          validateRows={(headers, rawRows) =>
+            validateBusImportRows({
+              headers,
+              rawRows,
+              organizationId: activeOrgId,
+              defaultRegionId: selectedRegion.id,
+              defaultDepotId: selectedDepot.id,
+              regions,
+              depots,
+              existingRegistrationNumbers: (buses || []).map(
+                (b) => b.registration_number
+              ),
+            })
+          }
+          onImportBatch={async (payloads) => {
+            const { error } = await supabase.rpc("batch_import_buses", {
+              p_buses: payloads,
+            });
+            if (error) throw new Error(error.message);
+            await refetchBuses();
+            notify.success(`Imported ${payloads.length} bus(es)`);
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

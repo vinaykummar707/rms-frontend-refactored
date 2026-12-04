@@ -13,7 +13,10 @@ import {
   fetchOrganizationFeatures,
   upsertOrganizationFeature,
   updateOrganizationTheme,
+  fetchUserFeatureOverrides,
+  upsertUserFeatureOverride,
 } from "@/core/access/accessService";
+import { supabase } from "@/integrations/supabase/client";
 import { THEME_REGISTRY } from "@/lib/theme/theme.registry";
 import { isValidThemeId } from "@/lib/theme/theme.storage";
 import { getThemeDefinition } from "@/lib/theme/theme.utils";
@@ -106,8 +109,8 @@ const FEATURE_CATEGORIES: Array<{
   {
     id: "system-tools",
     title: "System & Display Configuration",
-    description: "Specialized hardware display and font configuration tools.",
-    keys: ["font_configuration"],
+    description: "Specialized hardware display, font configuration, and bulk import tools.",
+    keys: ["font_configuration", "excel_import"],
     icon: Type,
   },
 ];
@@ -196,6 +199,7 @@ export function AccessRegistryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+  const [selectedRegularUserId, setSelectedRegularUserId] = useState<string>("");
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [rolePermSearch, setRolePermSearch] = useState<string>("");
 
@@ -205,7 +209,9 @@ export function AccessRegistryPage() {
       ? "maintenance"
       : requestedTab === "org-features"
         ? "org-features"
-        : "roles";
+        : requestedTab === "regular-features"
+          ? "regular-features"
+          : "roles";
 
   const { organizations = [], isLoading: isOrgsLoading } = useOrganizations();
 
@@ -213,6 +219,33 @@ export function AccessRegistryPage() {
   const activeOrg = useMemo(
     () => organizations.find((o) => o.id === effectiveOrgId) || null,
     [organizations, effectiveOrgId]
+  );
+
+  const {
+    data: regularCustomers = [],
+    isLoading: isRegularCustomersLoading,
+  } = useQuery({
+    queryKey: ["access-registry-regular-customers"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("users")
+        .select("id, email, customer_type, active, PIS, PAS, ITMS, v1_routes, v2_routes, organization_id, role:roles(name)")
+        .or("customer_type.eq.regular,organization_id.is.null")
+        .order("email", { ascending: true });
+      if (error) throw error;
+      return ((data || []) as any[]).filter((u) => {
+        const slug = normalizeRoleSlug(u.role?.name);
+        return slug !== "master" && (u.customer_type === "regular" || slug === "user" || !u.organization_id);
+      });
+    },
+    enabled: can(PERMISSIONS.ROLES_VIEW),
+  });
+
+  const effectiveRegularUserId =
+    selectedRegularUserId || regularCustomers[0]?.id || "";
+  const activeRegularCustomer = useMemo(
+    () => regularCustomers.find((u) => u.id === effectiveRegularUserId) || null,
+    [regularCustomers, effectiveRegularUserId]
   );
 
   const {
@@ -233,6 +266,15 @@ export function AccessRegistryPage() {
     queryKey: ["access-registry-org-features", effectiveOrgId],
     queryFn: () => fetchOrganizationFeatures(effectiveOrgId),
     enabled: Boolean(effectiveOrgId) && can(PERMISSIONS.ROLES_VIEW),
+  });
+
+  const {
+    data: regularFeaturesData,
+    isLoading: isRegularFeaturesLoading,
+  } = useQuery({
+    queryKey: ["access-registry-regular-features", effectiveRegularUserId],
+    queryFn: () => fetchUserFeatureOverrides(effectiveRegularUserId),
+    enabled: Boolean(effectiveRegularUserId) && can(PERMISSIONS.ROLES_VIEW),
   });
 
   const rolePermMutation = useMutation({
@@ -284,6 +326,47 @@ export function AccessRegistryPage() {
     },
     onError: (err: any) => {
       notify.error(err?.message || "Failed to update organization feature");
+    },
+  });
+
+  const regularFeatureMutation = useMutation({
+    mutationFn: async (params: {
+      userId: string;
+      featureKey: string;
+      enabled: boolean;
+    }) => {
+      await upsertUserFeatureOverride(params);
+
+      if (params.enabled && (params.featureKey === "PAS" || params.featureKey === "PIS")) {
+        const childDefaults = (Object.keys(FEATURE_CATALOG) as FeatureKey[]).filter(
+          (k) =>
+            FEATURE_CATALOG[k].parentModule === params.featureKey &&
+            FEATURE_CATALOG[k].defaultForRegular
+        );
+        await Promise.all(
+          childDefaults.map((childKey) =>
+            upsertUserFeatureOverride({
+              userId: params.userId,
+              featureKey: childKey,
+              enabled: true,
+            })
+          )
+        );
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["access-registry-regular-features", effectiveRegularUserId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["access-registry-regular-customers"],
+      });
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      void refreshCurrentAccessProfile();
+      notify.success("Regular customer feature toggle updated");
+    },
+    onError: (err: any) => {
+      notify.error(err?.message || "Failed to update regular customer feature");
     },
   });
 
@@ -357,11 +440,132 @@ export function AccessRegistryPage() {
       map.set("stop_simulator", Boolean(activeOrg.PAS));
       map.set("premade_audios", Boolean(activeOrg.PAS));
       map.set("font_configuration", false);
+      map.set("excel_import", false);
     }
     return map;
   }, [orgFeaturesData, activeOrg]);
 
   const isMigrated = matrixData?.migrated ?? false;
+
+  const regularFeatureMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    if (activeRegularCustomer) {
+      map.set("PIS", activeRegularCustomer.PIS ?? true);
+      map.set("PAS", Boolean(activeRegularCustomer.PAS));
+      map.set("ITMS", Boolean(activeRegularCustomer.ITMS));
+      map.set("v1_routes", Boolean(activeRegularCustomer.v1_routes));
+      map.set("v2_routes", activeRegularCustomer.v2_routes ?? true);
+      map.set("wifi_transfer", activeRegularCustomer.PIS ?? true);
+      map.set("tts_studio", Boolean(activeRegularCustomer.PAS));
+      map.set("stop_simulator", Boolean(activeRegularCustomer.PAS));
+      map.set("premade_audios", Boolean(activeRegularCustomer.PAS));
+      map.set("font_configuration", false);
+      map.set("excel_import", false);
+    }
+    if (regularFeaturesData?.migrated) {
+      regularFeaturesData.features.forEach((f) => map.set(f.feature_key, f.enabled));
+    }
+    return map;
+  }, [regularFeaturesData, activeRegularCustomer]);
+
+  const renderFeatureCategories = ({
+    featureMap,
+    targetLabel,
+    disabled,
+    onToggle,
+  }: {
+    featureMap: Map<string, boolean>;
+    targetLabel: string;
+    disabled: boolean;
+    onToggle: (featureKey: string, enabled: boolean) => void;
+  }) =>
+    FEATURE_CATEGORIES.map((category) => {
+      const CategoryIcon = category.icon;
+      const parentEnabled =
+        !category.parentModule || (featureMap.get(category.parentModule) ?? false);
+      const items = category.keys.map((k) => FEATURE_CATALOG[k]).filter(Boolean);
+      const enabledCount = items.filter(
+        (def) =>
+          (featureMap.get(def.key) ?? false) &&
+          (!def.parentModule || (featureMap.get(def.parentModule) ?? false))
+      ).length;
+
+      return (
+        <section key={category.id} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+            <div className="flex items-center gap-2">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
+                <CategoryIcon className="size-3.5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-foreground leading-none">
+                  {category.title}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {category.description}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {category.parentModule && !parentEnabled && (
+                <Badge variant="warning">Requires {category.parentModule}</Badge>
+              )}
+              <Badge variant="secondary" className="font-mono tabular-nums">
+                {enabledCount} / {items.length} enabled
+              </Badge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {items.map((def) => {
+              const enabled = featureMap.get(def.key) ?? false;
+              const parentOk =
+                !def.parentModule || (featureMap.get(def.parentModule) ?? false);
+              const isActive = enabled && parentOk;
+
+              return (
+                <div
+                  key={def.key}
+                  className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                    isActive
+                      ? "border-brand-border/75 bg-surface-tinted/50"
+                      : !parentOk
+                        ? "border-border/60 bg-surface-sunken/50 opacity-75"
+                        : "border-border bg-card hover:border-brand-border/40"
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-semibold text-foreground">
+                        {def.label}
+                      </span>
+                      {def.parentModule && (
+                        <Badge variant={parentOk ? "brand" : "outline"}>
+                          {def.parentModule}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-snug">
+                      {def.description}
+                    </p>
+                    <code className="block text-xs font-mono text-muted-foreground">
+                      {def.key}
+                    </code>
+                  </div>
+                  <Switch
+                    checked={isActive}
+                    aria-label={`Toggle ${def.label} for ${targetLabel}`}
+                    disabled={disabled || !parentOk}
+                    onCheckedChange={(checked) => onToggle(def.key, checked)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      );
+    });
 
   if (!can(PERMISSIONS.ROLES_VIEW) && !isSuperAdmin) {
     return (
@@ -427,6 +631,10 @@ export function AccessRegistryPage() {
           <TabsTrigger value="org-features" className="gap-1.5">
             <Sliders className="size-3.5" />
             <span>Organization Feature Toggles</span>
+          </TabsTrigger>
+          <TabsTrigger value="regular-features" className="gap-1.5">
+            <Users className="size-3.5" />
+            <span>Regular Customers</span>
           </TabsTrigger>
           {isSuperAdmin && (
             <TabsTrigger value="maintenance" className="gap-1.5">
@@ -861,110 +1069,90 @@ export function AccessRegistryPage() {
                     })()}
                   </section>
 
-                  {FEATURE_CATEGORIES.map((category) => {
-                  const CategoryIcon = category.icon;
-                  const parentEnabled =
-                    !category.parentModule ||
-                    (orgFeatureMap.get(category.parentModule) ?? false);
-                  const items = category.keys
-                    .map((k) => FEATURE_CATALOG[k])
-                    .filter(Boolean);
-                  const enabledCount = items.filter(
-                    (def) =>
-                      (orgFeatureMap.get(def.key) ?? false) &&
-                      (!def.parentModule || (orgFeatureMap.get(def.parentModule) ?? false))
-                  ).length;
-
-                  return (
-                    <section key={category.id} className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
-                            <CategoryIcon className="size-3.5" />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-semibold text-foreground leading-none">
-                              {category.title}
-                            </h3>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {category.description}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {category.parentModule && !parentEnabled && (
-                            <Badge variant="warning">
-                              Requires {category.parentModule}
-                            </Badge>
-                          )}
-                          <Badge variant="secondary" className="font-mono tabular-nums">
-                            {enabledCount} / {items.length} enabled
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {items.map((def) => {
-                          const enabled = orgFeatureMap.get(def.key) ?? false;
-                          const parentOk =
-                            !def.parentModule ||
-                            (orgFeatureMap.get(def.parentModule) ?? false);
-                          const isActive = enabled && parentOk;
-
-                          return (
-                            <div
-                              key={def.key}
-                              className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
-                                isActive
-                                  ? "border-brand-border/75 bg-surface-tinted/50"
-                                  : !parentOk
-                                    ? "border-border/60 bg-surface-sunken/50 opacity-75"
-                                    : "border-border bg-card hover:border-brand-border/40"
-                              }`}
-                            >
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-sm font-semibold text-foreground">
-                                    {def.label}
-                                  </span>
-                                  {def.parentModule && (
-                                    <Badge variant={parentOk ? "brand" : "outline"}>
-                                      {def.parentModule}
-                                    </Badge>
-                                  )}
-                                </div>
-                                <p className="text-xs text-muted-foreground leading-snug">
-                                  {def.description}
-                                </p>
-                                <code className="block text-xs font-mono text-muted-foreground">
-                                  {def.key}
-                                </code>
-                              </div>
-                              <Switch
-                                checked={isActive}
-                                aria-label={`Toggle ${def.label} for ${activeOrg.name}`}
-                                disabled={
-                                  !orgFeaturesData?.migrated ||
-                                  !parentOk ||
-                                  orgFeatureMutation.isPending
-                                }
-                                onCheckedChange={(checked) => {
-                                  orgFeatureMutation.mutate({
-                                    organizationId: activeOrg.id,
-                                    featureKey: def.key,
-                                    enabled: checked,
-                                  });
-                                }}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })}
+                  {renderFeatureCategories({
+                    featureMap: orgFeatureMap,
+                    targetLabel: activeOrg.name,
+                    disabled: !orgFeaturesData?.migrated || orgFeatureMutation.isPending,
+                    onToggle: (featureKey, enabled) =>
+                      orgFeatureMutation.mutate({
+                        organizationId: activeOrg.id,
+                        featureKey,
+                        enabled,
+                      }),
+                  })}
                 </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Regular Customer Feature Toggles */}
+        <TabsContent value="regular-features" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="size-4 text-primary" />
+                    <span>Regular Customer Feature &amp; Module Toggles</span>
+                  </CardTitle>
+                  <CardDescription>
+                    Configure transit modules and sub-features for standalone commercial customers.
+                  </CardDescription>
+                </div>
+
+                <div className="w-full sm:w-[280px]">
+                  <Select
+                    value={effectiveRegularUserId}
+                    onValueChange={(val) => val && setSelectedRegularUserId(val)}
+                    disabled={isRegularCustomersLoading || regularCustomers.length === 0}
+                    items={regularCustomers.map((u) => ({
+                      label: u.email,
+                      value: u.id,
+                    }))}
+                  >
+                    <SelectTrigger aria-label="Select regular customer">
+                      <SelectValue placeholder="Select regular customer..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {regularCustomers.map((customer) => (
+                          <SelectItem key={customer.id} value={customer.id}>
+                            {customer.email}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-6">
+              {isRegularCustomersLoading || isRegularFeaturesLoading ? (
+                <Skeleton className="h-40 w-full" />
+              ) : !activeRegularCustomer ? (
+                <Alert>
+                  <Users className="size-4" />
+                  <AlertTitle>No Regular Customers Found</AlertTitle>
+                  <AlertDescription>
+                    Create a regular customer account first, then configure their transit modules and sub-features here.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                renderFeatureCategories({
+                  featureMap: regularFeatureMap,
+                  targetLabel: activeRegularCustomer.email,
+                  disabled:
+                    !regularFeaturesData?.migrated ||
+                    regularFeatureMutation.isPending,
+                  onToggle: (featureKey, enabled) =>
+                    regularFeatureMutation.mutate({
+                      userId: activeRegularCustomer.id,
+                      featureKey,
+                      enabled,
+                    }),
+                })
               )}
             </CardContent>
           </Card>

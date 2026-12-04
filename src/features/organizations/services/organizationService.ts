@@ -111,7 +111,7 @@ export async function provisionSTUOrganization(
   const trimmedAdminEmail = adminUser.email.trim();
 
   // 1. Pre-validation checks
-  if (trimmedAdminEmail.toLowerCase() === trimmedOrgEmail.toLowerCase()) {
+  if (trimmedOrgEmail && trimmedAdminEmail.toLowerCase() === trimmedOrgEmail.toLowerCase()) {
     throw new Error("Administrative email and corporate email cannot be the same.");
   }
 
@@ -133,14 +133,16 @@ export async function provisionSTUOrganization(
     throw new Error(`An organization named "${trimmedOrgName}" already exists.`);
   }
 
-  const { data: emailCheck } = await supabase
-    .from("organizations")
-    .select("id")
-    .ilike("email", trimmedOrgEmail)
-    .maybeSingle();
+  if (trimmedOrgEmail) {
+    const { data: emailCheck } = await supabase
+      .from("organizations")
+      .select("id")
+      .ilike("email", trimmedOrgEmail)
+      .maybeSingle();
 
-  if (emailCheck) {
-    throw new Error(`An organization with email "${trimmedOrgEmail}" already exists.`);
+    if (emailCheck) {
+      throw new Error(`An organization with email "${trimmedOrgEmail}" already exists.`);
+    }
   }
 
   // Check if admin user is already registered in public.users to another active organization

@@ -57,6 +57,7 @@ export const FEATURES = {
   STOP_SIMULATOR: "stop_simulator",
   PREMADE_AUDIOS: "premade_audios",
   FONT_CONFIGURATION: "font_configuration",
+  EXCEL_IMPORT: "excel_import",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -139,6 +140,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: false,
     defaultForRegular: false,
     description: "Custom LED bitmap font configuration tools",
+  },
+  excel_import: {
+    key: "excel_import",
+    label: "Excel Batch Import",
+    parentModule: null,
+    defaultForOrg: false,
+    defaultForRegular: false,
+    description: "Bulk import Regions, Depots, Stops, and Buses from Excel spreadsheets",
   },
 };
 

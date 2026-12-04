@@ -5,7 +5,7 @@ import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { useStops } from "@/features/stops/hooks/useStops";
@@ -33,6 +33,9 @@ import { StopDialog } from "./components/StopDialog";
 import { StopAudioDialog } from "./components/StopAudioDialog";
 import { DeleteSelectedStopsDialog } from "./components/DeleteSelectedStopsDialog";
 import { DeleteStopDialog } from "./components/DeleteStopDialog";
+import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { validateStopImportRows } from "@/shared/utils/excelImport";
+import { supabase } from "@/integrations/supabase/client";
 import {
   exportAudiosToZip,
   type IExportAudioItem,
@@ -47,10 +50,11 @@ import {
   Box,
   Map as MapIcon,
   Download,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export function StopsPage() {
-  const { user, can, scopeOf } = useAccess();
+  const { user, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
@@ -65,6 +69,7 @@ export function StopsPage() {
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.STOPS_MANAGE);
+  const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const canManageAudio = can(PERMISSIONS.STOPS_AUDIO);
 
   const userRegionId = user?.region?.id || (user as any)?.region_id;
@@ -82,6 +87,7 @@ export function StopsPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExportingAudios, setIsExportingAudios] = useState(false);
   const [exportAudiosProgress, setExportAudiosProgress] = useState("");
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   // ─── Data Fetching ──────────────────────────────────────────────────────────
 
@@ -436,6 +442,18 @@ export function StopsPage() {
               Refresh
             </Button>
 
+            {canExcelImport && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+                disabled={!selectedDepot}
+                title={!selectedDepot ? "Select a depot first" : "Import Stops from Excel"}
+              >
+                <FileSpreadsheet data-icon="inline-start" />
+                Import Excel
+              </Button>
+            )}
             {canManage && (
               <Button
                 size="sm"
@@ -698,6 +716,43 @@ export function StopsPage() {
         isDeleting={isDeletingBulk}
         onConfirm={onConfirmBulkDelete}
       />
+
+      {selectedDepot && activeOrgId && (
+        <ExcelImportDialog
+          open={isImportOpen}
+          onOpenChange={setIsImportOpen}
+          entity="stops"
+          title="Import Stops from Excel"
+          description={`Batch create stops for ${selectedDepot.name}. Audio announcements can be generated manually afterward per stop.`}
+          sampleRows={[
+            {
+              name: "Majestic Bus Station",
+              up_latitude: "12.9767",
+              up_longitude: "77.5713",
+              down_latitude: "12.9768",
+              down_longitude: "77.5715",
+              active: "true",
+            },
+          ]}
+          validateRows={(headers, rawRows) =>
+            validateStopImportRows({
+              headers,
+              rawRows,
+              organizationId: activeOrgId,
+              depotId: selectedDepot.id,
+              existingStopNames: (stops || []).map((s) => s.name),
+            })
+          }
+          onImportBatch={async (payloads) => {
+            const { error } = await supabase.from("stops").insert(payloads);
+            if (error) throw new Error(error.message);
+            await refetchStops();
+            notify.success(
+              `Imported ${payloads.length} stop(s). You can now generate audio manually for each stop.`
+            );
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

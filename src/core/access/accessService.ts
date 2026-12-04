@@ -7,6 +7,7 @@ import type {
   AccessScope,
   FeatureFlagRow,
   OrgFeatureRow,
+  UserFeatureRow,
   PermissionKey,
   RolePermissionRow,
 } from "./types";
@@ -181,4 +182,52 @@ export async function updateOrganizationTheme(params: {
     .update({ default_theme: params.themeId })
     .eq("id", params.organizationId);
   if (error) throw error;
+}
+
+export async function fetchUserFeatureOverrides(
+  userId: string
+): Promise<{ migrated: boolean; features: UserFeatureRow[] }> {
+  const { data, error } = await supabase
+    .from("user_feature_overrides")
+    .select("*")
+    .eq("user_id", userId);
+
+  if (isMissingSchemaError(error)) {
+    return { migrated: false, features: [] };
+  }
+  if (error) throw error;
+  return { migrated: true, features: (data || []) as UserFeatureRow[] };
+}
+
+export async function upsertUserFeatureOverride(params: {
+  userId: string;
+  featureKey: string;
+  enabled: boolean;
+}): Promise<void> {
+  const { error } = await supabase.from("user_feature_overrides").upsert(
+    {
+      user_id: params.userId,
+      feature_key: params.featureKey,
+      enabled: params.enabled,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,feature_key" }
+  );
+  if (error) throw error;
+
+  // Keep top-level columns on public.users synchronized for regular customers
+  const coreColumnMap: Record<string, string> = {
+    PIS: "PIS",
+    PAS: "PAS",
+    ITMS: "ITMS",
+    v1_routes: "v1_routes",
+    v2_routes: "v2_routes",
+  };
+  const col = coreColumnMap[params.featureKey];
+  if (col) {
+    await supabase
+      .from("users")
+      .update({ [col]: params.enabled })
+      .eq("id", params.userId);
+  }
 }

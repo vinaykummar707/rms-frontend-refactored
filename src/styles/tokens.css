@@ -1,6 +1,6 @@
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Inter Variable', sans-serif;
+    --font-sans: 'Manrope Variable', sans-serif;
 
     /* Sidebar Tokens */
     --color-sidebar-ring: var(--sidebar-ring);

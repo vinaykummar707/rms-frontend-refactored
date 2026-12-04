@@ -6,6 +6,8 @@ import {
   validateExcelHeaders,
   validateRegionImportRows,
   validateStopImportRows,
+  validateV2RouteImportRows,
+  resolveBoardTextsForLanguage,
 } from "../excelImport";
 
 describe("Excel Import Strict Header & Payload Validation", () => {
@@ -176,5 +178,125 @@ describe("Excel Import Strict Header & Payload Validation", () => {
       },
     ]);
     expect(res.rows[1].errors.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("validates V2 routes headers, split-route fields, dimensions, languages, and trip duplicates", () => {
+    const res = validateV2RouteImportRows({
+      headers: [
+        "route_number",
+        "source",
+        "destination",
+        "via",
+        "is_split_route",
+        "route_number_1",
+        "route_number_2",
+        "return",
+        "format",
+        "board_height",
+        "board_width",
+        "front_format",
+        "front_height",
+        "front_width",
+        "rear_format",
+        "rear_height",
+        "rear_width",
+        "languages",
+      ],
+      rawRows: [
+        {
+          route_number: "500CA",
+          source: "Majestic",
+          destination: "Banashankari",
+          via: "Corporation",
+          is_split_route: "false",
+          route_number_1: "",
+          route_number_2: "",
+          return: "true",
+          format: "two",
+          board_height: "16",
+          board_width: "160",
+          front_format: "three",
+          front_height: "32",
+          front_width: "192",
+          rear_format: "single",
+          rear_height: "16",
+          rear_width: "96",
+          languages: "en,kn",
+        },
+        {
+          route_number: "500CA",
+          source: "Majestic",
+          destination: "Banashankari",
+          via: "",
+          is_split_route: "true",
+          route_number_1: "",
+          route_number_2: "",
+          return: "false",
+          format: "invalid",
+          board_height: "24",
+          board_width: "100",
+          front_format: "bad",
+          front_height: "20",
+          front_width: "50",
+          rear_format: "single",
+          rear_height: "16",
+          rear_width: "96",
+          languages: "xx",
+        },
+      ],
+      existingRoutes: [{ route_number: "500CA", return: false }],
+    });
+
+    expect(res.hasErrors).toBe(true);
+    expect(res.rows[0].errors).toEqual([]);
+    expect(res.rows[0].payload).toMatchObject({
+      route_number: "500CA",
+      return: true,
+      format: "two",
+      board_height: 16,
+      board_width: 160,
+      boards: {
+        front: { format: "three", height: 32, width: 192 },
+        side: { format: "two", height: 16, width: 160 },
+        rear: { format: "single", height: 16, width: 96 },
+        internal: { format: "two", height: 16, width: 160 },
+      },
+      languages: ["en", "kn"],
+    });
+    expect(res.rows[1].errors.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("builds single, two, and three format text combinations using AutoTextGenerator rules", async () => {
+    const texts = await resolveBoardTextsForLanguage(
+      {
+        route_number: "500CA",
+        source: "Majestic",
+        destination: "Banashankari",
+        via: "Corporation",
+        is_split_route: false,
+        route_number_1: "",
+        route_number_2: "",
+        separation: "-",
+        return: false,
+        format: "two",
+        board_height: 16,
+        board_width: 160,
+        boards: {
+          front: { format: "two", height: 16, width: 160 },
+          side: { format: "two", height: 16, width: 160 },
+          rear: { format: "single", height: 16, width: 96 },
+          internal: { format: "three", height: 32, width: 192 },
+        },
+        languages: ["en"],
+      },
+      "en"
+    );
+
+    expect(texts).toEqual({
+      singleText: "500CA - Majestic - Banashankari VIA Corporation",
+      twoText: "Majestic - Banashankari VIA Corporation",
+      threeUpperText: "Majestic - Banashankari",
+      threeLowerText: "VIA Corporation",
+    });
   });
 });

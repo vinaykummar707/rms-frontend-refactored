@@ -5,7 +5,14 @@ import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
+import { supabase } from "@/integrations/supabase/client";
+import { useFontFileByLanguage } from "@/shared/utils/getFontFileByLanguage";
+import {
+  buildV2RoutesBatchPayloads,
+  validateV2RouteImportRows,
+} from "@/shared/utils/excelImport";
+import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { routeCrud } from "@/features/routes/api/routeCrud";
@@ -51,6 +58,7 @@ import {
   Warehouse,
   Building2,
   Box,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Field, FieldLabel } from "@/components/ui/field";
 
@@ -76,8 +84,10 @@ export function RoutesPage() {
     isRegularCustomer: isRegular,
     isSuperAdmin: isSuper,
     can,
+    hasFeature,
     scopeOf,
   } = useAccess();
+  const getFontFileByLanguage = useFontFileByLanguage();
 
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
@@ -91,6 +101,9 @@ export function RoutesPage() {
   const canV1 = can(PERMISSIONS.ROUTES_V1);
   const canV2 = can(PERMISSIONS.ROUTES_V2);
   const canWifiTransfer = can(PERMISSIONS.ROUTES_WIFI_TRANSFER);
+  const canExcelImportV2 =
+    canManage && canV2 && hasFeature(FEATURES.EXCEL_IMPORT);
+  const canUsePAS = isSuper || hasFeature(FEATURES.PAS);
 
   // URL Deep Linking params
   const highlightRouteId =
@@ -107,6 +120,7 @@ export function RoutesPage() {
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
+  const [isImportV2Open, setIsImportV2Open] = useState(false);
 
   // Auto-open route creator for regular customer if routed with ?create=true
   useEffect(() => {
@@ -620,6 +634,19 @@ export function RoutesPage() {
                   </Button>
                 )}
 
+                {canExcelImportV2 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsImportV2Open(true)}
+                    disabled={!selectedDepot}
+                    title={!selectedDepot ? "Select a depot first" : "Import V2 Routes from Excel"}
+                  >
+                    <FileSpreadsheet data-icon="inline-start" />
+                    Import Excel
+                  </Button>
+                )}
+
                 {canV2 && (
                   <Button
                     size="sm"
@@ -691,15 +718,12 @@ export function RoutesPage() {
                 disabled={isRegionOrDepotAdmin}
               >
                 <SelectTrigger id="routes-region-select" className="w-full">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Box className="size-3.5 shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Select region...">
-                      {(val: string | null) => {
-                        if (!val) return null;
-                        return regionMap.get(val) || val;
-                      }}
-                    </SelectValue>
-                  </div>
+                  <SelectValue placeholder="Select region...">
+                    {(val: string | null) => {
+                      if (!val) return null;
+                      return regionMap.get(val) || val;
+                    }}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -724,15 +748,12 @@ export function RoutesPage() {
                 disabled={isDepotAdmin}
               >
                 <SelectTrigger id="routes-depot-select" className="w-full">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Warehouse className="size-3.5 shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Select depot...">
-                      {(val: string | null) => {
-                        if (!val) return null;
-                        return depotMap.get(val) || val;
-                      }}
-                    </SelectValue>
-                  </div>
+                  <SelectValue placeholder="Select depot...">
+                    {(val: string | null) => {
+                      if (!val) return null;
+                      return depotMap.get(val) || val;
+                    }}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -851,6 +872,19 @@ export function RoutesPage() {
                     {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
                   </Button>
                 )}
+                {canExcelImportV2 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsImportV2Open(true)}
+                    disabled={!selectedDepot}
+                    title={!selectedDepot ? "Select a depot first" : "Import V2 Routes from Excel"}
+                  >
+                    <FileSpreadsheet data-icon="inline-start" />
+                    Import Excel
+                  </Button>
+                )}
+
                 {canV2 && (
                   <Button size="sm" onClick={handleAddV2Route}>
                     <Plus data-icon="inline-start" />
@@ -922,6 +956,100 @@ export function RoutesPage() {
 
       {/* Signboard Wi-Fi Transfer Dialog */}
       {canWifiTransfer && <WifiTransferDialog />}
+
+      {/* V2 Routes Excel Import Dialog */}
+      {selectedDepot && activeOrgId && (
+        <ExcelImportDialog
+          open={isImportV2Open}
+          onOpenChange={setIsImportV2Open}
+          entity="routes_v2"
+          title="Import V2 Routes from Excel"
+          description={`Batch create V2 routes for ${selectedDepot.name} with default board layouts, bitmaps, and PAS records in a single atomic transaction.`}
+          sampleRows={[
+            {
+              route_number: "500CA",
+              source: "Majestic",
+              destination: "Banashankari",
+              via: "Corporation - Jayanagar",
+              is_split_route: "false",
+              route_number_1: "",
+              route_number_2: "",
+              separation: "-",
+              return: "false",
+              format: "two",
+              board_height: "16",
+              board_width: "160",
+              front_format: "two",
+              front_height: "32",
+              front_width: "192",
+              side_format: "two",
+              side_height: "16",
+              side_width: "160",
+              rear_format: "single",
+              rear_height: "16",
+              rear_width: "96",
+              internal_format: "single",
+              internal_height: "16",
+              internal_width: "160",
+              languages: "en,kn",
+            },
+          ]}
+          validateRows={(headers, rawRows) =>
+            validateV2RouteImportRows({
+              headers,
+              rawRows,
+              existingRoutes: ((routesData?.data as IRoute[]) || []).map((r) => ({
+                route_number: r.route_number,
+                return: r.return,
+              })),
+            })
+          }
+          onImportBatch={async (items) => {
+            const [stageColRes, stopsRes, stageAudiosRes] = await Promise.all([
+              supabase.from("routes").select("stage_audios").limit(1),
+              canUsePAS
+                ? supabase
+                    .from("stops")
+                    .select("*, stop_audios(id, url, file_name, file_size)")
+                    .eq("depot_id", selectedDepot.id)
+                : Promise.resolve({ data: [] }),
+              canUsePAS
+                ? supabase.from("stage_audios").select("*")
+                : Promise.resolve({ data: [] }),
+            ]);
+
+            const includeStageAudiosColumn = !stageColRes.error;
+            const { payloads, failedBitmaps } = await buildV2RoutesBatchPayloads({
+              items,
+              organizationId: activeOrgId,
+              depotId: selectedDepot.id,
+              createdBy: user?.id || "",
+              canUsePAS,
+              includeStageAudiosColumn,
+              depotStops: (stopsRes as any)?.data || [],
+              stageAudios: (stageAudiosRes as any)?.data || [],
+              getFontFamily: getFontFileByLanguage,
+            });
+
+            const { error } = await supabase.from("routes").insert(payloads);
+            if (error) {
+              throw new Error(
+                error.code === "23505"
+                  ? "One or more route numbers already exist in this depot."
+                  : error.message
+              );
+            }
+
+            if (failedBitmaps > 0) {
+              notify.warning(
+                `${failedBitmaps} slide text bitmap(s) could not be generated. Open those routes to regenerate bitmaps.`
+              );
+            }
+            await refetchRoutes();
+            notify.success(`Imported ${payloads.length} V2 route(s)`);
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

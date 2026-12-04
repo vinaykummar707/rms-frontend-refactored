@@ -82,7 +82,7 @@ describe("premadeAudioSlide helpers", () => {
     );
 
     expect(slide.format).toBe("single");
-    expect(slide.type).toBe("special message");
+    expect(slide.type).toBe("slogan");
     expect(slide.height).toBe(16);
     expect(slide.width).toBe(192);
     expect(slide.audioFileUrl).toBe(SAMPLE_AUDIO.url);

@@ -15,7 +15,11 @@ export type ThemeId =
   | "electric-cobalt"
   | "champagne-luxe"
   | "midnight-aurora"
-  | "mtn-south-africa";
+  | "mtn-south-africa"
+  | "neon-volt"
+  | "neon-volt-light"
+  | "neon-volt-teal"
+  | "neon-volt-teal-light";
 
 export type ThemeMode = "light" | "dark";
 

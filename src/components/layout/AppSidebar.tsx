@@ -106,8 +106,8 @@ export function AppSidebar() {
           to="/home"
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40">
-            <BusFront className="size-4.5 stroke-[2.2]" />
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sidebar text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40">
+            <BusFront className="size-4.5 stroke-[2.2] text-primary" />
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-bold tracking-tight text-sidebar-foreground">

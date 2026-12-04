@@ -6,8 +6,45 @@ import {
   busSchema,
   normalizeRegistrationNumber,
 } from "@/shared/schemas/bus.schema";
+import { AVAILABLE_LANGUAGES } from "@/config/constants/languages";
+import {
+  getDefaultSingleSimulation,
+  getDefaultTwoSimulation,
+  getDefaultThreeSimulation,
+} from "@/config/constants/defaultRouteValues";
+import {
+  DEFAULT_SIMULATION_HEIGHTS,
+  DEFAULT_SIMULATION_WIDTHS,
+  SIMULATION_FORMATS,
+  type Simulation,
+  type SimulationFormat,
+  type SimulationHeight,
+  type SimulationWidth,
+  type IRouteStopRecord,
+  type IRouteStageAudioRecord,
+  type SingleSimulationTexts,
+  type TwoSimulationTexts,
+  type ThreeSimulationTexts,
+} from "@/shared/types/routeConfigV2";
+import { parseViaNames } from "@/shared/utils/simulationUtils";
+import { fillMissingSlideBitmaps } from "@/features/bitmap/services/bitmapService";
+import {
+  generateRouteStageAudioRecords,
+  generateRouteStopRecords,
+  type RouteSimStopOption,
+} from "@/features/routes/utils/routeAnnouncementTransliteration";
+import {
+  buildSuggestionsForLanguage,
+  generateCombinations,
+} from "@/components/common/AutoTextGenerator";
+import type { IStageAudio } from "@/shared/types/stageAudio";
 
-export type ImportEntityType = "regions" | "depots" | "stops" | "buses";
+export type ImportEntityType =
+  | "regions"
+  | "depots"
+  | "stops"
+  | "buses"
+  | "routes_v2";
 
 export interface ExcelHeaderSpec {
   required: readonly string[];
@@ -45,6 +82,33 @@ export const EXCEL_HEADER_SPECS: Record<ImportEntityType, ExcelHeaderSpec> = {
       "camera_makers",
       "camera_display_orders",
       "active",
+    ],
+  },
+  routes_v2: {
+    required: ["route_number", "source", "destination"],
+    optional: [
+      "via",
+      "is_split_route",
+      "route_number_1",
+      "route_number_2",
+      "separation",
+      "return",
+      "format",
+      "board_height",
+      "board_width",
+      "front_format",
+      "front_height",
+      "front_width",
+      "side_format",
+      "side_height",
+      "side_width",
+      "rear_format",
+      "rear_height",
+      "rear_width",
+      "internal_format",
+      "internal_height",
+      "internal_width",
+      "languages",
     ],
   },
 };
@@ -746,4 +810,481 @@ export function downloadExcelTemplate(
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, entity);
   XLSX.writeFile(workbook, `${entity}_import_template.xlsx`);
+}
+
+export type BoardKey = "front" | "side" | "rear" | "internal";
+
+export interface BoardLayoutSpec {
+  format: SimulationFormat;
+  height: SimulationHeight;
+  width: SimulationWidth;
+}
+
+export interface ValidatedV2RouteInput {
+  route_number: string;
+  source: string;
+  destination: string;
+  via: string;
+  is_split_route: boolean;
+  route_number_1: string;
+  route_number_2: string;
+  separation: string;
+  return: boolean;
+  format: SimulationFormat;
+  board_height: SimulationHeight;
+  board_width: SimulationWidth;
+  boards: Record<BoardKey, BoardLayoutSpec>;
+  languages: string[];
+}
+
+export function validateV2RouteImportRows(params: {
+  headers: string[];
+  rawRows: Record<string, unknown>[];
+  existingRoutes?: Array<{ route_number: string; return?: boolean | null }>;
+}): ExcelValidationResult<ValidatedV2RouteInput> {
+  const headerErrors = validateExcelHeaders(
+    params.headers,
+    EXCEL_HEADER_SPECS.routes_v2
+  );
+  if (headerErrors.length === 0 && params.rawRows.length === 0) {
+    headerErrors.push("Spreadsheet contains no data rows to import.");
+  }
+
+  const validLangCodes = new Set(
+    AVAILABLE_LANGUAGES.map((l) => l.code.toLowerCase())
+  );
+  const existingSet = new Set(
+    (params.existingRoutes || []).map(
+      (r) =>
+        `${(r.route_number || "").trim().toLowerCase()}:${r.return ? "return" : "outbound"}`
+    )
+  );
+  const seenInFile = new Set<string>();
+  const rows: ExcelValidatedRow<ValidatedV2RouteInput>[] = [];
+  const validPayloads: ValidatedV2RouteInput[] = [];
+
+  params.rawRows.forEach((rawRow, idx) => {
+    const rowNumber = idx + 2;
+    const routeNumber = toCellString(rawRow.route_number);
+    const source = toCellString(rawRow.source);
+    const destination = toCellString(rawRow.destination);
+    const via = toCellString(rawRow.via);
+    const routeNumber1 = toCellString(rawRow.route_number_1);
+    const routeNumber2 = toCellString(rawRow.route_number_2);
+    const separation = toCellString(rawRow.separation) || "-";
+    const formatRaw = toCellString(rawRow.format) || "two";
+    const heightRaw = toCellString(rawRow.board_height);
+    const widthRaw = toCellString(rawRow.board_width);
+    const langsRaw = toCellString(rawRow.languages) || "en";
+    const errors: string[] = [];
+
+    const splitRes = parseStrictBoolean(rawRow.is_split_route, false);
+    if (splitRes.error) errors.push(splitRes.error.replace("active", "is_split_route"));
+
+    const returnRes = parseStrictBoolean(rawRow.return, false);
+    if (returnRes.error) errors.push(returnRes.error.replace("active", "return"));
+
+    if (!routeNumber) errors.push("route_number is required.");
+    if (!source) errors.push("source is required.");
+    if (!destination) errors.push("destination is required.");
+
+    if (splitRes.value && (!routeNumber1 || !routeNumber2)) {
+      errors.push(
+        "route_number_1 and route_number_2 are required when is_split_route is true."
+      );
+    }
+
+    if (!SIMULATION_FORMATS.includes(formatRaw as SimulationFormat)) {
+      errors.push(
+        `Invalid format "${formatRaw}" (expected: ${SIMULATION_FORMATS.join(", ")}).`
+      );
+    }
+
+    const boardHeight = heightRaw ? Number(heightRaw) : 16;
+    if (
+      !DEFAULT_SIMULATION_HEIGHTS.includes(boardHeight as SimulationHeight)
+    ) {
+      errors.push(
+        `Invalid board_height "${heightRaw}" (expected: ${DEFAULT_SIMULATION_HEIGHTS.join(" or ")}).`
+      );
+    }
+
+    const boardWidth = widthRaw ? Number(widthRaw) : 160;
+    if (!DEFAULT_SIMULATION_WIDTHS.includes(boardWidth as SimulationWidth)) {
+      errors.push(
+        `Invalid board_width "${widthRaw}" (expected: ${DEFAULT_SIMULATION_WIDTHS.join(", ")}).`
+      );
+    }
+
+    const boardKeys: BoardKey[] = ["front", "side", "rear", "internal"];
+    const boards = {} as Record<BoardKey, BoardLayoutSpec>;
+    for (const bk of boardKeys) {
+      const bFmtRaw = toCellString(rawRow[`${bk}_format`]) || formatRaw;
+      const bHeightRaw = toCellString(rawRow[`${bk}_height`]);
+      const bWidthRaw = toCellString(rawRow[`${bk}_width`]);
+
+      if (!SIMULATION_FORMATS.includes(bFmtRaw as SimulationFormat)) {
+        errors.push(
+          `Invalid ${bk}_format "${bFmtRaw}" (expected: ${SIMULATION_FORMATS.join(", ")}).`
+        );
+      }
+
+      const bHeight = bHeightRaw ? Number(bHeightRaw) : boardHeight;
+      if (!DEFAULT_SIMULATION_HEIGHTS.includes(bHeight as SimulationHeight)) {
+        errors.push(
+          `Invalid ${bk}_height "${bHeightRaw}" (expected: ${DEFAULT_SIMULATION_HEIGHTS.join(" or ")}).`
+        );
+      }
+
+      const bWidth = bWidthRaw ? Number(bWidthRaw) : boardWidth;
+      if (!DEFAULT_SIMULATION_WIDTHS.includes(bWidth as SimulationWidth)) {
+        errors.push(
+          `Invalid ${bk}_width "${bWidthRaw}" (expected: ${DEFAULT_SIMULATION_WIDTHS.join(", ")}).`
+        );
+      }
+
+      boards[bk] = {
+        format: bFmtRaw as SimulationFormat,
+        height: bHeight as SimulationHeight,
+        width: bWidth as SimulationWidth,
+      };
+    }
+
+    const languages = langsRaw
+      .split(",")
+      .map((l) => l.trim().toLowerCase())
+      .filter(Boolean);
+    if (languages.length === 0) {
+      errors.push("At least one valid language code is required.");
+    } else {
+      const invalidLangs = languages.filter((l) => !validLangCodes.has(l));
+      if (invalidLangs.length > 0) {
+        errors.push(`Unsupported language code(s): ${invalidLangs.join(", ")}.`);
+      }
+    }
+
+    if (routeNumber) {
+      const dupKey = `${routeNumber.toLowerCase()}:${returnRes.value ? "return" : "outbound"}`;
+      if (existingSet.has(dupKey)) {
+        errors.push(
+          `A ${returnRes.value ? "return" : "outbound"} route "${routeNumber}" already exists in this depot.`
+        );
+      } else if (seenInFile.has(dupKey)) {
+        errors.push(
+          `Duplicate ${returnRes.value ? "return" : "outbound"} route "${routeNumber}" in spreadsheet.`
+        );
+      } else {
+        seenInFile.add(dupKey);
+      }
+    }
+
+    const payload: ValidatedV2RouteInput | null =
+      errors.length === 0
+        ? {
+            route_number: routeNumber,
+            source,
+            destination,
+            via,
+            is_split_route: splitRes.value,
+            route_number_1: splitRes.value ? routeNumber1 : "",
+            route_number_2: splitRes.value ? routeNumber2 : "",
+            separation,
+            return: returnRes.value,
+            format: formatRaw as SimulationFormat,
+            board_height: boardHeight as SimulationHeight,
+            board_width: boardWidth as SimulationWidth,
+            boards,
+            languages: Array.from(new Set(languages)),
+          }
+        : null;
+
+    if (payload) validPayloads.push(payload);
+
+    rows.push({
+      rowNumber,
+      raw: {
+        route_number: routeNumber,
+        source,
+        destination,
+        via,
+        is_split_route: String(splitRes.value),
+        return: String(returnRes.value),
+        format: formatRaw,
+        board_height: String(boardHeight),
+        board_width: String(boardWidth),
+        languages: languages.join(", "),
+      },
+      payload,
+      errors,
+    });
+  });
+
+  return {
+    headers: params.headers,
+    headerErrors,
+    rows,
+    validPayloads,
+    hasErrors: headerErrors.length > 0 || rows.some((r) => r.errors.length > 0),
+  };
+}
+
+export interface ResolvedBoardTexts {
+  singleText: string;
+  twoText: string;
+  threeUpperText: string;
+  threeLowerText: string;
+}
+
+export async function resolveBoardTextsForLanguage(
+  item: ValidatedV2RouteInput,
+  lang: string,
+  transliterate?: (word: string, langCode: string) => Promise<string[]>
+): Promise<ResolvedBoardTexts> {
+  const sep = item.separation || "-";
+  const primaryNumber = item.is_split_route
+    ? item.route_number_1 && item.route_number_2
+      ? `${item.route_number_1}/${item.route_number_2}`
+      : item.route_number_1 || item.route_number_2
+    : item.route_number;
+  const viaLabel = item.via
+    ? /^via\b/i.test(item.via)
+      ? item.via
+      : `VIA ${item.via}`
+    : "";
+
+  const baseCombos = generateCombinations(item, false);
+  const srcDestText =
+    baseCombos.find((c) => c.category === "Source ⇄ Destination")?.value ||
+    `${item.source} ${sep} ${item.destination}`;
+  const singleEnglish = viaLabel
+    ? `${primaryNumber} ${sep} ${item.source} ${sep} ${item.destination} ${viaLabel}`
+    : baseCombos.find((c) => c.category === "Combined Format")?.value ||
+      `${primaryNumber} ${sep} ${item.source} ${sep} ${item.destination}`;
+  const twoEnglish = viaLabel ? `${srcDestText} ${viaLabel}` : srcDestText;
+  const threeUpperEnglish = srcDestText;
+  const threeLowerEnglish = viaLabel || item.destination;
+
+  const targetCombos = [
+    { value: singleEnglish, category: "Combined Format" },
+    { value: twoEnglish, category: "Source ⇄ Destination" },
+    { value: threeUpperEnglish, category: "Source ⇄ Destination" },
+    { value: threeLowerEnglish, category: viaLabel ? "Via" : "Route + Destination" },
+  ];
+
+  const translated = await buildSuggestionsForLanguage(
+    targetCombos,
+    item,
+    lang,
+    transliterate
+  );
+
+  return {
+    singleText: translated[0]?.value || singleEnglish,
+    twoText: translated[1]?.value || twoEnglish,
+    threeUpperText: translated[2]?.value || threeUpperEnglish,
+    threeLowerText: translated[3]?.value || threeLowerEnglish,
+  };
+}
+
+function buildBoardSlideForLanguage(
+  item: ValidatedV2RouteInput,
+  boardSpec: BoardLayoutSpec,
+  lang: string,
+  texts: ResolvedBoardTexts
+): Simulation {
+  const halfHeight = Math.floor(boardSpec.height / 2);
+  let slide: Simulation;
+
+  if (boardSpec.format === "single") {
+    slide = getDefaultSingleSimulation(texts.singleText, "route");
+    const t = slide.texts as SingleSimulationTexts;
+    t.text.language = lang;
+    t.text.fontHeight = boardSpec.height;
+  } else if (boardSpec.format === "three") {
+    slide = getDefaultThreeSimulation(
+      item.route_number,
+      texts.threeUpperText,
+      texts.threeLowerText,
+      "route",
+      item.route_number_1,
+      item.route_number_2,
+      item.is_split_route
+    );
+    const t = slide.texts as ThreeSimulationTexts;
+    t.upperHalfText.language = lang;
+    t.upperHalfText.fontHeight = halfHeight;
+    t.lowerHalfText.language = lang;
+    t.lowerHalfText.fontHeight = halfHeight;
+    if (t.sideText) {
+      t.sideText.language = lang;
+      t.sideText.fontHeight = boardSpec.height;
+    }
+    if (t.routeNumber1) {
+      t.routeNumber1.language = lang;
+      t.routeNumber1.fontHeight = halfHeight;
+    }
+    if (t.routeNumber2) {
+      t.routeNumber2.language = lang;
+      t.routeNumber2.fontHeight = halfHeight;
+    }
+  } else {
+    slide = getDefaultTwoSimulation(
+      item.route_number,
+      texts.twoText,
+      "route",
+      item.route_number_1,
+      item.route_number_2,
+      item.is_split_route
+    );
+    const t = slide.texts as TwoSimulationTexts;
+    t.text.language = lang;
+    t.text.fontHeight = boardSpec.height;
+    if (t.sideText) {
+      t.sideText.language = lang;
+      t.sideText.fontHeight = boardSpec.height;
+    }
+    if (t.routeNumber1) {
+      t.routeNumber1.language = lang;
+      t.routeNumber1.fontHeight = halfHeight;
+    }
+    if (t.routeNumber2) {
+      t.routeNumber2.language = lang;
+      t.routeNumber2.fontHeight = halfHeight;
+    }
+  }
+
+  slide.height = boardSpec.height;
+  slide.width = boardSpec.width;
+  return slide;
+}
+
+export async function buildV2RoutesBatchPayloads(params: {
+  items: ValidatedV2RouteInput[];
+  organizationId: string;
+  depotId: string;
+  createdBy: string;
+  canUsePAS: boolean;
+  includeStageAudiosColumn: boolean;
+  depotStops?: Array<{
+    id?: string;
+    name?: string;
+    name_kn?: string;
+    stop_audios?: unknown;
+    up_latitude?: number | string | null;
+    up_longitude?: number | string | null;
+    latitude?: number | string | null;
+    longitude?: number | string | null;
+  }>;
+  stageAudios?: IStageAudio[];
+  getFontFamily: (language: string, zoneKey: string, fontHeight?: number) => string;
+}): Promise<{
+  payloads: Record<string, unknown>[];
+  failedBitmaps: number;
+}> {
+  const depotStops = params.depotStops || [];
+  const stageAudios = params.stageAudios || [];
+  let failedBitmaps = 0;
+  const payloads: Record<string, unknown>[] = [];
+
+  for (const item of params.items) {
+    const localizedTexts: Array<{ lang: string; texts: ResolvedBoardTexts }> = [];
+    for (const lang of item.languages) {
+      const texts = await resolveBoardTextsForLanguage(item, lang);
+      localizedTexts.push({ lang, texts });
+    }
+
+    const boardKeys: BoardKey[] = ["front", "side", "rear", "internal"];
+    const boardSlides = boardKeys.map((bk) =>
+      localizedTexts.map(({ lang, texts }) =>
+        buildBoardSlideForLanguage(item, item.boards[bk], lang, texts)
+      )
+    );
+
+    const [frontRes, sideRes, rearRes, internalRes] = await Promise.all(
+      boardSlides.map((slidesForBoard) =>
+        fillMissingSlideBitmaps(slidesForBoard, {
+          isSplitRoute: item.is_split_route,
+          getFontFamily: params.getFontFamily,
+        })
+      )
+    );
+
+    failedBitmaps +=
+      frontRes.failed + sideRes.failed + rearRes.failed + internalRes.failed;
+
+    let stopsPayload: IRouteStopRecord[] = [];
+    let stageAudiosPayload: IRouteStageAudioRecord[] = [];
+
+    if (params.canUsePAS) {
+      const viaNames = parseViaNames(item.via);
+      const stopNames = [item.source, ...viaNames, item.destination].filter(Boolean);
+      const routeStops: RouteSimStopOption[] = stopNames.map((name, idx) => {
+        const matched = depotStops.find(
+          (s) => s.name && s.name.toLowerCase().trim() === name.toLowerCase().trim()
+        );
+        return {
+          id: matched?.id || `import-stop-${idx + 1}`,
+          name: matched?.name || name,
+          name_kn: matched?.name_kn,
+          stop_audios: matched?.stop_audios,
+          latitude: matched?.up_latitude ?? matched?.latitude,
+          longitude: matched?.up_longitude ?? matched?.longitude,
+        };
+      });
+
+      if (routeStops.length > 0) {
+        try {
+          stopsPayload = await generateRouteStopRecords({
+            stops: routeStops,
+            languages: item.languages,
+            depotStops,
+            getFontFamily: params.getFontFamily,
+            fontHeight: item.boards.internal.height,
+          });
+        } catch (err) {
+          console.warn("[excelImport] Failed generating stop records:", err);
+        }
+      }
+
+      try {
+        stageAudiosPayload = await generateRouteStageAudioRecords({
+          languages: item.languages,
+          stageAudios,
+          getFontFamily: params.getFontFamily,
+          fontHeight: item.boards.internal.height,
+        });
+      } catch (err) {
+        console.warn("[excelImport] Failed generating stage audio records:", err);
+      }
+    }
+
+    const rowPayload: Record<string, unknown> = {
+      route_number: item.route_number,
+      source: item.source,
+      destination: item.destination,
+      via: item.via,
+      is_split_route: item.is_split_route,
+      route_number_1: item.route_number_1,
+      route_number_2: item.route_number_2,
+      separation: item.separation,
+      return: item.return,
+      version: "2.0",
+      organization_id: params.organizationId,
+      depot_id: params.depotId,
+      created_by: params.createdBy,
+      front: frontRes.slides,
+      side: sideRes.slides,
+      rear: rearRes.slides,
+      internal: internalRes.slides,
+      stops: stopsPayload,
+    };
+
+    if (params.includeStageAudiosColumn) {
+      rowPayload.stage_audios = stageAudiosPayload;
+    }
+
+    payloads.push(rowPayload);
+  }
+
+  return { payloads, failedBitmaps };
 }

@@ -77,7 +77,7 @@ export function AppHeader() {
       <div className="flex items-center gap-2 shrink-0">
         <GlobalOrgSelector />
 
-        <Separator orientation="vertical" className="h-4 mx-0.5 hidden sm:block" />
+        <Separator orientation="vertical" className=" mx-0.5 hidden sm:block" />
 
         {/* Quick Theme Switcher & Appearance Gallery */}
         <ThemeSwitcher />
@@ -97,9 +97,9 @@ export function AppHeader() {
                 {userInitials}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden md:inline-block text-xs font-medium text-foreground max-w-[140px] truncate">
+            {/* <span className="hidden md:inline-block text-xs font-medium text-foreground max-w-[140px] truncate">
               {user?.email}
-            </span>
+            </span> */}
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">

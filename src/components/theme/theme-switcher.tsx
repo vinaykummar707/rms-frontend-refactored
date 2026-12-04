@@ -55,17 +55,17 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
                 render={
                   <Button
                     type="button"
-                    variant="soft"
+                    variant="default"
                     size={compact ? "icon" : "sm"}
                     className={compact ? "rounded-full" : "gap-1.5"}
                     aria-label="Switch application theme"
                   >
                     <Palette className="size-4" />
-                    {!compact && (
+                    {/* {!compact && (
                       <span className="hidden lg:inline text-xs font-medium">
                         {activeTheme.shortName}
                       </span>
-                    )}
+                    )} */}
                   </Button>
                 }
               />

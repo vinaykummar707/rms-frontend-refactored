@@ -26,6 +26,10 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   "champagne-luxe",
   "midnight-aurora",
   "mtn-south-africa",
+  "neon-volt",
+  "neon-volt-light",
+  "neon-volt-teal",
+  "neon-volt-teal-light",
 ] as const;
 
 export const THEME_COLLECTIONS_ORDER: readonly ThemeCollection[] = [

@@ -666,12 +666,12 @@ export function AccessRegistryPage() {
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <SearchInput
-                    containerClassName="w-full sm:w-[220px]"
+                    containerClassName=""
                     value={rolePermSearch}
                     onChange={setRolePermSearch}
                     placeholder="Filter permissions..."
                   />
-                  <div className="w-full sm:w-[220px]">
+                  <div className="">
                     <Select
                       value={effectiveRole?.id || ""}
                       onValueChange={(val) => val && setSelectedRoleId(val)}
@@ -899,7 +899,7 @@ export function AccessRegistryPage() {
         </TabsContent>
 
         {/* Tab 2: Per-Organization Feature Toggles */}
-        <TabsContent value="org-features" className="space-y-4">
+        <TabsContent value="org-features" className="space-y-4 ">
           <Card>
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -913,7 +913,7 @@ export function AccessRegistryPage() {
                   </CardDescription>
                 </div>
 
-                <div className="w-full sm:w-[260px]">
+                <div className="">
                   <Select
                     value={effectiveOrgId}
                     onValueChange={(val) => val && setSelectedOrgId(val)}
@@ -951,7 +951,7 @@ export function AccessRegistryPage() {
                         </div>
                         <div>
                           <h3 className="text-sm font-semibold text-foreground leading-none">
-                            Organization Theme &amp; Branding
+                            Theme &amp; Branding
                           </h3>
                           <p className="text-xs text-muted-foreground mt-1">
                             Automatically applies this theme whenever a user logs in under {activeOrg.name}.
@@ -1016,7 +1016,7 @@ export function AccessRegistryPage() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <div className="w-full sm:w-[250px]">
+                            <div className="">
                               <Select
                                 value={assignedThemeId || "__default__"}
                                 disabled={orgThemeMutation.isPending}
@@ -1034,7 +1034,7 @@ export function AccessRegistryPage() {
                                 <SelectTrigger aria-label={`Select theme for ${activeOrg.name}`}>
                                   <SelectValue placeholder="Choose theme..." />
                                 </SelectTrigger>
-                                <SelectContent className="max-h-72">
+                                <SelectContent alignItemWithTrigger={false} className="max-h-72">
                                   <SelectGroup>
                                     {themeItems.map((opt) => (
                                       <SelectItem key={opt.value} value={opt.value}>
@@ -1101,7 +1101,7 @@ export function AccessRegistryPage() {
                   </CardDescription>
                 </div>
 
-                <div className="w-full sm:w-[280px]">
+                <div className="">
                   <Select
                     value={effectiveRegularUserId}
                     onValueChange={(val) => val && setSelectedRegularUserId(val)}

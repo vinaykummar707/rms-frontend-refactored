@@ -106,7 +106,7 @@ function contrastRatio(hexA: string, hexB: string): number {
 }
 
 describe("Multi-Theme Registry & Validation", () => {
-  it("registers all 17 curated theme presets with complete metadata and collection coverage", () => {
+  it("registers all 21 curated theme presets with complete metadata and collection coverage", () => {
     expect(VALID_THEME_IDS).toEqual([
       "premium-enterprise",
       "vivid-saas",
@@ -125,8 +125,12 @@ describe("Multi-Theme Registry & Validation", () => {
       "champagne-luxe",
       "midnight-aurora",
       "mtn-south-africa",
+      "neon-volt",
+      "neon-volt-light",
+      "neon-volt-teal",
+      "neon-volt-teal-light",
     ]);
-    expect(THEME_REGISTRY).toHaveLength(17);
+    expect(THEME_REGISTRY).toHaveLength(21);
 
     const collectionCounts = new Map<string, number>();
 
@@ -155,7 +159,7 @@ describe("Multi-Theme Registry & Validation", () => {
     expect(collectionCounts.get("Professional")).toBe(2);
     expect(collectionCounts.get("Expressive")).toBe(5);
     expect(collectionCounts.get("Natural")).toBe(2);
-    expect(collectionCounts.get("Technical")).toBe(2);
+    expect(collectionCounts.get("Technical")).toBe(6);
     expect(collectionCounts.get("Luxury")).toBe(2);
 
     for (const themeId of VALID_THEME_IDS) {
@@ -166,10 +170,10 @@ describe("Multi-Theme Registry & Validation", () => {
   });
 
   it("filters themes accurately by search query, appearance mode, and category", () => {
-    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(17);
+    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(21);
 
     const lightThemes = filterThemes(THEME_REGISTRY, { mode: "light" });
-    expect(lightThemes).toHaveLength(13);
+    expect(lightThemes).toHaveLength(15);
     expect(lightThemes.every((t) => t.mode === "light")).toBe(true);
 
     const darkThemes = filterThemes(THEME_REGISTRY, { mode: "dark" });
@@ -177,6 +181,8 @@ describe("Multi-Theme Registry & Validation", () => {
       "dark-premium",
       "graphite-pro",
       "cyber-indigo",
+      "neon-volt",
+      "neon-volt-teal",
       "midnight-aurora",
     ]);
 
@@ -187,6 +193,10 @@ describe("Multi-Theme Registry & Validation", () => {
       "rich-automotive",
       "graphite-pro",
       "cyber-indigo",
+      "neon-volt",
+      "neon-volt-light",
+      "neon-volt-teal",
+      "neon-volt-teal-light",
     ]);
 
     const indigoMatches = filterThemes(THEME_REGISTRY, { query: "indigo" });
@@ -275,7 +285,7 @@ describe("Theme Storage Persistence & Migration", () => {
 });
 
 describe("Document Theme Application & Dark Mode Sync", () => {
-  it("synchronizes data-theme, light/dark root classes, and colorScheme across all 17 themes", () => {
+  it("synchronizes data-theme, light/dark root classes, and colorScheme across all 21 themes", () => {
     const root = createMockRootElement();
 
     for (const def of THEME_REGISTRY) {
@@ -397,7 +407,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--destructive-subtle-foreground", "--destructive-subtle"],
   ];
 
-  it("defines the complete token contract and passes WCAG AA text contrast across all 17 CSS files", () => {
+  it("defines the complete token contract and passes WCAG AA text contrast across all 21 CSS files", () => {
     const themesDir = path.resolve(import.meta.dirname, "../../../styles/themes");
     const contrastFailures: string[] = [];
 
@@ -439,7 +449,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     }
   });
 
-  it("keeps index.html early theme bootstrap aligned with storage keys and all 17 theme modes", () => {
+  it("keeps index.html early theme bootstrap aligned with storage keys and all 21 theme modes", () => {
     const htmlPath = path.resolve(import.meta.dirname, "../../../../index.html");
     const html = fs.readFileSync(htmlPath, "utf8");
     expect(html).toContain(THEME_STORAGE_KEY);
@@ -453,6 +463,10 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     expect(resolveOrganizationTheme("ocean-blue")).toBe("ocean-blue");
     expect(resolveOrganizationTheme("midnight-aurora")).toBe("midnight-aurora");
     expect(resolveOrganizationTheme("mtn-south-africa")).toBe("mtn-south-africa");
+    expect(resolveOrganizationTheme("neon-volt")).toBe("neon-volt");
+    expect(resolveOrganizationTheme("neon-volt-light")).toBe("neon-volt-light");
+    expect(resolveOrganizationTheme("neon-volt-teal")).toBe("neon-volt-teal");
+    expect(resolveOrganizationTheme("neon-volt-teal-light")).toBe("neon-volt-teal-light");
     expect(resolveOrganizationTheme(null)).toBeNull();
     expect(resolveOrganizationTheme(undefined)).toBeNull();
     expect(resolveOrganizationTheme("not-a-theme")).toBeNull();

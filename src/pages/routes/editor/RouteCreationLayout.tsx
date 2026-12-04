@@ -218,11 +218,15 @@ const BOARD_ITEMS = [
 
 type InternalSubTab = "route" | "stops" | "announcements" | "special_messages";
 
-const INTERNAL_SUB_TABS: ReadonlyArray<{ id: InternalSubTab; label: string }> = [
-  { id: "route", label: "Route Info" },
-  { id: "stops", label: "Stops" },
-  { id: "announcements", label: "Announcements" },
-  { id: "special_messages", label: "Special Messages" },
+const INTERNAL_SUB_TABS: ReadonlyArray<{
+  id: InternalSubTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "route", label: "Route Info", icon: GitBranch },
+  { id: "stops", label: "Stops", icon: MapPin },
+  { id: "announcements", label: "Slogans", icon: Mic },
+  { id: "special_messages", label: "Special Messages", icon: MessageSquare },
 ];
 
 const matchesInternalSubTab = (sim: Simulation, subTab: InternalSubTab): boolean => {
@@ -1907,7 +1911,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         const latestList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
         const updatedList = [...latestList, fitted];
         setValue(Tab.INTERNAL as any, updatedList, { shouldDirty: true });
-        setInternalSubTab("special_messages");
+        setInternalSubTab("announcements");
         setSelectedSimulationIndex(updatedList.length - 1);
 
         if (bitmapFailed) {
@@ -2260,7 +2264,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* TOP APPLICATION BAR                                      */}
           {/* ========================================================= */}
-          <div className="relative flex min-h-12 w-full flex-none flex-wrap items-center justify-between border-b border-border bg-card px-3 sm:px-4 py-1.5 lg:py-0 gap-2 select-none">
+          <div className="relative flex min-h-12 w-full flex-none flex-wrap items-center justify-between  border-border bg-card px-3 sm:px-4 py-1.5 lg:py-0 gap-2 select-none">
             {/* Left: Back & Route Identity */}
             <div className="flex items-center gap-2 min-w-0 shrink-0">
               <ActionTooltip content="Return to Routes list" side="bottom">
@@ -2424,7 +2428,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* TOP CANVAS & LED STAGE SECTION                           */}
           {/* ========================================================= */}
-          <div className="flex flex-col flex-none w-full border-b border-border bg-surface-sunken/50 px-4 py-2.5 shadow-2xs">
+          <div className="flex flex-col flex-none w-full  border-border bg-surface-sunken/50 px-4 py-1.5 shadow-2xs">
             {/* Centered Hardware Bezel LED Screen */}
             <div ref={setLedStageEl} className="flex flex-col items-center justify-center w-full py-1">
               <div className="flex flex-col items-center w-fit max-w-full rounded-2xl bg-card p-3 shadow-sm border border-border ring-1 ring-border/50">
@@ -2515,7 +2519,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* BOTTOM MULTI-COLUMN WORKSPACE                            */}
           {/* ========================================================= */}
-          <div className="flex flex-col md:flex-row w-full overflow-y-auto md:overflow-hidden flex-1 min-h-0 bg-surface-sunken/60 p-3 sm:p-4 gap-3 sm:gap-4">
+          <div className="flex flex-col md:flex-row w-full overflow-y-auto md:overflow-hidden flex-1 min-h-0 bg-surface-sunken/60 p-2 sm:p-2 gap-2 sm:gap-2">
             {/* ------------------------------------------------------- */}
             {/* RAIL 0: BOARDS SELECTOR CARD                            */}
             {/* ------------------------------------------------------- */}
@@ -2568,7 +2572,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
                 {/* 3 Full-Height Equal-Width Panels */}
                 <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:h-full min-h-0">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 lg:h-full min-h-0">
                     {/* PANEL 1: ROUTE INFO */}
                     <Card className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
@@ -3965,97 +3969,6 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           onOpenPremadePicker={() => setIsPremadePickerOpen(true)}
                         />
                       )}
-
-                    {/* ATTACHED PREMADE AUDIO (Tab.INTERNAL non-slogan slides) */}
-                    {selectedTab === Tab.INTERNAL && currentSimulation?.type !== "slogan" && (
-                      <div className="space-y-2 pt-2 border-t border-border/60">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                            <Volume2 className="size-3.5 text-primary" />
-                            <span>Slide Announcement Audio</span>
-                          </span>
-                          {currentSimulation?.audioFileUrl && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => {
-                                if (currentSimulation.audioFileUrl === playingSlideAudioUrl) {
-                                  stopChainedAudio();
-                                }
-                                setValue(`${selectedTab}.${safeSimulationIndex}.audioFileUrl` as any, null, {
-                                  shouldDirty: true,
-                                });
-                                setValue(`${selectedTab}.${safeSimulationIndex}.audioFileName` as any, null, {
-                                  shouldDirty: true,
-                                });
-                                setValue(`${selectedTab}.${safeSimulationIndex}.audioStoragePath` as any, null, {
-                                  shouldDirty: true,
-                                });
-                                setValue(`${selectedTab}.${safeSimulationIndex}.audioSource` as any, null, {
-                                  shouldDirty: true,
-                                });
-                              }}
-                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                            >
-                              Remove Audio
-                            </Button>
-                          )}
-                        </div>
-
-                        {currentSimulation?.audioFileUrl ? (
-                          <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2">
-                            <span
-                              className="text-xs font-mono text-warning truncate"
-                              title={currentSimulation.audioFileName || "premade-audio.mp3"}
-                            >
-                              {currentSimulation.audioFileName || "premade-audio.mp3"}
-                            </span>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant={
-                                playingSlideAudioUrl === currentSimulation.audioFileUrl
-                                  ? "default"
-                                  : "outline"
-                              }
-                              onClick={() => toggleSlideAudio(currentSimulation.audioFileUrl)}
-                              className="shrink-0"
-                            >
-                              {playingSlideAudioUrl === currentSimulation.audioFileUrl ? (
-                                <>
-                                  <Square className="size-3 fill-current" data-icon="inline-start" />
-                                  <span>Stop</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="size-3 fill-current" data-icon="inline-start" />
-                                  <span>Play</span>
-                                </>
-                              )}
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-2.5 py-2">
-                            <span className="text-xs text-muted-foreground">
-                              No audio attached to this slide.
-                            </span>
-                            {canUsePremadeAudios && (
-                              <Button
-                                type="button"
-                                size="xs"
-                                variant="outline"
-                                onClick={() => setIsPremadePickerOpen(true)}
-                                className="shrink-0"
-                              >
-                                <FileAudio className="size-3" data-icon="inline-start" />
-                                <span>Pick Premade</span>
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </CardContent>
                 </div>
               )}
@@ -4084,11 +3997,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     }}
                   >
                     <TabsList>
-                      {visibleInternalSubTabs.map((sub) => (
-                        <TabsTrigger key={sub.id} value={sub.id}>
-                          {sub.label}
-                        </TabsTrigger>
-                      ))}
+                      {visibleInternalSubTabs.map((sub) => {
+                        const SubIcon = sub.icon;
+                        return (
+                          <TabsTrigger key={sub.id} value={sub.id}>
+                            <SubIcon className="size-3.5" data-icon="inline-start" />
+                            <span>{sub.label}</span>
+                          </TabsTrigger>
+                        );
+                      })}
                     </TabsList>
                   </Tabs>
                 </div>
@@ -4194,19 +4111,19 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           )}
                           {(selectedTab !== Tab.INTERNAL || internalSubTab === "announcements") && (
                             <DropdownMenuItem onClick={() => handleAddSlide("single", "slogan")}>
-                              <MessageSquare className="size-3.5 text-warning" />
+                              <Mic className="size-3.5 text-warning" />
                               <span>Slogan / Announcement</span>
                             </DropdownMenuItem>
                           )}
                           {(selectedTab !== Tab.INTERNAL || internalSubTab === "special_messages") && (
                             <DropdownMenuItem onClick={() => handleAddSlide("single", "special message")}>
-                              <Mic className="size-3.5 text-warning" />
+                              <MessageSquare className="size-3.5 text-warning" />
                               <span>Special Message</span>
                             </DropdownMenuItem>
                           )}
                           {canUsePremadeAudios &&
                             selectedTab === Tab.INTERNAL &&
-                            internalSubTab === "special_messages" && (
+                            internalSubTab === "announcements" && (
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>

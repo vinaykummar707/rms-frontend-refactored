@@ -71,7 +71,7 @@ export async function createInternalSlideFromPremadeAudio(
   const defaultLangHeight = getDefaultFontHeightForLanguage(routeLang, "text") || height;
   const resolvedFontHeight = Math.min(defaultLangHeight, height);
 
-  const slide = getDefaultSingleSimulation(slideText, "special message");
+  const slide = getDefaultSingleSimulation(slideText, "slogan");
   slide.height = height;
   slide.width = width;
   slide.audioFileUrl = audio.url || null;

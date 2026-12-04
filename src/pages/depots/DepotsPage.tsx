@@ -60,7 +60,6 @@ import {
   Plus,
   RefreshCw,
   Compass,
-  Filter,
   Box,
   FileSpreadsheet,
 } from "lucide-react";
@@ -451,15 +450,12 @@ export function DepotsPage() {
                   items={regionItems}
                 >
                   <SelectTrigger id="depot-region-filter" className="w-full">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Filter className="size-3.5 shrink-0 text-muted-foreground" />
-                      <SelectValue placeholder="Select region...">
-                        {(val: string | null) => {
-                          if (!val) return null;
-                          return regionMap.get(val) || val;
-                        }}
-                      </SelectValue>
-                    </div>
+                    <SelectValue placeholder="Select region...">
+                      {(val: string | null) => {
+                        if (!val) return null;
+                        return regionMap.get(val) || val;
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>

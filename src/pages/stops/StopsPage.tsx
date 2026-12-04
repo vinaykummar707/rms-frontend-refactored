@@ -48,7 +48,6 @@ import {
   Warehouse,
   Building2,
   Box,
-  Map as MapIcon,
   Download,
   FileSpreadsheet,
 } from "lucide-react";
@@ -506,15 +505,12 @@ export function StopsPage() {
                 disabled={isRegionOrDepotAdmin}
               >
                 <SelectTrigger id="stops-region-select" className="w-full">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <MapIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Select region...">
-                      {(val: string | null) => {
-                        if (!val) return null;
-                        return regionMap.get(val) || val;
-                      }}
-                    </SelectValue>
-                  </div>
+                  <SelectValue placeholder="Select region...">
+                    {(val: string | null) => {
+                      if (!val) return null;
+                      return regionMap.get(val) || val;
+                    }}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -539,15 +535,12 @@ export function StopsPage() {
                 disabled={isDepotAdmin}
               >
                 <SelectTrigger id="stops-depot-select" className="w-full">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Warehouse className="size-3.5 shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Select depot...">
-                      {(val: string | null) => {
-                        if (!val) return null;
-                        return depotMap.get(val) || val;
-                      }}
-                    </SelectValue>
-                  </div>
+                  <SelectValue placeholder="Select depot...">
+                    {(val: string | null) => {
+                      if (!val) return null;
+                      return depotMap.get(val) || val;
+                    }}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>

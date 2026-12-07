@@ -2194,44 +2194,100 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
         if (hasStageAudiosCol) {
           payload.stage_audios = stageAudiosPayload;
+        } else {
+          delete payload.stage_audios;
         }
+
+        const isStageAudiosSchemaCacheError = (err: any) => {
+          const msg = String(err?.message || "").toLowerCase();
+          return msg.includes("stage_audios") && msg.includes("schema cache");
+        };
 
         if (mode === "edit") {
           updateRoute(
             { id: data.id, payload: { ...payload, id: data.id } },
             {
               onSuccess: () => {
+                releaseSubmitLock();
                 notify.success("Route updated successfully");
                 setHasBeenSaved(true);
                 clearDesiredLanguages();
                 navigate(-1);
               },
               onError: (err: any) => {
+                if (isStageAudiosSchemaCacheError(err) && "stage_audios" in payload) {
+                  hasStageAudiosColumnCache = false;
+                  const fallbackPayload = { ...payload };
+                  delete fallbackPayload.stage_audios;
+                  updateRoute(
+                    { id: data.id, payload: { ...fallbackPayload, id: data.id } },
+                    {
+                      onSuccess: () => {
+                        notify.success("Route updated successfully");
+                        setHasBeenSaved(true);
+                        clearDesiredLanguages();
+                        navigate(-1);
+                      },
+                      onError: (retryErr: any) => {
+                        notify.error(
+                          retryErr?.code === "23505"
+                            ? `Route number "${trimmedRouteNum}" is already used by another route in this depot.`
+                            : `Error updating route: ${retryErr.message || "Unknown error"}`
+                        );
+                      },
+                      onSettled: releaseSubmitLock,
+                    }
+                  );
+                  return;
+                }
                 notify.error(
                   err?.code === "23505"
                     ? `Route number "${trimmedRouteNum}" is already used by another route in this depot.`
                     : `Error updating route: ${err.message || "Unknown error"}`
                 );
+                releaseSubmitLock();
               },
-              onSettled: releaseSubmitLock,
             }
           );
         } else {
           createRoute(payload, {
             onSuccess: () => {
+              releaseSubmitLock();
               notify.success("Route created successfully");
               setHasBeenSaved(true);
               clearDesiredLanguages();
               navigate(-1);
             },
             onError: (err: any) => {
+              if (isStageAudiosSchemaCacheError(err) && "stage_audios" in payload) {
+                hasStageAudiosColumnCache = false;
+                const fallbackPayload = { ...payload };
+                delete fallbackPayload.stage_audios;
+                createRoute(fallbackPayload, {
+                  onSuccess: () => {
+                    notify.success("Route created successfully");
+                    setHasBeenSaved(true);
+                    clearDesiredLanguages();
+                    navigate(-1);
+                  },
+                  onError: (retryErr: any) => {
+                    notify.error(
+                      retryErr?.code === "23505"
+                        ? `Route number "${trimmedRouteNum}" is already used by another route in this depot.`
+                        : `Error creating route: ${retryErr.message || "Unknown error"}`
+                    );
+                  },
+                  onSettled: releaseSubmitLock,
+                });
+                return;
+              }
               notify.error(
                 err?.code === "23505"
                   ? `Route number "${trimmedRouteNum}" is already used by another route in this depot.`
                   : `Error creating route: ${err.message || "Unknown error"}`
               );
+              releaseSubmitLock();
             },
-            onSettled: releaseSubmitLock,
           });
         }
         handedOffToMutation = true;

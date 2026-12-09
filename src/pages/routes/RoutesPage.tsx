@@ -29,7 +29,6 @@ import type { IDepot } from "@/shared/types/depot";
 import type { IRoute } from "@/shared/types/route";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,

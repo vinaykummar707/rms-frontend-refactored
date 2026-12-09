@@ -53,17 +53,19 @@ export function RouteExportButton({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="soft" size="sm" disabled={isExporting}>
-          {isExporting ? (
-            <Spinner data-icon="inline-start" />
-          ) : (
-            <Download data-icon="inline-start" />
-          )}
-          <span className="tabular-nums">Export ({selectedCount})</span>
-          <ChevronDown data-icon="inline-end" className="size-3.5" />
-        </Button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="soft" size="sm" disabled={isExporting}>
+            {isExporting ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Download data-icon="inline-start" />
+            )}
+            <span className="tabular-nums">Export ({selectedCount})</span>
+            <ChevronDown data-icon="inline-end" className="size-3.5" />
+          </Button>
+        }
+      />
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>Export Format</DropdownMenuLabel>
         <DropdownMenuItem onClick={() => onExport("pis")}>

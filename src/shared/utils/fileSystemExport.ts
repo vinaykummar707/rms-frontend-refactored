@@ -17,19 +17,25 @@ export const EXPORT_BATCH_SIZE = 10;
 /**
  * Builds a human-readable message from an export request failure.
  */
-export async function getExportErrorMessage(error: any): Promise<string> {
-  const response = error?.response;
+export async function getExportErrorMessage(error: unknown): Promise<string> {
+  const err = error as {
+    isAxiosError?: boolean;
+    code?: string;
+    message?: string;
+    response?: { status: number; data?: unknown };
+  };
+  const response = err?.response;
   if (!response) {
-    if (!error?.isAxiosError) {
-      return error?.message || "Unexpected error while preparing the export file.";
+    if (!err?.isAxiosError) {
+      return err?.message || "Unexpected error while preparing the export file.";
     }
-    if (error?.code === "ECONNABORTED") {
+    if (err?.code === "ECONNABORTED") {
       return "The export server took too long to respond. Please try again.";
     }
     return "Could not reach the export server. Check your network connection and try again.";
   }
 
-  let serverMessage = "";
+  let serverMessage: string;
   const data = response.data;
   try {
     const text =

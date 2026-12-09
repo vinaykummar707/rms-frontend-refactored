@@ -6,10 +6,10 @@ import {
 } from "../utils/internalSubTabs";
 import type { Simulation } from "@/shared/types/routeConfigV2";
 
-function makeSlide(type: any): Simulation {
+function makeSlide(type: unknown): Simulation {
   return {
     format: "single",
-    type,
+    type: type as Simulation["type"],
     height: 16,
     width: 160,
     texts: {

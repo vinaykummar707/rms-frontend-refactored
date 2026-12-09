@@ -96,7 +96,7 @@ describe("exportRoutes (pas)", () => {
     const mockedPost = vi.mocked(axios.post).mockResolvedValueOnce({
       data: new Uint8Array([80, 75, 3, 4]),
       headers: { "x-pas-warnings": "3" },
-    } as any);
+    } as never);
 
     const result = await exportRoutes(routes, "pas", {
       depotId: "depot-42",

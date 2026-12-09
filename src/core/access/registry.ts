@@ -44,6 +44,7 @@ export const PERMISSIONS = {
   FONTS_MANAGE: "fonts.manage",
   SETTINGS_VIEW: "settings.view",
   UTILITY_VIEW: "utility.view",
+  BUS_KIOSK_VIEW: "bus_kiosk.view",
 } as const satisfies Record<string, PermissionKey>;
 
 export const FEATURES = {
@@ -58,6 +59,7 @@ export const FEATURES = {
   PREMADE_AUDIOS: "premade_audios",
   FONT_CONFIGURATION: "font_configuration",
   EXCEL_IMPORT: "excel_import",
+  BUS_KIOSK: "bus_kiosk",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -148,6 +150,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: false,
     defaultForRegular: false,
     description: "Bulk import Regions, Depots, Stops, and Buses from Excel spreadsheets",
+  },
+  bus_kiosk: {
+    key: "bus_kiosk",
+    label: "Bus Kiosk Simulation",
+    parentModule: "PAS",
+    defaultForOrg: true,
+    defaultForRegular: false,
+    description: "Interactive in-bus passenger kiosk simulator with live map, PAS audio, and MP4 video ads",
   },
 };
 
@@ -595,6 +605,22 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
     description: "Access super admin utility tools",
     defaultRoles: { master: "global" },
   },
+  "bus_kiosk.view": {
+    key: "bus_kiosk.view",
+    category: "route",
+    label: "Bus Kiosk Simulation",
+    requiredModules: ["PAS"],
+    moduleMatchMode: "any",
+    requiredFeatures: ["bus_kiosk"],
+    description: "Run interactive in-bus kiosk simulation with route map, PAS audio, and video ads",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+      region_admin: "region",
+      depot_admin: "depot",
+      user: "own",
+    },
+  },
 };
 
 /**
@@ -715,6 +741,16 @@ export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
     permission: PERMISSIONS.STOPS_VIEW,
     showInSidebar: true,
     description: "Bus stop directory & voice announcement triggers",
+  },
+  {
+    id: "bus-kiosk",
+    group: "operations",
+    title: "Bus Kiosk",
+    path: "bus-kiosk",
+    fullPath: ROUTES.BUS_KIOSK,
+    permission: PERMISSIONS.BUS_KIOSK_VIEW,
+    showInSidebar: true,
+    description: "Interactive in-bus passenger kiosk simulator with live map, PAS audio, and video ads",
   },
   {
     id: "premade-audios",

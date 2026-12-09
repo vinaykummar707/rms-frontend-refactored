@@ -1,6 +1,7 @@
 import type { IRegion } from "./region";
 import type { IDepot } from "./depot";
 import type { IOrganization } from "./organization";
+import type { AgencyBranding } from "@/core/branding/types";
 
 export interface IRole {
   id: string;
@@ -56,6 +57,7 @@ export interface ILoggedUser extends IUser {
   PIS?: boolean;
   PAS?: boolean;
   ITMS?: boolean;
+  agency_branding?: AgencyBranding | null;
 }
 
 export type IUserCreate = Omit<Partial<IUser>, "id" | "created_at" | "updated_at">;

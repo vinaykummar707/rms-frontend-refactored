@@ -57,6 +57,7 @@ VALUES
   ('routes', 'page', 'Routes', 'STU transit routes table & fleet exports (/home/routes)', false),
   ('route-configuration', 'page', 'Route Configuration', 'Route stops & PAS announcements workspace (/home/route-configuration)', false),
   ('stops', 'page', 'Stops', 'Bus stop directory & voice announcements (/home/stops)', false),
+  ('bus-kiosk', 'page', 'Bus Kiosk', 'Interactive in-bus passenger kiosk simulator (/home/bus-kiosk)', false),
   ('premade-audios', 'page', 'Premade Audios', 'Global pre-recorded and Edge-TTS audio clips (/home/premade-audios)', false),
   ('stage-audios', 'page', 'Stage Audios', 'Multi-language waypoint stage announcement clips (/home/stage-audios)', false),
   ('users', 'page', 'Users', 'Staff account management and role assignments (/home/users)', false),

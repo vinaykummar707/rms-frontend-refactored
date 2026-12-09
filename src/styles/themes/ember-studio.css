@@ -1,0 +1,86 @@
+/* Theme 22: Ember Studio
+ * Category: Expressive | Mode: Dark | Density: Balanced | Radius: 12px
+ */
+[data-theme="ember-studio"] {
+    --background: #0D0D0F;
+    --foreground: #F4F4F5;
+    --card: #151518;
+    --card-foreground: #F4F4F5;
+    --popover: #1B1B1F;
+    --popover-foreground: #F4F4F5;
+
+    --primary: #FF633B;
+    --primary-foreground: #0B0B0D;
+    --secondary: #1E1E22;
+    --secondary-foreground: #E4E4E7;
+    --muted: #1E1E22;
+    --muted-foreground: #A1A1AA;
+    --accent: #27223B;
+    --accent-foreground: #C4B5FD;
+    --destructive: #F87171;
+    --destructive-foreground: #3B0909;
+    --border: #27272C;
+    --input: #34343B;
+    --ring: #FF633B;
+
+    --surface: #111114;
+    --surface-raised: #1B1B1F;
+    --surface-sunken: #08080A;
+    --surface-tinted: #18181C;
+    --surface-brand: #2B1712;
+    --surface-brand-foreground: #F4F4F5;
+    --surface-hover: #222227;
+    --surface-selected: #2D1812;
+    --surface-selected-foreground: #FF9E85;
+    --surface-overlay: rgba(8, 8, 10, 0.78);
+
+    --brand: #FF633B;
+    --brand-foreground: #0B0B0D;
+    --brand-subtle: #2D1812;
+    --brand-subtle-foreground: #FF9E85;
+    --brand-emphasis: #FF7D5C;
+    --brand-emphasis-foreground: #0B0B0D;
+    --brand-border: #7C2D1B;
+
+    --success: #22C55E;
+    --success-foreground: #052E16;
+    --success-subtle: #112A1C;
+    --success-subtle-foreground: #86EFAC;
+    --warning: #FACC15;
+    --warning-foreground: #2E1F03;
+    --warning-subtle: #2B240B;
+    --warning-subtle-foreground: #FDE047;
+    --info: #9B7BFF;
+    --info-foreground: #120B2E;
+    --info-subtle: #1E1838;
+    --info-subtle-foreground: #C4B5FD;
+    --destructive-subtle: #2F1215;
+    --destructive-subtle-foreground: #FCA5A5;
+
+    --chart-1: #FF633B;
+    --chart-2: #9B7BFF;
+    --chart-3: #22C55E;
+    --chart-4: #FACC15;
+    --chart-5: #38BDF8;
+
+    --sidebar: #09090B;
+    --sidebar-foreground: #D4D4D8;
+    --sidebar-primary: #FF633B;
+    --sidebar-primary-foreground: #0B0B0D;
+    --sidebar-accent: #1C1C20;
+    --sidebar-accent-foreground: #F4F4F5;
+    --sidebar-border: #222227;
+    --sidebar-ring: #FF633B;
+
+    --radius: 0.75rem;
+    --page-padding: 1.5rem;
+    --section-gap: 1.25rem;
+    --card-padding: 1rem;
+    --table-cell-y: 0.625rem;
+    --font-weight-heading: 650;
+    --letter-spacing-heading: -0.02em;
+    --transition-fast: 150ms;
+    --shadow-color: rgba(0, 0, 0, 0.65);
+    --shadow-surface: 0 2px 8px -2px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(39, 39, 44, 0.7);
+    --shadow-elevated: 0 10px 26px -6px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 99, 59, 0.25);
+}

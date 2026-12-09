@@ -109,6 +109,12 @@ import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
 import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
+import {
+  type InternalSubTab,
+  matchesInternalSubTab,
+  getDefaultInternalSubTab,
+  getInternalSubTabCounts,
+} from "./utils/internalSubTabs";
 import { useTabsStore, Tab, type TabType } from "@/features/stores/useTabsStore";
 import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
@@ -216,8 +222,6 @@ const BOARD_ITEMS = [
   { id: Tab.INTERNAL, letter: "I", label: "IN BUS" },
 ] as const;
 
-type InternalSubTab = "route" | "stops" | "announcements" | "special_messages";
-
 const INTERNAL_SUB_TABS: ReadonlyArray<{
   id: InternalSubTab;
   label: string;
@@ -228,14 +232,6 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
   { id: "announcements", label: "Slogans", icon: Mic },
   { id: "special_messages", label: "Special Messages", icon: MessageSquare },
 ];
-
-const matchesInternalSubTab = (sim: Simulation, subTab: InternalSubTab): boolean => {
-  const t = sim.type || "route";
-  if (subTab === "route") return t === "route";
-  if (subTab === "announcements") return t === "slogan";
-  if (subTab === "special_messages") return t === "special message";
-  return false;
-};
 
 const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
 
@@ -436,9 +432,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         }
         const newTabSims: Simulation[] = getValues(newTab as any) || [];
         if (newTab === Tab.INTERNAL) {
-          setInternalSubTab("route");
-          const firstRouteIdx = newTabSims.findIndex((s) => matchesInternalSubTab(s, "route"));
-          setSelectedSimulationIndex(firstRouteIdx);
+          const initialSub = getDefaultInternalSubTab(newTabSims);
+          setInternalSubTab(initialSub);
+          const firstMatchIdx = newTabSims.findIndex((s) => matchesInternalSubTab(s, initialSub));
+          setSelectedSimulationIndex(firstMatchIdx);
           setSelectedTab(newTab);
           return;
         }
@@ -627,6 +624,14 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
       return Array.isArray(activeBoardVal) ? activeBoardVal : [];
     }, [selectedTab, isInternalStopsMode, simAnnouncementSlide, activeBoardVal]);
+
+    const internalSubTabCounts = useMemo(
+      () =>
+        selectedTab === Tab.INTERNAL
+          ? getInternalSubTabCounts(Array.isArray(activeBoardVal) ? activeBoardVal : [])
+          : { route: 0, announcements: 0, special_messages: 0 },
+      [selectedTab, activeBoardVal]
+    );
 
     const visibleSimulations = useMemo(() => {
       if (selectedTab === Tab.ROUTE_INFO || isInternalStopsMode) {
@@ -4055,10 +4060,22 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <TabsList>
                       {visibleInternalSubTabs.map((sub) => {
                         const SubIcon = sub.icon;
+                        const subCount =
+                          sub.id === "stops"
+                            ? stopsRecords.length
+                            : internalSubTabCounts[sub.id];
                         return (
                           <TabsTrigger key={sub.id} value={sub.id}>
                             <SubIcon className="size-3.5" data-icon="inline-start" />
                             <span>{sub.label}</span>
+                            {subCount > 0 && (
+                              <Badge
+                                variant={internalSubTab === sub.id ? "brand" : "secondary"}
+                                className="ml-0.5 h-4 min-w-4 px-1 text-[10px] font-mono tabular-nums"
+                              >
+                                {subCount}
+                              </Badge>
+                            )}
                           </TabsTrigger>
                         );
                       })}

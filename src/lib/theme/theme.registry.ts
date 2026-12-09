@@ -485,6 +485,31 @@ export const THEME_REGISTRY: readonly ThemeDefinition[] = [
       border: "#CBD8D6",
     },
   },
+  {
+    id: "ember-studio",
+    name: "Ember Studio",
+    shortName: "Ember",
+    description:
+      "Matte obsidian bento cards with ember coral-orange primaries, violet accents, and emerald/amber telemetry.",
+    mode: "dark",
+    category: "Expressive",
+    collection: "Expressive",
+    density: "balanced",
+    radiusLabel: "12px",
+    elevationLabel: "Layered",
+    typographyLabel: "Contemporary",
+    characteristics: ["Matte Obsidian", "Ember Coral", "Bento Contrast"],
+    tags: ["ember", "coral", "orange", "dark", "bento", "expressive", "violet"],
+    preview: {
+      background: "#0D0D0F",
+      foreground: "#F4F4F5",
+      primary: "#FF633B",
+      accent: "#27223B",
+      sidebar: "#09090B",
+      card: "#151518",
+      border: "#27272C",
+    },
+  },
 
   // ─── Luxury Collection ──────────────────────────────────────────────────────
   {

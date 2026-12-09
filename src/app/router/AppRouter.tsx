@@ -26,6 +26,7 @@ import { RegularRoutesPage } from "@/pages/regularRoutes/RegularRoutesPage";
 import { UsersPage } from "@/pages/users/UsersPage";
 import { RegularCustomersPage } from "@/pages/regularCustomers/RegularCustomersPage";
 import { StopsPage } from "@/pages/stops";
+import { BusKioskPage } from "@/pages/busKiosk/BusKioskPage";
 import { PremadeAudiosPage } from "@/pages/premadeAudios/PremadeAudiosPage";
 import { StageAudiosPage } from "@/pages/stageAudios/StageAudiosPage";
 import { AccessRegistryPage } from "@/pages/roles/AccessRegistryPage";
@@ -257,6 +258,22 @@ export function AppRouter() {
             >
               <MaintenanceGuard pageKey="stops">
                 <StopsPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+
+        {/* Bus Kiosk Simulation Page */}
+        <Route
+          path="bus-kiosk"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("bus-kiosk")?.permission}
+              roles={getProtectedMeta("bus-kiosk")?.roles || []}
+              features={getProtectedMeta("bus-kiosk")?.features || []}
+            >
+              <MaintenanceGuard pageKey="bus-kiosk">
+                <BusKioskPage />
               </MaintenanceGuard>
             </RoleGuard>
           }

@@ -40,14 +40,18 @@ export async function getExportErrorMessage(error: any): Promise<string> {
         : JSON.stringify(data ?? "");
     try {
       const parsed = JSON.parse(text);
-      serverMessage = parsed?.message || parsed?.error || parsed?.title || "";
+      if (Array.isArray(parsed?.errors) && parsed.errors.length > 0) {
+        serverMessage = parsed.errors.join("; ");
+      } else {
+        serverMessage = parsed?.message || parsed?.error || parsed?.title || "";
+      }
     } catch {
       serverMessage = text;
     }
   } catch {
     serverMessage = "";
   }
-  serverMessage = serverMessage.trim().slice(0, 300);
+  serverMessage = serverMessage.trim().slice(0, 500);
 
   const status = response.status;
   const reason =
@@ -59,6 +63,8 @@ export async function getExportErrorMessage(error: any): Promise<string> {
       ? "The export service was not found"
       : status === 413
       ? "Too much route data in one request"
+      : status === 422
+      ? "PAS validation failed"
       : status >= 500
       ? "The export server encountered an error"
       : `Request failed (HTTP ${status})`;

@@ -160,7 +160,8 @@ export function resolveFeatureEnabled(
       } else if (
         feature === "tts_studio" ||
         feature === "stop_simulator" ||
-        feature === "premade_audios"
+        feature === "premade_audios" ||
+        feature === "bus_kiosk"
       ) {
         orgAllowed = resolveFeatureEnabled(user, "PAS", null);
       } else if (catalogDef) {
@@ -179,7 +180,8 @@ export function resolveFeatureEnabled(
   if (
     feature === "tts_studio" ||
     feature === "stop_simulator" ||
-    feature === "premade_audios"
+    feature === "premade_audios" ||
+    feature === "bus_kiosk"
   ) {
     return resolveFeatureEnabled(user, "PAS", null);
   }

@@ -3,12 +3,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "cn";
 import { useAuthStore } from "@/core/auth/authStore";
 import { useAccess } from "@/core/access/useAccess";
-import { PERMISSIONS } from "@/core/access/registry";
+import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 import { routeCrud } from "@/features/routes/api/routeCrud";
 import {
   createReturnRoute,
   duplicateRoute,
   exportRoutes,
+  type RouteExportFormat,
 } from "@/features/routes/services/routeService";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
@@ -22,6 +23,7 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { RouteTable } from "@/pages/routes/components/RouteTable";
+import { RouteExportButton } from "@/pages/routes/components/RouteExportButton";
 import { MixedVersionExportDialog } from "@/pages/routes/components/MixedVersionExportDialog";
 import {
   WifiTransferStatusBadge,
@@ -32,7 +34,6 @@ import {
   Navigation,
   Plus,
   RefreshCw,
-  Download,
   Trash2,
   Search,
   User as UserIcon,
@@ -55,11 +56,13 @@ export function RegularRoutesPage() {
     isRegularCustomer: isRegular,
     isSuperAdmin: isSuper,
     can,
+    hasFeature,
   } = useAccess();
   const canManage = can(PERMISSIONS.REGULAR_ROUTES_MANAGE);
   const canV1 = can(PERMISSIONS.ROUTES_V1);
   const canV2 = can(PERMISSIONS.ROUTES_V2);
   const canWifiTransfer = can(PERMISSIONS.ROUTES_WIFI_TRANSFER);
+  const canUsePAS = isSuper || hasFeature(FEATURES.PAS);
 
   const highlightRouteId =
     searchParams.get("highlightRouteId") || searchParams.get("routeId");
@@ -71,6 +74,7 @@ export function RegularRoutesPage() {
   const [selectedRouteIds, setSelectedRouteIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [pasManualStop, setPasManualStop] = useState<"0" | "1" | "2">("1");
 
   // Dialogs
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
@@ -336,7 +340,7 @@ export function RegularRoutesPage() {
     }
   };
 
-  const handleExportSelectedRoutes = () => {
+  const handleExportSelectedRoutes = (requestedFormat?: "pis" | "pas") => {
     if (selectedRouteObjects.length === 0) {
       notify.warning("No routes selected for export");
       return;
@@ -350,10 +354,19 @@ export function RegularRoutesPage() {
       return;
     }
 
+    if (requestedFormat === "pas") {
+      if (hasV1) {
+        notify.warning("PAS package export only supports V2 routes.");
+        return;
+      }
+      executeExport("pas");
+      return;
+    }
+
     executeExport(hasV1 ? "v1" : "v2");
   };
 
-  const executeExport = async (format: "v1" | "v2") => {
+  const executeExport = async (format: RouteExportFormat) => {
     if (selectedRouteObjects.length === 0) {
       notify.warning("No routes selected for export");
       return;
@@ -362,8 +375,12 @@ export function RegularRoutesPage() {
     try {
       setIsExporting(true);
       notify.info(`Requesting ${format.toUpperCase()} export package...`);
-      await exportRoutes(selectedRouteObjects, format, {
+      const result = await exportRoutes(selectedRouteObjects, format, {
         fileNamePrefix: "regular_routes",
+        manualStop:
+          format === "pas"
+            ? (Number(pasManualStop) as 0 | 1 | 2)
+            : undefined,
       });
       if (canWifiTransfer) {
         await useWifiTransferStore.getState().loadPendingPackage();
@@ -374,6 +391,11 @@ export function RegularRoutesPage() {
       } else {
         notify.success(
           `Exported ${format.toUpperCase()} package (${selectedRouteObjects.length} route(s))`
+        );
+      }
+      if (result.warningCount && result.warningCount > 0) {
+        notify.warning(
+          `PAS export completed with ${result.warningCount} warning(s).`
         );
       }
     } catch (error: any) {
@@ -440,19 +462,14 @@ export function RegularRoutesPage() {
 
             {selectedRouteIds.length > 0 && (
               <>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={handleExportSelectedRoutes}
-                  disabled={isExporting}
-                >
-                  {isExporting ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <Download data-icon="inline-start" />
-                  )}
-                  <span className="tabular-nums">Export ({selectedRouteIds.length})</span>
-                </Button>
+                <RouteExportButton
+                  selectedCount={selectedRouteIds.length}
+                  isExporting={isExporting}
+                  canUsePAS={canUsePAS}
+                  pasManualStop={pasManualStop}
+                  onPasManualStopChange={setPasManualStop}
+                  onExport={handleExportSelectedRoutes}
+                />
 
                 {canManage && (
                   <Button

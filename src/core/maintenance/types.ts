@@ -18,6 +18,7 @@ export type MaintenancePageKey =
   | "fonts"
   | "settings"
   | "utility"
+  | "bus-kiosk"
   | "route-editor";
 
 export type MaintenanceKey = "__global__" | MaintenancePageKey | (string & {});

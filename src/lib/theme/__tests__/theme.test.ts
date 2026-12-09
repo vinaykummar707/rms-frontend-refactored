@@ -106,7 +106,7 @@ function contrastRatio(hexA: string, hexB: string): number {
 }
 
 describe("Multi-Theme Registry & Validation", () => {
-  it("registers all 21 curated theme presets with complete metadata and collection coverage", () => {
+  it("registers all 22 curated theme presets with complete metadata and collection coverage", () => {
     expect(VALID_THEME_IDS).toEqual([
       "premium-enterprise",
       "vivid-saas",
@@ -129,8 +129,9 @@ describe("Multi-Theme Registry & Validation", () => {
       "neon-volt-light",
       "neon-volt-teal",
       "neon-volt-teal-light",
+      "ember-studio",
     ]);
-    expect(THEME_REGISTRY).toHaveLength(21);
+    expect(THEME_REGISTRY).toHaveLength(22);
 
     const collectionCounts = new Map<string, number>();
 
@@ -157,7 +158,7 @@ describe("Multi-Theme Registry & Validation", () => {
 
     expect(collectionCounts.get("Signature")).toBe(4);
     expect(collectionCounts.get("Professional")).toBe(2);
-    expect(collectionCounts.get("Expressive")).toBe(5);
+    expect(collectionCounts.get("Expressive")).toBe(6);
     expect(collectionCounts.get("Natural")).toBe(2);
     expect(collectionCounts.get("Technical")).toBe(6);
     expect(collectionCounts.get("Luxury")).toBe(2);
@@ -170,7 +171,7 @@ describe("Multi-Theme Registry & Validation", () => {
   });
 
   it("filters themes accurately by search query, appearance mode, and category", () => {
-    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(21);
+    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(22);
 
     const lightThemes = filterThemes(THEME_REGISTRY, { mode: "light" });
     expect(lightThemes).toHaveLength(15);
@@ -183,6 +184,7 @@ describe("Multi-Theme Registry & Validation", () => {
       "cyber-indigo",
       "neon-volt",
       "neon-volt-teal",
+      "ember-studio",
       "midnight-aurora",
     ]);
 
@@ -407,7 +409,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--destructive-subtle-foreground", "--destructive-subtle"],
   ];
 
-  it("defines the complete token contract and passes WCAG AA text contrast across all 21 CSS files", () => {
+  it("defines the complete token contract and passes WCAG AA text contrast across all 22 CSS files", () => {
     const themesDir = path.resolve(import.meta.dirname, "../../../styles/themes");
     const contrastFailures: string[] = [];
 
@@ -467,6 +469,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     expect(resolveOrganizationTheme("neon-volt-light")).toBe("neon-volt-light");
     expect(resolveOrganizationTheme("neon-volt-teal")).toBe("neon-volt-teal");
     expect(resolveOrganizationTheme("neon-volt-teal-light")).toBe("neon-volt-teal-light");
+    expect(resolveOrganizationTheme("ember-studio")).toBe("ember-studio");
     expect(resolveOrganizationTheme(null)).toBeNull();
     expect(resolveOrganizationTheme(undefined)).toBeNull();
     expect(resolveOrganizationTheme("not-a-theme")).toBeNull();

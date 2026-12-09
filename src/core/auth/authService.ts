@@ -3,6 +3,7 @@ import type { ILoggedUser } from "@/shared/types/user";
 import { normalizeRoleSlug } from "@/config/constants/roles";
 import { isSuperAdmin, isRegularCustomer } from "@/core/authorization/customerTier";
 import { fetchMyAccessProfile } from "@/core/access/accessService";
+import { fetchAgencyBranding } from "@/core/branding/brandingService";
 import { useAuthStore } from "./authStore";
 
 const REMEMBERED_EMAIL_KEY = "navitronix-remembered-email";
@@ -45,7 +46,21 @@ export async function fetchUserProfile(
     throw new Error(`Failed to load user profile: ${dbError.message}`);
   }
 
-  return (dbUser as ILoggedUser) || null;
+  if (!dbUser) return null;
+
+  const user = dbUser as ILoggedUser;
+  try {
+    user.agency_branding = await fetchAgencyBranding(
+      user.organization_id
+        ? { organizationId: user.organization_id }
+        : { userId: user.id }
+    );
+  } catch (brandingError) {
+    // Branding is optional and must not prevent an account from signing in.
+    console.warn("Could not load agency branding:", brandingError);
+    user.agency_branding = null;
+  }
+  return user;
 }
 
 export interface SignInResult {

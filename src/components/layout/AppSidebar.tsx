@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAccess } from "@/core/access/useAccess";
 import { useMaintenance } from "@/core/maintenance/useMaintenance";
+import { useAgencyBranding } from "@/components/branding/AgencyBrandingSync";
 import { APP_NAVIGATION_REGISTRY } from "@/core/access/registry";
 import type { NavGroupKey } from "@/core/access/types";
 import {
@@ -34,6 +35,7 @@ import {
   ShieldCheck,
   Settings,
   Wrench,
+  MonitorPlay,
 } from "lucide-react";
 
 const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -47,6 +49,7 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   routes: Route,
   "route-configuration": GitBranch,
   stops: MapPin,
+  "bus-kiosk": MonitorPlay,
   "premade-audios": Volume2,
   "stage-audios": Radio,
   users: Users,
@@ -76,6 +79,7 @@ export function AppSidebar() {
   const location = useLocation();
   const { can, isSuperAdmin, isRegularCustomer } = useAccess();
   const { isPageInMaintenance } = useMaintenance();
+  const agencyBranding = useAgencyBranding();
 
   const visibleItems = APP_NAVIGATION_REGISTRY.filter(
     (item) => item.showInSidebar && can(item.permission)
@@ -107,14 +111,22 @@ export function AppSidebar() {
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sidebar text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40">
-            <BusFront className="size-4.5 stroke-[2.2] text-primary" />
+            {agencyBranding?.logo_url ? (
+              <img src={agencyBranding.logo_url} alt="" className="size-7 rounded-lg object-contain" />
+            ) : (
+              <BusFront className="size-4.5 stroke-[2.2] text-primary" />
+            )}
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-bold tracking-tight text-sidebar-foreground">
-              Navitronix RMS
+              {agencyBranding?.display_name || "Navitronix RMS"}
             </span>
             <span className="truncate text-xs text-sidebar-foreground/70">
-              {isRegularCustomer ? "Enterprise Portal" : "STU Transit Hub"}
+              {agencyBranding
+                ? "Transit Management Portal"
+                : isRegularCustomer
+                  ? "Enterprise Portal"
+                  : "STU Transit Hub"}
             </span>
           </div>
         </Link>
@@ -170,7 +182,9 @@ export function AppSidebar() {
       <SidebarFooter className="border-t border-sidebar-border/80 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
         <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent/70 px-2.5 py-2 text-xs text-sidebar-foreground/80">
           <span className="size-2 shrink-0 rounded-full bg-sidebar-primary" />
-          <span className="truncate font-medium">PIS / PAS Control Suite</span>
+          <span className="truncate font-medium">
+            {agencyBranding?.display_name || "PIS / PAS Control Suite"}
+          </span>
         </div>
       </SidebarFooter>
 

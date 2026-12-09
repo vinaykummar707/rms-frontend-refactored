@@ -250,21 +250,70 @@ export function parseRouteSignboardField(val: any): any {
   return val;
 }
 
+export type RouteExportFormat = "v1" | "v2" | "pas";
+
+const PAS_ROUTE_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9_]{0,5}$/;
+
 /**
- * Exports routes to the controller API in batches of 10, caches to IndexedDB for Wi-Fi transfer,
- * and optionally triggers a direct zip download.
+ * Validates selected routes against PAS hardware package rules before calling /routes/export-pas.
+ * Returns a list of human-readable error strings (empty when valid).
+ */
+export function validateRoutesForPasExport(routes: IRoute[]): string[] {
+  const errors: string[] = [];
+  const seenIds = new Set<string>();
+
+  for (const r of routes) {
+    if (r.version === "1.0") {
+      errors.push(`Route "${r.route_number || r.id}" is V1; PAS export only supports V2 routes.`);
+      continue;
+    }
+
+    const rawNumber = r.is_split_route
+      ? `${r.route_number_1 || ""}_${r.route_number_2 || ""}`
+      : r.route_number || "";
+    const normalizedId = rawNumber.trim().replaceAll("/", "_").replaceAll(" ", "_");
+
+    if (!PAS_ROUTE_ID_REGEX.test(normalizedId)) {
+      errors.push(
+        `Route "${rawNumber || r.id}" -> "${normalizedId}" must be 1-6 alphanumeric/underscore characters for PAS.`
+      );
+    } else {
+      const lower = normalizedId.toLowerCase();
+      if (seenIds.has(lower)) {
+        errors.push(`Duplicate PAS route ID "${normalizedId}" in selection.`);
+      }
+      seenIds.add(lower);
+    }
+
+    const parsedStops = parseRouteSignboardField(r.stops);
+    if (Array.isArray(parsedStops) && parsedStops.length > 0) {
+      if (parsedStops.length < 2 || parsedStops.length > 75) {
+        errors.push(
+          `Route "${normalizedId || r.route_number}" has ${parsedStops.length} stop(s); PAS requires 2-75 stops (or 0 for display-only).`
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
+/**
+ * Exports routes to the controller API (V1/V2 in batches of 10, PAS as a single package),
+ * caches to IndexedDB for Wi-Fi transfer, and optionally triggers a direct zip download.
  */
 export async function exportRoutes(
   routes: IRoute[],
-  format: "v1" | "v2",
+  format: RouteExportFormat,
   scope?: {
     organizationId?: string;
     depotId?: string;
     fileNamePrefix?: string;
     downloadToComputer?: boolean;
     saveToIndexedDb?: boolean;
+    manualStop?: 0 | 1 | 2;
   }
-): Promise<{ blob: Blob; filename: string }> {
+): Promise<{ blob: Blob; filename: string; warningCount?: number }> {
   if (!routes.length) {
     throw new Error("No routes provided for export");
   }
@@ -287,6 +336,7 @@ export async function exportRoutes(
   const filename = `${filePrefix}_export_${format}_${currentDate}.zip`;
 
   let blob: Blob;
+  let warningCount: number | undefined;
 
   if (format === "v1") {
     const v1RoutesPayload = rawRoutes.map((route) => convertV2ToV1(route));
@@ -303,6 +353,36 @@ export async function exportRoutes(
     } catch (error: any) {
       const msg = await getExportErrorMessage(error);
       throw new Error(`V1 export failed: ${msg}`);
+    }
+  } else if (format === "pas") {
+    const validationErrors = validateRoutesForPasExport(routes);
+    if (validationErrors.length > 0) {
+      throw new Error(`PAS export validation failed: ${validationErrors.join(" ")}`);
+    }
+
+    const params = new URLSearchParams();
+    if (depotId) params.set("depotId", depotId);
+    if (scope?.manualStop !== undefined) params.set("manualStop", String(scope.manualStop));
+    const queryString = params.toString();
+    const exportUrl = `${apiBase}/routes/export-pas${queryString ? `?${queryString}` : ""}`;
+
+    try {
+      // PAS package has root-level pas_config.txt and messages/messages.txt, so all routes must be sent together.
+      const response = await axios.post(exportUrl, rawRoutes, {
+        headers: { "Content-Type": "application/json" },
+        responseType: "blob",
+      });
+      blob = new Blob([response.data], { type: "application/zip" });
+      const rawWarnings = response.headers?.["x-pas-warnings"];
+      if (rawWarnings !== undefined) {
+        const parsedWarnings = Number.parseInt(String(rawWarnings), 10);
+        if (Number.isFinite(parsedWarnings)) {
+          warningCount = parsedWarnings;
+        }
+      }
+    } catch (error: any) {
+      const msg = await getExportErrorMessage(error);
+      throw new Error(`PAS export failed: ${msg}`);
     }
   } else {
     const exportUrl = `${apiBase}/routes/export-v2?areaId=${areaId}&depotId=${depotId}`;
@@ -344,6 +424,6 @@ export async function exportRoutes(
     await writeZipToDirectoryOrFallback(blob, filename);
   }
 
-  return { blob, filename };
+  return { blob, filename, warningCount };
 }
 

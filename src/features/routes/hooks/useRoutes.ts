@@ -4,6 +4,7 @@ import {
   createReturnRoute,
   duplicateRoute,
   exportRoutes,
+  type RouteExportFormat,
 } from "../services/routeService";
 import { useWifiTransferStore } from "@/features/wifiTransfer/stores/useWifiTransferStore";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
@@ -54,15 +55,28 @@ export function useRoutes(depotId?: string, organizationId?: string) {
     }
   };
 
-  const handleExport = async (routesToExport: IRoute[], format: "v1" | "v2") => {
+  const handleExport = async (
+    routesToExport: IRoute[],
+    format: RouteExportFormat,
+    options?: { manualStop?: 0 | 1 | 2 }
+  ) => {
     try {
       notify.info(`Requesting ${format.toUpperCase()} export package...`);
-      await exportRoutes(routesToExport, format, { organizationId, depotId });
+      const result = await exportRoutes(routesToExport, format, {
+        organizationId,
+        depotId,
+        manualStop: options?.manualStop,
+      });
       await useWifiTransferStore.getState().loadPendingPackage();
       useWifiTransferStore.getState().openDialog();
       notify.success(
         `Package prepared for Signboard Wi-Fi Transfer (${routesToExport.length} route(s))`
       );
+      if (result.warningCount && result.warningCount > 0) {
+        notify.warning(
+          `PAS export completed with ${result.warningCount} warning(s). Check server logs if needed.`
+        );
+      }
     } catch (err: any) {
       notify.error(err.message || "Export failed");
       throw err;

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useAgencyBranding } from "@/components/branding/AgencyBrandingSync";
 import { useAuth } from "@/core/auth/useAuth";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ export function MaintenanceScreen({
 }: MaintenanceScreenProps) {
   const navigate = useNavigate();
   const { signOut } = useAuth();
+  const agencyBranding = useAgencyBranding();
 
   const isGlobal = mode === "global";
   const targetLabel = record?.label || "This section";
@@ -62,7 +64,7 @@ export function MaintenanceScreen({
   const description =
     record?.message?.trim() ||
     (isGlobal
-      ? "Navitronix RMS is currently undergoing scheduled system maintenance. Normal portal access will resume shortly."
+      ? `${agencyBranding?.display_name || "Navitronix RMS"} is currently undergoing scheduled system maintenance. Normal portal access will resume shortly.`
       : `The ${targetLabel} module is temporarily paused while our engineering team completes updates. Other enabled sections remain available.`);
 
   const etaLabel = formatEstimatedEnd(record?.estimated_end_at);

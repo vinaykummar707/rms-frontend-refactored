@@ -19,7 +19,8 @@ export type ThemeId =
   | "neon-volt"
   | "neon-volt-light"
   | "neon-volt-teal"
-  | "neon-volt-teal-light";
+  | "neon-volt-teal-light"
+  | "ember-studio";
 
 export type ThemeMode = "light" | "dark";
 

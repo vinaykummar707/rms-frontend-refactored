@@ -4,6 +4,7 @@ export const STORAGE_BUCKETS = {
   AUDIOS: "audios",
   STOPS: "stops",
   STAGE_AUDIOS: "stage-audios",
+  KIOSK_ADS: "kiosk-ads",
 } as const;
 
 export interface UploadResult {
@@ -135,6 +136,66 @@ export async function deleteAudioFromAudiosBucket(
 
   if (deleteError) {
     throw new Error(`Failed to delete slogan audio from storage: ${deleteError.message}`);
+  }
+}
+
+export interface KioskVideoUploadResult {
+  fileUrl: string;
+  fileName: string;
+  storagePath: string;
+  size: number;
+}
+
+/**
+ * Uploads an MP4 video advertisement file into the 'kiosk-ads' bucket.
+ */
+export async function uploadKioskVideoAd(
+  file: File,
+  organizationId: string,
+  routeId: string
+): Promise<KioskVideoUploadResult> {
+  const safeName = file.name.replace(/[^\w.-]/g, "-") || `ad-${Date.now()}.mp4`;
+  const orgSegment = organizationId || "global";
+  const routeSegment = routeId || "unassigned";
+  const storagePath = `${orgSegment}/${routeSegment}/${Date.now()}-${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(STORAGE_BUCKETS.KIOSK_ADS)
+    .upload(storagePath, file, {
+      cacheControl: "3600",
+      upsert: true,
+      contentType: file.type || "video/mp4",
+    });
+
+  if (uploadError) {
+    throw new Error(`Failed to upload video ad to storage: ${uploadError.message}`);
+  }
+
+  const { data } = supabase.storage
+    .from(STORAGE_BUCKETS.KIOSK_ADS)
+    .getPublicUrl(storagePath);
+
+  return {
+    fileUrl: data.publicUrl,
+    fileName: safeName,
+    storagePath,
+    size: file.size,
+  };
+}
+
+/**
+ * Deletes an MP4 video advertisement from the 'kiosk-ads' bucket by its storage path.
+ */
+export async function deleteKioskVideoAd(storagePath: string): Promise<void> {
+  const trimmed = storagePath.trim();
+  if (!trimmed) return;
+
+  const { error: deleteError } = await supabase.storage
+    .from(STORAGE_BUCKETS.KIOSK_ADS)
+    .remove([trimmed]);
+
+  if (deleteError) {
+    throw new Error(`Failed to delete video ad from storage: ${deleteError.message}`);
   }
 }
 

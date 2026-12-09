@@ -3,8 +3,10 @@ import { useAuth } from "@/core/auth/useAuth";
 import { PROTECTED_ROUTES_METADATA } from "@/navigation/metadata";
 import { useAccess } from "@/core/access/useAccess";
 import { canAccessRole } from "@/core/authorization/permissions";
+import { useAgencyBranding } from "@/components/branding/AgencyBrandingSync";
 
 export function HomeLayoutPlaceholder() {
+  const agencyBranding = useAgencyBranding();
   const { signOut } = useAuth();
   const { user, accessProfile, can, hasFeature, isRegularCustomer: isRegular } = useAccess();
   const location = useLocation();
@@ -26,7 +28,9 @@ export function HomeLayoutPlaceholder() {
       <header className="sticky top-0 z-40 border-b border-border bg-card/80 backdrop-blur-md px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-lg tracking-tight">Navitronix RMS</span>
+            <span className="font-bold text-lg tracking-tight">
+              {agencyBranding?.display_name || "Navitronix RMS"}
+            </span>
             <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
               Refactored
             </span>

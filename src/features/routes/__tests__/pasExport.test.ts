@@ -1,0 +1,140 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import axios from "axios";
+import {
+  exportRoutes,
+  validateRoutesForPasExport,
+} from "../services/routeService";
+import { getExportErrorMessage } from "@/shared/utils/fileSystemExport";
+import type { IRoute } from "@/shared/types/route";
+
+vi.mock("axios");
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {},
+}));
+vi.mock("@/features/wifiTransfer/services/wifiExportStorage", () => ({
+  savePendingExport: vi.fn().mockResolvedValue(undefined),
+}));
+
+function makeRoute(overrides: Partial<IRoute> = {}): IRoute {
+  return {
+    id: "r1",
+    route_number: "500CA",
+    source: "Silk Board",
+    destination: "Hebbal",
+    separation: "TO",
+    via: "Marathahalli",
+    route_number_1: "",
+    route_number_2: "",
+    is_split_route: false,
+    front: "[]",
+    side: "[]",
+    rear: "[]",
+    internal: "[]",
+    stops: "[]",
+    created_at: "2026-12-09T00:00:00Z",
+    organization_id: "org-1",
+    depot_id: "depot-1",
+    version: "2.0",
+    return: false,
+    created_by: "user-1",
+    ...overrides,
+  };
+}
+
+describe("validateRoutesForPasExport", () => {
+  it("accepts PIS-only and PIS+PAS V2 routes together", () => {
+    const pisOnly = makeRoute({ id: "r1", route_number: "500CA", stops: "[]" });
+    const pisPlusPas = makeRoute({
+      id: "r2",
+      route_number: "500CB",
+      stops: JSON.stringify([
+        { stopId: "s1", stopName: "A" },
+        { stopId: "s2", stopName: "B" },
+      ]),
+    });
+
+    expect(validateRoutesForPasExport([pisOnly, pisPlusPas])).toEqual([]);
+  });
+
+  it("rejects V1 routes, invalid route IDs, duplicate route IDs, and 1-stop routes", () => {
+    const v1Route = makeRoute({ id: "r1", route_number: "100", version: "1.0" });
+    const badId = makeRoute({ id: "r2", route_number: "500CA-R" });
+    const dupA = makeRoute({ id: "r3", route_number: "200A" });
+    const dupB = makeRoute({ id: "r4", route_number: "200a" });
+    const oneStop = makeRoute({
+      id: "r5",
+      route_number: "300A",
+      stops: JSON.stringify([{ stopId: "s1", stopName: "Only One" }]),
+    });
+
+    const errors = validateRoutesForPasExport([
+      v1Route,
+      badId,
+      dupA,
+      dupB,
+      oneStop,
+    ]);
+
+    expect(errors).toHaveLength(4);
+    expect(errors[0]).toContain("V1");
+    expect(errors[1]).toContain("1-6 alphanumeric/underscore");
+    expect(errors[2]).toContain("Duplicate PAS route ID");
+    expect(errors[3]).toContain("2-75 stops");
+  });
+});
+
+describe("exportRoutes (pas)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("posts all routes in a single request to /routes/export-pas and reads X-PAS-Warnings", async () => {
+    const routes = Array.from({ length: 12 }, (_, idx) =>
+      makeRoute({ id: `r-${idx}`, route_number: `R${idx}` })
+    );
+
+    const mockedPost = vi.mocked(axios.post).mockResolvedValueOnce({
+      data: new Uint8Array([80, 75, 3, 4]),
+      headers: { "x-pas-warnings": "3" },
+    } as any);
+
+    const result = await exportRoutes(routes, "pas", {
+      depotId: "depot-42",
+      manualStop: 2,
+      saveToIndexedDb: false,
+    });
+
+    expect(mockedPost).toHaveBeenCalledTimes(1);
+    const [url, payload] = mockedPost.mock.calls[0];
+    expect(url).toContain("/routes/export-pas");
+    expect(url).toContain("depotId=depot-42");
+    expect(url).toContain("manualStop=2");
+    expect(Array.isArray(payload)).toBe(true);
+    expect(payload).toHaveLength(12);
+    expect(result.filename).toContain("_export_pas_");
+    expect(result.warningCount).toBe(3);
+  });
+});
+
+describe("getExportErrorMessage (422 PAS errors)", () => {
+  it("extracts errors array from 422 response", async () => {
+    const blob = new Blob(
+      [
+        JSON.stringify({
+          errors: ["route 500CA: no front board text", "route 500CB: 1 stops (2-75)"],
+          warnings: [],
+        }),
+      ],
+      { type: "application/json" }
+    );
+
+    const msg = await getExportErrorMessage({
+      isAxiosError: true,
+      response: { status: 422, data: blob },
+    });
+
+    expect(msg).toContain("PAS validation failed");
+    expect(msg).toContain("route 500CA: no front board text");
+    expect(msg).toContain("route 500CB: 1 stops (2-75)");
+  });
+});

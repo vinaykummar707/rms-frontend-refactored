@@ -52,6 +52,7 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import { MaintenanceControlPanel } from "@/components/maintenance/MaintenanceControlPanel";
 import { useMaintenance } from "@/core/maintenance/useMaintenance";
+import { AgencyBrandingSection } from "@/components/branding/AgencyBrandingSection";
 import {
   ShieldCheck,
   Building2,
@@ -101,9 +102,9 @@ const FEATURE_CATEGORIES: Array<{
   {
     id: "pas-features",
     title: "PAS — Audio & Announcements",
-    description: "Premade audio libraries, Edge-TTS synthesis, and stop simulation under PAS.",
+    description: "Premade audio libraries, Edge-TTS synthesis, stop simulation, and bus kiosk under PAS.",
     parentModule: "PAS",
-    keys: ["premade_audios", "tts_studio", "stop_simulator"],
+    keys: ["premade_audios", "tts_studio", "stop_simulator", "bus_kiosk"],
     icon: Volume2,
   },
   {
@@ -123,6 +124,28 @@ const SCOPE_OPTIONS: { value: AccessScope; label: string }[] = [
   { value: "own", label: "Own Only" },
   { value: "none", label: "None" },
 ];
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return fallback;
+}
+
+type RegularCustomerAccessRecord = {
+  id: string;
+  email: string | null;
+  customer_type: string | null;
+  active: boolean | null;
+  PIS: boolean | null;
+  PAS: boolean | null;
+  ITMS: boolean | null;
+  v1_routes: boolean | null;
+  v2_routes: boolean | null;
+  organization_id: string | null;
+  role: { name: string } | null;
+};
 
 const PERMISSION_CATEGORY_META: Record<
   string,
@@ -233,7 +256,7 @@ export function AccessRegistryPage() {
         .or("customer_type.eq.regular,organization_id.is.null")
         .order("email", { ascending: true });
       if (error) throw error;
-      return ((data || []) as any[]).filter((u) => {
+      return ((data || []) as unknown as RegularCustomerAccessRecord[]).filter((u) => {
         const slug = normalizeRoleSlug(u.role?.name);
         return slug !== "master" && (u.customer_type === "regular" || slug === "user" || !u.organization_id);
       });
@@ -284,8 +307,8 @@ export function AccessRegistryPage() {
       void refreshCurrentAccessProfile();
       notify.success("Role permission updated in Supabase");
     },
-    onError: (err: any) => {
-      notify.error(err?.message || "Failed to update role permission");
+    onError: (err: unknown) => {
+      notify.error(errorMessage(err, "Failed to update role permission"));
     },
   });
 
@@ -324,8 +347,8 @@ export function AccessRegistryPage() {
       void refreshCurrentAccessProfile();
       notify.success("Organization feature toggle updated");
     },
-    onError: (err: any) => {
-      notify.error(err?.message || "Failed to update organization feature");
+    onError: (err: unknown) => {
+      notify.error(errorMessage(err, "Failed to update organization feature"));
     },
   });
 
@@ -365,8 +388,8 @@ export function AccessRegistryPage() {
       void refreshCurrentAccessProfile();
       notify.success("Regular customer feature toggle updated");
     },
-    onError: (err: any) => {
-      notify.error(err?.message || "Failed to update regular customer feature");
+    onError: (err: unknown) => {
+      notify.error(errorMessage(err, "Failed to update regular customer feature"));
     },
   });
 
@@ -439,6 +462,7 @@ export function AccessRegistryPage() {
       map.set("tts_studio", Boolean(activeOrg.PAS));
       map.set("stop_simulator", Boolean(activeOrg.PAS));
       map.set("premade_audios", Boolean(activeOrg.PAS));
+      map.set("bus_kiosk", Boolean(activeOrg.PAS));
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -459,6 +483,7 @@ export function AccessRegistryPage() {
       map.set("tts_studio", Boolean(activeRegularCustomer.PAS));
       map.set("stop_simulator", Boolean(activeRegularCustomer.PAS));
       map.set("premade_audios", Boolean(activeRegularCustomer.PAS));
+      map.set("bus_kiosk", Boolean(activeRegularCustomer.PAS));
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -651,7 +676,7 @@ export function AccessRegistryPage() {
 
         {/* Tab 1: Role Access Matrix */}
         <TabsContent value="roles" className="space-y-4">
-          <Card>
+          <Card className="bg-background">
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -900,7 +925,7 @@ export function AccessRegistryPage() {
 
         {/* Tab 2: Per-Organization Feature Toggles */}
         <TabsContent value="org-features" className="space-y-4 ">
-          <Card>
+          <Card className="bg-background">
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -942,7 +967,15 @@ export function AccessRegistryPage() {
                 <Skeleton className="h-40 w-full" />
               ) : (
                 <>
-                  {/* Organization Theme & Branding */}
+                  {isSuperAdmin && (
+                    <AgencyBrandingSection
+                      key={activeOrg.id}
+                      owner={{ organizationId: activeOrg.id }}
+                      targetLabel={activeOrg.name}
+                    />
+                  )}
+
+                  {/* Organization Theme */}
                   <section className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
                       <div className="flex items-center gap-2">
@@ -1088,7 +1121,7 @@ export function AccessRegistryPage() {
 
         {/* Tab 3: Regular Customer Feature Toggles */}
         <TabsContent value="regular-features" className="space-y-4">
-          <Card>
+          <Card className="bg-background" >
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1140,19 +1173,28 @@ export function AccessRegistryPage() {
                   </AlertDescription>
                 </Alert>
               ) : (
-                renderFeatureCategories({
-                  featureMap: regularFeatureMap,
-                  targetLabel: activeRegularCustomer.email,
-                  disabled:
-                    !regularFeaturesData?.migrated ||
-                    regularFeatureMutation.isPending,
-                  onToggle: (featureKey, enabled) =>
-                    regularFeatureMutation.mutate({
-                      userId: activeRegularCustomer.id,
-                      featureKey,
-                      enabled,
-                    }),
-                })
+                <>
+                  {isSuperAdmin && (
+                    <AgencyBrandingSection
+                      key={activeRegularCustomer.id}
+                      owner={{ userId: activeRegularCustomer.id }}
+                      targetLabel={activeRegularCustomer.email || "regular customer"}
+                    />
+                  )}
+                  {renderFeatureCategories({
+                    featureMap: regularFeatureMap,
+                    targetLabel: activeRegularCustomer.email || "regular customer",
+                    disabled:
+                      !regularFeaturesData?.migrated ||
+                      regularFeatureMutation.isPending,
+                    onToggle: (featureKey, enabled) =>
+                      regularFeatureMutation.mutate({
+                        userId: activeRegularCustomer.id,
+                        featureKey,
+                        enabled,
+                      }),
+                  })}
+                </>
               )}
             </CardContent>
           </Card>

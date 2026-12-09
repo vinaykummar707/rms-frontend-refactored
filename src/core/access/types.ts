@@ -20,7 +20,8 @@ export type FeatureKey =
   | "stop_simulator"
   | "premade_audios"
   | "font_configuration"
-  | "excel_import";
+  | "excel_import"
+  | "bus_kiosk";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 
@@ -60,7 +61,8 @@ export type PermissionKey =
   | "roles.manage"
   | "fonts.manage"
   | "settings.view"
-  | "utility.view";
+  | "utility.view"
+  | "bus_kiosk.view";
 
 export interface RolePermissionEntry {
   enabled: boolean;

@@ -2,7 +2,7 @@ export interface IPendingSignboardZip {
   id: "current_package";
   blob: Blob;
   filename: string;
-  format: "v1" | "v2";
+  format: "v1" | "v2" | "pas";
   routeCount: number;
   sizeBytes: number;
   createdAt: string;

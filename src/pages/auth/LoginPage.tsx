@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
 import { useGlobalMaintenanceStatus } from "@/core/maintenance/useMaintenance";
+import { useAgencyBranding } from "@/components/branding/AgencyBrandingSync";
 import { notify } from "@/core/notifications/notificationService";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
@@ -35,14 +36,19 @@ import {
   Wrench,
 } from "lucide-react";
 
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const { signIn, resetPassword, readRememberedEmail } = useAuth();
   const { data: globalMaintenance } = useGlobalMaintenanceStatus();
+  const agencyBranding = useAgencyBranding();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => readRememberedEmail());
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -50,15 +56,6 @@ export function LoginPage() {
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [isResetting, setIsResetting] = useState(false);
-
-  // Load remembered email on mount
-  useEffect(() => {
-    const remembered = readRememberedEmail();
-    if (remembered) {
-      setEmail(remembered);
-      setRememberMe(true);
-    }
-  }, [readRememberedEmail]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,8 +75,8 @@ export function LoginPage() {
       const user = await signIn(trimmedEmail, password, rememberMe);
       notify.success("Welcome back!", `Signed in as ${user.email}`);
       navigate("/home", { replace: true });
-    } catch (err: any) {
-      notify.error(err.message || "Failed to sign in. Please verify your credentials.");
+    } catch (err: unknown) {
+      notify.error(errorMessage(err, "Failed to sign in. Please verify your credentials."));
     } finally {
       setIsSubmitting(false);
     }
@@ -98,8 +95,8 @@ export function LoginPage() {
       await resetPassword(trimmed);
       notify.success("Password reset instructions sent", `Check ${trimmed} for the recovery link.`);
       setIsResetOpen(false);
-    } catch (err: any) {
-      notify.error(err.message || "Could not send reset email");
+    } catch (err: unknown) {
+      notify.error(errorMessage(err, "Could not send reset email"));
     } finally {
       setIsResetting(false);
     }
@@ -116,11 +113,15 @@ export function LoginPage() {
         {/* Brand Header */}
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="flex size-13 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground shadow-elevated ring-4 ring-brand-subtle">
-            <BusFront className="size-6.5 stroke-[2.2]" />
+            {agencyBranding?.logo_url ? (
+              <img src={agencyBranding.logo_url} alt="" className="size-10 object-contain" />
+            ) : (
+              <BusFront className="size-6.5 stroke-[2.2]" />
+            )}
           </div>
           <div className="space-y-1">
             <h1 className="flex items-center justify-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-              Navitronix RMS
+              {agencyBranding?.display_name || "Navitronix RMS"}
             </h1>
             <p className="text-xs font-medium text-muted-foreground">
               Route Management &amp; Intelligent Passenger Information System
@@ -235,7 +236,7 @@ export function LoginPage() {
 
         {/* Footnote */}
         <p className="text-center text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Navitronix. All rights reserved.
+          &copy; {new Date().getFullYear()} {agencyBranding?.display_name || "Navitronix"}. All rights reserved.
         </p>
       </div>
 

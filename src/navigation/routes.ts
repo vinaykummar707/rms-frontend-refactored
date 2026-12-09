@@ -20,6 +20,7 @@ export const ROUTES = {
   ROUTES: "/home/routes",
   ROUTE_CONFIGURATION: "/home/route-configuration",
   STOPS: "/home/stops",
+  BUS_KIOSK: "/home/bus-kiosk",
   PREMADE_AUDIOS: "/home/premade-audios",
   STAGE_AUDIOS: "/home/stage-audios",
   SETTINGS: "/home/settings",

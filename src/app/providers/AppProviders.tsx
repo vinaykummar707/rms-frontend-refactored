@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LanguageConfigProvider } from "@/features/fontSettings";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { OrganizationThemeSync } from "@/components/theme/OrganizationThemeSync";
+import { AgencyBrandingSync } from "@/components/branding/AgencyBrandingSync";
 import { NotificationToastContainer } from "./NotificationToastContainer";
 
 interface AppProvidersProps {
@@ -29,9 +30,11 @@ export function AppProviders({ children }: AppProvidersProps) {
       <LanguageConfigProvider>
         <TooltipProvider>
           <BrowserRouter>
-            <OrganizationThemeSync />
-            {children}
-            <NotificationToastContainer />
+            <AgencyBrandingSync>
+              <OrganizationThemeSync />
+              {children}
+              <NotificationToastContainer />
+            </AgencyBrandingSync>
           </BrowserRouter>
         </TooltipProvider>
       </LanguageConfigProvider>

@@ -175,8 +175,25 @@ export function PremadeAudiosPage() {
     }
   };
 
+  const [selectedAudioIds, setSelectedAudioIds] = useState<string[]>([]);
+
+  const handleToggleAudioSelect = (id: string) => {
+    setSelectedAudioIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllAudios = (checked: boolean) => {
+    setSelectedAudioIds(checked ? filteredAudios.map((a) => a.id) : []);
+  };
+
   const handleExportAudios = async () => {
-    if (filteredAudios.length === 0) {
+    const targetAudios =
+      selectedAudioIds.length > 0
+        ? filteredAudios.filter((a) => selectedAudioIds.includes(a.id))
+        : filteredAudios;
+
+    if (targetAudios.length === 0) {
       notify.info("No premade audio records available to export.");
       return;
     }
@@ -185,7 +202,7 @@ export function PremadeAudiosPage() {
       setIsExporting(true);
       setExportProgress("0%");
 
-      const items: IExportAudioItem[] = filteredAudios
+      const items: IExportAudioItem[] = targetAudios
         .filter((a) => Boolean(a.url))
         .map((a) => {
           const ext = a.file_name?.split(".").pop() || "mp3";
@@ -244,7 +261,11 @@ export function PremadeAudiosPage() {
               ) : (
                 <>
                   <Download data-icon="inline-start" />
-                  <span>Export Audios</span>
+                  <span>
+                    {selectedAudioIds.length > 0
+                      ? `Export Audios (${selectedAudioIds.length})`
+                      : "Export Audios"}
+                  </span>
                 </>
               )}
             </Button>
@@ -342,6 +363,9 @@ export function PremadeAudiosPage() {
         playingAudioUrl={playingAudioUrl}
         onPlayAudio={playAudio}
         canManageAudio={canManageRow}
+        selectedAudioIds={selectedAudioIds}
+        onToggleSelect={handleToggleAudioSelect}
+        onSelectAll={handleSelectAllAudios}
         onEdit={(audio) => {
           if (!canManageRow(audio)) return;
           setEditingAudio(audio);

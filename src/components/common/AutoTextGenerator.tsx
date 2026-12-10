@@ -1,12 +1,31 @@
 import React, { useEffect, useState } from "react";
 import { fetchTransliteration } from "@/shared/utils/transliteration";
+import type { SimulationFormat, SimulationType } from "@/shared/types/routeConfigV2";
+import {
+  getRoutePresetZoneText,
+  isAutoRouteZoneText,
+  joinSourceDestination,
+  type RouteFieldValues,
+} from "@/shared/utils/simulationUtils";
+
+type RouteTextInput = RouteFieldValues & {
+  route_number?: string;
+  route_number_1?: string;
+  route_number_2?: string;
+  is_split_route?: boolean;
+  split_route?: boolean;
+  splitRoute?: boolean;
+};
 
 interface AutoTextGeneratorProps {
-  route: any;
+  route: RouteTextInput | null | undefined;
   targetLang: string;
   isRouteNumber?: boolean;
   fieldKey?: string;
   text?: string;
+  currentTextOnly?: boolean;
+  simulationFormat?: SimulationFormat;
+  simulationType?: SimulationType;
   variant?: "select" | "list";
   onSelect: (value: string) => void;
 }
@@ -20,6 +39,7 @@ const CATEGORY_ORDER = [
   "Route Number",
   "Combined Format",
   "Route + Destination",
+  "Destination Text",
   "Source ⇄ Destination",
   "Via",
   "Current Text",
@@ -38,7 +58,7 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function getRouteNumberTokens(route: any): string[] {
+function getRouteNumberTokens(route: RouteTextInput | null | undefined): string[] {
   if (!route) return [];
 
   const splitRoute = Boolean(
@@ -87,11 +107,18 @@ async function transliterateComboPreservingNumbers(
 }
 
 export function generateCombinations(
-  route: any,
+  route: RouteTextInput | null | undefined,
   isRouteNumber: boolean = false,
   fieldKey?: string,
-  text?: string
+  text?: string,
+  currentTextOnly: boolean = false
 ): RouteCombo[] {
+  if (currentTextOnly) {
+    return text && text.trim()
+      ? [{ value: text.trim(), category: "Current Text" }]
+      : [];
+  }
+
   if (!route) return [];
 
   const splitRoute = Boolean(
@@ -189,9 +216,71 @@ export function generateCombinations(
   return dedupeCombos(combos);
 }
 
+export function generateZoneCombinations(
+  route: RouteTextInput | null | undefined,
+  format: SimulationFormat,
+  fieldKey: string,
+  text: string,
+  simulationType?: SimulationType,
+): RouteCombo[] {
+  const trimmedText = text.trim();
+  const current: RouteCombo[] = trimmedText ? [{ value: trimmedText, category: "Current Text" }] : [];
+  if (!route || (simulationType && simulationType !== "route")) return current;
+
+  const split = Boolean(route.is_split_route ?? route.splitRoute ?? route.split_route);
+  const via = String(route.via ?? "").trim();
+  const values: RouteFieldValues = {
+    routeNumber: split ? "" : String(route.route_number ?? route.routeNumber ?? "").trim(),
+    routeNumber1: split ? String(route.route_number_1 ?? route.routeNumber1 ?? "").trim() : "",
+    routeNumber2: split ? String(route.route_number_2 ?? route.routeNumber2 ?? "").trim() : "",
+    source: String(route.source ?? "").trim(),
+    destination: String(route.destination ?? "").trim(),
+    via: via && (/^via\b/i.test(via) ? via : `VIA ${via}`),
+    separation: route.separation,
+  };
+  const zone = fieldKey === "routeNumber" ? "sideText" : fieldKey;
+  const routeNumber = split
+    ? [values.routeNumber1, values.routeNumber2].filter(Boolean).join("/")
+    : values.routeNumber;
+  const endpoints = joinSourceDestination(values.source, values.destination, values.separation);
+  const preset = getRoutePresetZoneText(format, zone, values) ?? "";
+  const combos: RouteCombo[] = [];
+  let initialText = preset;
+
+  if (format === "single" && zone === "text") {
+    initialText = [routeNumber, endpoints, via].filter(Boolean).join(" - ");
+    if (initialText) combos.push({ value: preset, category: "Combined Format" });
+    if (routeNumber && values.destination) {
+      combos.push({
+        value: [routeNumber, values.destination].join(" - "),
+        category: "Route + Destination",
+      });
+    }
+  } else if ((format === "two" && zone === "text") || (format === "three" && zone === "upperHalfText")) {
+    if (format === "two") initialText = [endpoints, via].filter(Boolean).join(" - ");
+    combos.push(
+      { value: preset, category: "Destination Text" },
+      { value: values.destination || "", category: "Destination Text" },
+    );
+  } else if (format === "three" && zone === "lowerHalfText") {
+    initialText = via;
+    combos.push({ value: preset, category: "Via" });
+  } else if (format !== "single") {
+    const number = split
+      ? zone === "routeNumber1" ? values.routeNumber1 : zone === "routeNumber2" ? values.routeNumber2 : ""
+      : zone === "sideText" ? values.routeNumber : "";
+    if (number) combos.push({ value: number, category: "Route Number" });
+  }
+
+  if (trimmedText !== initialText && !isAutoRouteZoneText(format, zone, trimmedText, values)) {
+    combos.push(...current);
+  }
+  return dedupeCombos(combos);
+}
+
 export async function buildSuggestionsForLanguage(
   englishCombos: RouteCombo[],
-  route: any,
+  route: RouteTextInput | null | undefined,
   targetLang: string,
   transliterate: (word: string, langCode: string) => Promise<string[]> = fetchTransliteration
 ): Promise<RouteCombo[]> {
@@ -242,53 +331,43 @@ export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
   isRouteNumber = false,
   fieldKey,
   text = "",
-  variant: _variant = "list",
+  currentTextOnly = false,
+  simulationFormat,
+  simulationType,
   onSelect,
 }) => {
-  const [suggestions, setSuggestions] = useState<RouteCombo[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [translated, setTranslated] = useState<{
+    source: RouteCombo[];
+    language: string;
+    suggestions: RouteCombo[];
+  } | null>(null);
 
   const englishCombos = React.useMemo(
-    () => generateCombinations(route, isRouteNumber, fieldKey, text),
-    [route, isRouteNumber, fieldKey, text]
+    () => simulationFormat && fieldKey && !currentTextOnly
+      ? generateZoneCombinations(route, simulationFormat, fieldKey, text, simulationType)
+      : generateCombinations(route, isRouteNumber, fieldKey, text, currentTextOnly),
+    [route, isRouteNumber, fieldKey, text, currentTextOnly, simulationFormat, simulationType]
   );
+  const language = (targetLang || "en").toLowerCase().replace(/\d+$/, "");
+  const usesOriginal = language === "en" || language === "english";
+  const matchesSelection = translated?.source === englishCombos && translated.language === language;
+  const suggestions = usesOriginal ? englishCombos : matchesSelection ? translated.suggestions : [];
+  const loading = !usesOriginal && englishCombos.length > 0 && !matchesSelection;
 
   useEffect(() => {
+    if (usesOriginal || !englishCombos.length) return;
     let isMounted = true;
 
-    if (!englishCombos.length) {
-      setSuggestions([]);
-      return;
-    }
-
-    const normalizedLang = (targetLang || "en").toLowerCase().replace(/\d+$/, "");
-
-    if (normalizedLang === "en" || normalizedLang === "english") {
-      setSuggestions(englishCombos);
-      return;
-    }
-
-    setLoading(true);
-    buildSuggestionsForLanguage(englishCombos, route, targetLang).then((translatedCombos) => {
+    buildSuggestionsForLanguage(englishCombos, route, language).then((suggestions) => {
       if (isMounted) {
-        setSuggestions(translatedCombos);
-        setLoading(false);
+        setTranslated({ source: englishCombos, language, suggestions });
       }
     });
 
     return () => {
       isMounted = false;
     };
-  }, [
-    englishCombos,
-    route,
-    targetLang,
-    isRouteNumber,
-    fieldKey,
-    text,
-  ]);
-
-  if (!englishCombos.length && !suggestions.length) return null;
+  }, [englishCombos, route, language, usesOriginal]);
 
   const groupedSuggestions = CATEGORY_ORDER.map((category) => ({
     category,
@@ -327,7 +406,9 @@ export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
       ))}
       {!loading && groupedSuggestions.length === 0 && (
         <div className="p-3 text-xs text-muted-foreground text-center">
-          No suggestions available. Enter route number, source, or destination first.
+          {currentTextOnly || (simulationType && simulationType !== "route")
+            ? "No text to transliterate. Enter text first."
+            : "No suggestions for this text zone. Enter route details or type text first."}
         </div>
       )}
     </div>

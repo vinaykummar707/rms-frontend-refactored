@@ -386,10 +386,9 @@ export function RouteTable({
                         <div className="flex items-center justify-end gap-1">
                           <ActionTooltip label="Edit Route" side="top">
                             <Button
-                              variant="ghost"
+                              variant="soft"
                               size="icon-xs"
                               onClick={() => onEdit?.(route.id)}
-                              className="text-info hover:bg-info/10 hover:text-info"
                               aria-label={`Edit route ${route.route_number}`}
                             >
                               <Pencil className="size-3.5" />
@@ -398,10 +397,9 @@ export function RouteTable({
 
                           <ActionTooltip label="Duplicate Route" side="top">
                             <Button
-                              variant="ghost"
+                              variant="secondary"
                               size="icon-xs"
                               onClick={() => onDuplicate?.(route.id, "D")}
-                              className="text-success hover:bg-success/10 hover:text-success"
                               aria-label={`Duplicate route ${route.route_number}`}
                             >
                               <Copy className="size-3.5" />
@@ -410,10 +408,9 @@ export function RouteTable({
 
                           <ActionTooltip label="Create Return Route" side="top">
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="icon-xs"
                               onClick={() => onReturn?.(route.id, "(Return)")}
-                              className="text-primary hover:bg-primary/10 hover:text-primary"
                               aria-label={`Create return route for ${route.route_number}`}
                             >
                               <ArrowLeftRight className="size-3.5" />
@@ -422,10 +419,9 @@ export function RouteTable({
 
                           <ActionTooltip label="Delete Route" side="top">
                             <Button
-                              variant="ghost"
+                              variant="destructive"
                               size="icon-xs"
                               onClick={() => onDelete?.(route)}
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                               aria-label={`Delete route ${route.route_number}`}
                             >
                               <Trash2 className="size-3.5" />

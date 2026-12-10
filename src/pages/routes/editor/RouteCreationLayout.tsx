@@ -11,6 +11,7 @@ import {
   Columns,
   Plus,
   Minus,
+  Minimize2,
   Trash2,
   Copy,
   Maximize2,
@@ -78,6 +79,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
+  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
@@ -106,6 +108,8 @@ import { IMEInput } from "@/components/common/IMEInput";
 import { AutoTextGenerator } from "@/components/common/AutoTextGenerator";
 import { MaterialSymbolPicker } from "@/components/common/MaterialSymbolPicker";
 import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
+import { JourneyFlow } from "./components/JourneyFlow";
+import { setJourneyPathPoint, type JourneyPathEdits } from "./utils/journeyPathEdits";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
 import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
@@ -126,6 +130,7 @@ import { Controller, type SubmitHandler, useFormContext } from "react-hook-form"
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { IRoute } from "@/shared/types/route";
+import type { IStopWithAudio } from "@/shared/types/stop";
 import { routeCrud } from "@/features/routes/api/routeCrud";
 import { stopCrud } from "@/features/stops/api/stopCrud";
 import { stageAudioCrud } from "@/features/stageAudios/api/stageAudioCrud";
@@ -339,7 +344,7 @@ interface RouteCreationLayoutProps extends React.HTMLAttributes<HTMLDivElement> 
 export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreationLayoutProps>(
   function RouteCreationLayout({ className, mode = "create", ...otherProps }, ref) {
     const navigate = useNavigate();
-    const { depotId } = useParams<{ areaId?: string; depotId?: string; routeId?: string }>();
+    const { depotId, routeId } = useParams<{ areaId?: string; depotId?: string; routeId?: string }>();
     const { selectedOrganization } = useOrganizationStore();
     const selectedDepot = useDepotStore((state) => state.selectedDepot);
     const {
@@ -447,6 +452,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
 
     // Local UI State
+    const [isJourneyExpanded, setIsJourneyExpanded] = useState(false);
+    const [journeyPathEdits, setJourneyPathEdits] = useState<JourneyPathEdits>({});
     const [hasBeenSaved, setHasBeenSaved] = useState(false);
     const submitLockRef = useRef(false);
     const [isPreparingSubmit, setIsPreparingSubmit] = useState(false);
@@ -544,11 +551,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     // Watch Form Values
     const isSplitRoute = watch("is_split_route");
     const routeNumber = watch("route_number");
+    const routeNumber1 = watch("route_number_1");
+    const routeNumber2 = watch("route_number_2");
     const source = watch("source");
     const destination = watch("destination");
     const separation = watch("separation");
     const isReturn = watch("return");
     const rawViaFormVal = watch("via");
+    const autoTextRoute = useMemo(
+      () => ({ is_split_route: isSplitRoute, routeNumber, routeNumber1, routeNumber2, source, destination, separation, via: rawViaFormVal }),
+      [isSplitRoute, routeNumber, routeNumber1, routeNumber2, source, destination, separation, rawViaFormVal],
+    );
 
     // Input modes for Source, Destination, and Via ("select" dropdown or "manual" typing)
     const [sourceInputMode, setSourceInputMode] = useState<"select" | "manual">("select");
@@ -863,7 +876,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       },
       skip: !effectiveDepotId || !canSelectStops,
     });
-    const depotStops = (stopsData?.data as any[]) || [];
+    const depotStops = useMemo(
+      () => (stopsData?.data as IStopWithAudio[] | undefined) ?? [],
+      [stopsData?.data]
+    );
 
     const { data: stageAudiosResponse } = stageAudioCrud.useList({
       orderBy: { column: "created_at", ascending: true },
@@ -2353,7 +2369,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             </div>
 
             {/* Center: Zoom & Reset Controls */}
-            <div className="lg:absolute lg:left-1/2 lg:-translate-x-1/2 order-3 lg:order-none w-full lg:w-auto flex items-center justify-center gap-1 bg-muted/60 border border-border px-2 py-0.5 rounded-lg z-10">
+            <div hidden={selectedTab === Tab.ROUTE_INFO} className="lg:absolute lg:left-1/2 lg:-translate-x-1/2 order-3 lg:order-none w-full lg:w-auto flex items-center justify-center gap-1 bg-muted/60 border border-border px-2 py-0.5 rounded-lg z-10">
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -2489,7 +2505,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {/* ========================================================= */}
           {/* TOP CANVAS & LED STAGE SECTION                           */}
           {/* ========================================================= */}
-          <div className="flex flex-col flex-none w-full  border-border bg-surface-sunken/50 px-4 py-1.5 shadow-2xs">
+          {selectedTab !== Tab.ROUTE_INFO && <div className="flex flex-col flex-none w-full  border-border bg-surface-sunken/50 px-4 py-1.5 shadow-2xs">
             {/* Centered Hardware Bezel LED Screen */}
             <div ref={setLedStageEl} className="flex flex-col items-center justify-center w-full py-1">
               <div className="flex flex-col items-center w-fit max-w-full rounded-2xl bg-card p-3 shadow-sm border border-border ring-1 ring-border/50">
@@ -2575,7 +2591,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 </div>
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* ========================================================= */}
           {/* BOTTOM MULTI-COLUMN WORKSPACE                            */}
@@ -2631,11 +2647,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               /* ROUTE INFO VIEW (Tab.ROUTE_INFO)                        */
               /* ------------------------------------------------------- */
               <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
-                {/* 3 Full-Height Equal-Width Panels */}
-                <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 lg:h-full min-h-0">
+                <div className={cn("min-h-0 flex-1 overflow-y-auto", isJourneyExpanded ? "md:overflow-hidden" : "lg:overflow-hidden")}>
+                  <div className={cn(
+                    "grid min-h-0 grid-cols-1 gap-2",
+                    isJourneyExpanded ? "min-h-full md:h-full md:grid-rows-1" : "lg:h-full lg:grid-cols-3 lg:grid-rows-1",
+                  )}>
                     {/* PANEL 1: ROUTE INFO */}
-                    <Card className="flex flex-col lg:h-full min-h-0">
+                    <Card hidden={isJourneyExpanded} className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
                         <CardTitle>Route Info</CardTitle>
                       </CardHeader>
@@ -3103,68 +3121,51 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </Card>
 
                     {/* PANEL 2: JOURNEY FLOW */}
-                    <Card className="flex flex-col lg:h-full min-h-0">
+                    <Card role="region" aria-label="Journey Flow" className="flex min-h-0 min-w-0 flex-col">
                       <CardHeader className="border-b">
-                        <CardTitle className="flex items-center gap-1.5">
-                          <GitBranch className="size-4 text-primary" />
+                        <CardTitle className="flex items-center gap-1.5 self-center">
+                          <GitBranch className="size-4 shrink-0 text-primary" />
                           Journey Flow
                         </CardTitle>
+                        <CardAction>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            aria-expanded={isJourneyExpanded}
+                            aria-controls="route-journey-flow"
+                            onClick={() => setIsJourneyExpanded((expanded) => !expanded)}
+                          >
+                            {isJourneyExpanded ? (
+                              <Minimize2 data-icon="inline-start" />
+                            ) : (
+                              <Maximize2 data-icon="inline-start" />
+                            )}
+                            {isJourneyExpanded ? "Collapse panel" : "Expand panel"}
+                          </Button>
+                        </CardAction>
                       </CardHeader>
 
-                      <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
-                        <div className="rounded-lg border border-border/70 bg-muted/20 p-4 flex flex-col gap-2">
-                          {/* Origin Stop */}
-                          <div className="flex items-center gap-2">
-                            <span className="size-2.5 rounded-full bg-success shrink-0 ring-2 ring-success/20" />
-                            <span className="text-xs font-semibold text-foreground truncate">
-                              {sourceVal || <span className="text-muted-foreground italic">Origin</span>}
-                            </span>
-                            <Badge variant="secondary" className="ml-auto uppercase shrink-0">
-                              Source
-                            </Badge>
-                          </div>
-
-                          {/* Vias Rail */}
-                          {viaStops.length > 0 ? (
-                            <div className="ml-1 pl-3 border-l-2 border-border/80 flex flex-col gap-2 my-1">
-                              {viaStops.map((via, i) => (
-                                <div key={via.id || i} className="flex items-center gap-2 py-0.5">
-                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
-                                    {i + 1}
-                                  </span>
-                                  <span className="text-xs text-foreground/90 truncate flex-1">
-                                    {via.name}
-                                  </span>
-                                  <span className="text-xs font-mono text-muted-foreground shrink-0 tabular-nums">
-                                    Via #{i + 1}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="ml-1 pl-3 border-l-2 border-dashed border-border/60 py-1.5 my-1">
-                              <span className="text-xs italic text-muted-foreground">
-                                Non-stop direct trip
-                              </span>
-                            </div>
-                          )}
-
-                          {/* Terminus Stop */}
-                          <div className="flex items-center gap-2">
-                            <span className="size-2.5 rounded-full bg-destructive shrink-0 ring-2 ring-destructive/20" />
-                            <span className="text-xs font-semibold text-foreground truncate">
-                              {destVal || <span className="text-muted-foreground italic">Terminus</span>}
-                            </span>
-                            <Badge variant="secondary" className="ml-auto uppercase shrink-0">
-                              Dest
-                            </Badge>
-                          </div>
-                        </div>
+                      <CardContent id="route-journey-flow" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                        <JourneyFlow
+                          canUsePAS={canUsePAS}
+                          expanded={isJourneyExpanded}
+                          source={sourceVal}
+                          destination={destVal}
+                          waypoints={viaStops}
+                          catalog={depotStops}
+                          isReturn={Boolean(isReturn)}
+                          pathScope={JSON.stringify([effectiveOrganizationId, effectiveDepotId, routeId])}
+                          pathEdits={journeyPathEdits}
+                          onPathEdit={(legKey, point) => {
+                            setJourneyPathEdits((edits) => setJourneyPathPoint(edits, legKey, point));
+                          }}
+                        />
                       </CardContent>
                     </Card>
 
                     {/* PANEL 3: LANGUAGE SELECTION (SHADCN CHECKBOX CARDS) */}
-                    <Card className="flex flex-col lg:h-full min-h-0">
+                    <Card hidden={isJourneyExpanded} className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
                         <CardTitle className="flex items-center gap-1.5">
                           <Languages className="size-4 text-primary" />
@@ -3523,8 +3524,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </div>
                             <AutoTextGenerator
                               variant="list"
-                              route={getValues()}
+                              route={autoTextRoute}
                               text={currentText}
+                              simulationFormat={currentFormat}
+                              simulationType={currentSimulation.type}
+                              fieldKey={activeTextZoneKey}
                               targetLang={currentLanguage}
                               onSelect={(value) => {
                                 setValue(`${pathBase}.text` as any, value, { shouldDirty: true });

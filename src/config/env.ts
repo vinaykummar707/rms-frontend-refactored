@@ -26,17 +26,58 @@ const envSchema = z.object({
     .string()
     .optional()
     .default(""),
+  VITE_GEOAPIFY_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .default(""),
+  VITE_MAP_DEFAULT_LATITUDE: z.coerce
+    .number()
+    .min(-90)
+    .max(90)
+    .default(20.5937)
+    .catch(20.5937),
+  VITE_MAP_DEFAULT_LONGITUDE: z.coerce
+    .number()
+    .min(-180)
+    .max(180)
+    .default(78.9629)
+    .catch(78.9629),
+  VITE_MAP_DEFAULT_ZOOM: z.coerce
+    .number()
+    .min(1)
+    .max(20)
+    .default(5)
+    .catch(5),
+  VITE_MAP_COUNTRY_CODE: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z]{2}$/)
+    .default("in")
+    .catch("in"),
 });
 
 export type AppEnvironment = z.infer<typeof envSchema>;
 
+function emptyToUndefined(val: unknown): string | undefined {
+  if (typeof val !== "string") return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 const parsedEnv = envSchema.safeParse({
   VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-  VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  VITE_SUPABASE_ANON_KEY: emptyToUndefined(import.meta.env.VITE_SUPABASE_ANON_KEY),
   VITE_CONTROLLER_API_URL: import.meta.env.VITE_CONTROLLER_API_URL,
   VITE_BITMAP_API_URL: import.meta.env.VITE_BITMAP_API_URL,
   VITE_V1_APP_URL: import.meta.env.VITE_V1_APP_URL,
   VITE_SARVAM_API_KEY: import.meta.env.VITE_SARVAM_API_KEY,
+  VITE_GEOAPIFY_API_KEY: import.meta.env.VITE_GEOAPIFY_API_KEY,
+  VITE_MAP_DEFAULT_LATITUDE: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_LATITUDE),
+  VITE_MAP_DEFAULT_LONGITUDE: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_LONGITUDE),
+  VITE_MAP_DEFAULT_ZOOM: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_ZOOM),
+  VITE_MAP_COUNTRY_CODE: emptyToUndefined(import.meta.env.VITE_MAP_COUNTRY_CODE),
 });
 
 if (!parsedEnv.success) {

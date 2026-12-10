@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAccess } from "@/core/access/useAccess";
 import {
+  APP_NAVIGATION_REGISTRY,
   PERMISSIONS,
   PERMISSION_CATALOG,
   FEATURE_CATALOG,
@@ -10,6 +11,7 @@ import {
 import {
   fetchRoleAccessMatrix,
   upsertRolePermission,
+  updateRoleDefaultRoute,
   fetchOrganizationFeatures,
   upsertOrganizationFeature,
   updateOrganizationTheme,
@@ -74,6 +76,7 @@ import {
   Settings,
   Palette,
   RotateCcw,
+  Home,
 } from "lucide-react";
 
 const FEATURE_CATEGORIES: Array<{
@@ -309,6 +312,24 @@ export function AccessRegistryPage() {
     },
     onError: (err: unknown) => {
       notify.error(errorMessage(err, "Failed to update role permission"));
+    },
+  });
+
+  const roleDefaultRouteMutation = useMutation({
+    mutationFn: updateRoleDefaultRoute,
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["access-registry-matrix"] });
+      void refreshCurrentAccessProfile();
+      const matchedNav = APP_NAVIGATION_REGISTRY.find(
+        (item) => item.fullPath === variables.defaultRoute
+      );
+      notify.success(
+        "Default landing page updated",
+        matchedNav ? `${matchedNav.title} (${matchedNav.fullPath})` : variables.defaultRoute
+      );
+    },
+    onError: (err: unknown) => {
+      notify.error(errorMessage(err, "Failed to update default landing page"));
     },
   });
 
@@ -613,7 +634,7 @@ export function AccessRegistryPage() {
         }
         actions={
           <Button
-            variant="soft"
+            variant="secondary"
             size="sm"
             onClick={() => {
               refetchMatrix();
@@ -731,7 +752,121 @@ export function AccessRegistryPage() {
                   <Skeleton className="h-64 w-full" />
                 </div>
               ) : (
-                permissionGroups.map(([category, defs]) => {
+                <>
+                  {(() => {
+                    const canonical = normalizeRoleSlug(effectiveRole.name);
+                    const isMasterRole = canonical === "master";
+                    const canEditRoles = can(PERMISSIONS.ROLES_MANAGE) || isSuperAdmin;
+                    const fallbackDefault =
+                      canonical === "user"
+                        ? "/home/regular-routes"
+                        : canonical === "depot_admin"
+                          ? "/home/routes"
+                          : "/home/dashboard";
+                    const currentDefaultRoute =
+                      effectiveRole.default_route || fallbackDefault;
+
+                    const landingOptions = APP_NAVIGATION_REGISTRY.map((item) => {
+                      const dbEntry = rolePermLookup.get(
+                        `${effectiveRole.id}:${item.permission}`
+                      );
+                      const defaultScope = canonical
+                        ? PERMISSION_CATALOG[item.permission]?.defaultRoles[canonical]
+                        : undefined;
+                      const permEnabled = isMasterRole
+                        ? true
+                        : dbEntry
+                          ? dbEntry.enabled && dbEntry.scope !== "none"
+                          : Boolean(defaultScope && defaultScope !== "none");
+                      return {
+                        value: item.fullPath,
+                        label: `${item.title} (${item.fullPath})`,
+                        title: item.title,
+                        permEnabled,
+                      };
+                    });
+
+                    const activeLandingOption = landingOptions.find(
+                      (opt) => opt.value === currentDefaultRoute
+                    );
+                    const hasPermissionWarning =
+                      activeLandingOption && !activeLandingOption.permEnabled;
+
+                    return (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-surface-tinted/40 p-3.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground mt-0.5">
+                            <Home className="size-4" />
+                          </div>
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-foreground">
+                                Default Landing Page
+                              </span>
+                              <Badge variant="outline" className="font-mono text-xs">
+                                {currentDefaultRoute}
+                              </Badge>
+                              {hasPermissionWarning && (
+                                <Badge variant="warning">
+                                  Permission disabled — will auto-fallback
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Page where{" "}
+                              <span className="font-medium text-foreground">
+                                {getRoleLabel(effectiveRole.name)}
+                              </span>{" "}
+                              lands after sign-in or when visiting <code className="font-mono">/</code> or{" "}
+                              <code className="font-mono">/home</code>.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 sm:w-[270px]">
+                          <Select
+                            value={currentDefaultRoute}
+                            disabled={
+                              !isMigrated ||
+                              !canEditRoles ||
+                              roleDefaultRouteMutation.isPending
+                            }
+                            onValueChange={(val) => {
+                              if (!val || val === currentDefaultRoute) return;
+                              roleDefaultRouteMutation.mutate({
+                                roleId: effectiveRole.id,
+                                defaultRoute: val,
+                              });
+                            }}
+                            items={landingOptions.map((opt) => ({
+                              label: opt.label,
+                              value: opt.value,
+                            }))}
+                          >
+                            <SelectTrigger aria-label="Default landing page">
+                              <SelectValue placeholder="Select landing page..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                {landingOptions.map((opt) => (
+                                  <SelectItem
+                                    key={opt.value}
+                                    value={opt.value}
+                                    disabled={!opt.permEnabled}
+                                  >
+                                    {opt.title} ({opt.value})
+                                    {!opt.permEnabled ? " — No Permission" : ""}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {permissionGroups.map(([category, defs]) => {
                   const q = rolePermSearch.trim().toLowerCase();
                   const filteredDefs = q
                     ? defs.filter(
@@ -917,7 +1052,8 @@ export function AccessRegistryPage() {
                       </div>
                     </section>
                   );
-                })
+                })}
+                </>
               )}
             </CardContent>
           </Card>

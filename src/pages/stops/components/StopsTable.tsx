@@ -511,10 +511,9 @@ export function StopsTable({
                         <div className="flex items-center justify-end gap-1">
                           <ActionTooltip label="Edit Stop" side="top">
                             <Button
-                              variant="ghost"
+                              variant="soft"
                               size="icon-xs"
                               onClick={() => onEdit(stop)}
-                              className="text-info hover:bg-info/10 hover:text-info"
                               aria-label={`Edit stop ${stop.name}`}
                             >
                               <Pencil className="size-3.5" />
@@ -523,10 +522,9 @@ export function StopsTable({
 
                           <ActionTooltip label="Delete Stop" side="top">
                             <Button
-                              variant="ghost"
+                              variant="destructive"
                               size="icon-xs"
                               onClick={() => onDelete(stop)}
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                               aria-label={`Delete stop ${stop.name}`}
                             >
                               <Trash2 className="size-3.5" />

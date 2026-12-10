@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { cn } from "cn";
 import {
   Dialog,
@@ -15,9 +15,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { StopAudioStudio } from "./StopAudioStudio";
 import { checkStopNameDuplicate } from "@/features/stops/services/stopService";
+import {
+  formatCoordinate,
+  isValidCoordinates,
+  parseCoordinate,
+  parseCoordinatePair,
+  type Coordinates,
+  type StopDirection,
+} from "@/features/stops/utils/coordinates";
 import type { IStopWithAudio, IStopCreate, IStopUpdate, IStopAudio } from "@/shared/types/stop";
 import {
   MapPin,
+  Map as MapIcon,
   Compass,
   Volume2,
   Check,
@@ -26,6 +35,37 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
+
+const StopLocationPickerDialog = React.lazy(async () => {
+  try {
+    const { StopLocationPickerDialog } = await import("./StopLocationPickerDialog");
+    return { default: StopLocationPickerDialog };
+  } catch {
+    return { default: StopMapUnavailableDialog };
+  }
+});
+
+function StopMapUnavailableDialog({ onClose }: { onClose: () => void }) {
+  return <StopMapLoadingDialog onClose={onClose} unavailable />;
+}
+
+function StopMapLoadingDialog({ onClose, unavailable }: { onClose: () => void; unavailable?: boolean }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} disablePointerDismissal>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Stop location map</DialogTitle>
+          <DialogDescription role={unavailable ? "alert" : "status"}>
+            {unavailable ? "The map could not open. Enter coordinates in the stop form." : "Opening the map…"}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
@@ -44,7 +84,7 @@ interface StopDialogProps {
     audioFile?: File | null,
     deleteExistingAudio?: boolean,
     existingAudio?: { id?: string; url?: string }
-  ) => Promise<any>;
+  ) => Promise<unknown>;
 }
 
 export function StopDialog({
@@ -84,6 +124,34 @@ export function StopDialog({
 
   const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mapPickerDirection, setMapPickerDirection] =
+    useState<StopDirection | null>(null);
+
+  const parsedUpLocation = useMemo(
+    () => parseCoordinatePair(upLat, upLon),
+    [upLat, upLon]
+  );
+  const parsedDownLocation = useMemo(
+    () => parseCoordinatePair(downLat, downLon),
+    [downLat, downLon]
+  );
+
+  const applyStopLocation = (direction: StopDirection, coords: Coordinates) => {
+    if (!isValidCoordinates(coords)) return;
+    const previous = direction === "up" ? parsedUpLocation : parsedDownLocation;
+    if (previous?.latitude === coords.latitude && previous.longitude === coords.longitude) return;
+    if (direction === "up") {
+      setUpLat(formatCoordinate(coords.latitude));
+      setUpLon(formatCoordinate(coords.longitude));
+      setUpLatError("");
+      setUpLonError("");
+    } else {
+      setDownLat(formatCoordinate(coords.latitude));
+      setDownLon(formatCoordinate(coords.longitude));
+      setDownLatError("");
+      setDownLonError("");
+    }
+  };
 
   const steps = canManageAudio
     ? [
@@ -104,6 +172,8 @@ export function StopDialog({
   // Reset form values on open or stop change
   useEffect(() => {
     if (open) {
+      // Rehydrate the existing dialog when another stop is supplied or the dialog reopens.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentStep(1);
       if (stop) {
         setFormName(stop.name || "");
@@ -128,6 +198,7 @@ export function StopDialog({
       setSelectedAudioFile(null);
       setAudioFileError("");
       setMarkedDeleteExistingAudio(false);
+      setMapPickerDirection(null);
     }
   }, [open, stop]);
 
@@ -135,7 +206,8 @@ export function StopDialog({
   const handleCoordinateChange = (
     val: string,
     setter: (val: string) => void,
-    errorSetter: (err: string) => void
+    errorSetter: (err: string) => void,
+    limit: number
   ) => {
     if (/[a-zA-Z]/.test(val)) {
       errorSetter("Alphabets are not allowed. Please enter a valid decimal number.");
@@ -154,11 +226,11 @@ export function StopDialog({
 
     // Validate real-world format
     if (sanitized.trim().length > 0 && sanitized !== "-" && sanitized !== ".") {
-      const num = parseFloat(sanitized);
+      const num = parseCoordinate(sanitized);
       if (isNaN(num)) {
         errorSetter("Must be a valid decimal number.");
-      } else if (Math.abs(num) > 180) {
-        errorSetter("Coordinate value must be within -180 to 180 degrees.");
+      } else if (Math.abs(num) > limit) {
+        errorSetter(`Coordinate value must be within -${limit} to ${limit} degrees.`);
       } else {
         errorSetter("");
       }
@@ -186,7 +258,8 @@ export function StopDialog({
     const validateCoord = (
       val: string,
       setterError: (err: string) => void,
-      label: string
+      label: string,
+      limit: number
     ) => {
       const v = val.trim();
       if (!v) {
@@ -199,24 +272,24 @@ export function StopDialog({
         hasError = true;
         return;
       }
-      const num = parseFloat(v);
-      if (isNaN(num)) {
+      const num = parseCoordinate(v);
+      if (!Number.isFinite(num)) {
         setterError(`${label} must be a valid decimal number.`);
         hasError = true;
         return;
       }
-      if (Math.abs(num) > 180) {
-        setterError(`${label} must be within -180 to 180 degrees.`);
+      if (Math.abs(num) > limit) {
+        setterError(`${label} must be within -${limit} to ${limit} degrees.`);
         hasError = true;
         return;
       }
       setterError("");
     };
 
-    validateCoord(upLat, setUpLatError, "Up Latitude");
-    validateCoord(upLon, setUpLonError, "Up Longitude");
-    validateCoord(downLat, setDownLatError, "Down Latitude");
-    validateCoord(downLon, setDownLonError, "Down Longitude");
+    validateCoord(upLat, setUpLatError, "Up Latitude", 90);
+    validateCoord(upLon, setUpLonError, "Up Longitude", 180);
+    validateCoord(downLat, setDownLatError, "Down Latitude", 90);
+    validateCoord(downLon, setDownLonError, "Down Longitude", 180);
 
     if (hasError) return;
 
@@ -233,7 +306,7 @@ export function StopDialog({
         setFormNameError(`A stop named "${trimmedName}" already exists in this depot.`);
         return;
       }
-    } catch (err: any) {
+    } catch (err) {
       console.warn("Stop duplicate check error:", err);
     } finally {
       setIsCheckingStep(false);
@@ -254,6 +327,7 @@ export function StopDialog({
   // Form Submission on Step 2 (or Step 1 when canManageAudio is false)
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (mapPickerDirection !== null) return;
 
     if (canManageAudio && currentStep === 1) {
       await handleNext();
@@ -261,7 +335,7 @@ export function StopDialog({
     }
 
     const trimmedName = formName.trim();
-    if (!trimmedName || !upLat.trim() || !upLon.trim() || !downLat.trim() || !downLon.trim()) {
+    if (!trimmedName || !parsedUpLocation || !parsedDownLocation) {
       setCurrentStep(1);
       await handleNext();
       return;
@@ -270,7 +344,7 @@ export function StopDialog({
     try {
       setIsSubmitting(true);
 
-      const payload: any = {
+      const payload = {
         name: trimmedName,
         up_latitude: upLat.trim(),
         up_longitude: upLon.trim(),
@@ -281,19 +355,15 @@ export function StopDialog({
         organization_id: organizationId,
       };
 
-      if (isEdit && stop) {
-        payload.id = stop.id;
-      }
-
       await onSave(
-        payload,
+        stop ? { ...payload, id: stop.id } : payload,
         selectedAudioFile,
         markedDeleteExistingAudio,
         existingAudio ? { id: existingAudio.id, url: existingAudio.url } : undefined
       );
 
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Stop submit error:", err);
     } finally {
       setIsSubmitting(false);
@@ -304,7 +374,7 @@ export function StopDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && (isSubmitting || isCheckingStep)) return;
+        if (!next && (isSubmitting || isCheckingStep || mapPickerDirection !== null)) return;
         handleClose();
       }}
       disablePointerDismissal={true}
@@ -392,9 +462,20 @@ export function StopDialog({
                 </div>
 
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    Upward Direction
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      Upward Direction
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      aria-label="Set location on map for Up Route"
+                      onClick={() => setMapPickerDirection("up")}
+                    >
+                      <MapIcon data-icon="inline-start" />
+                      <span>Set location on map</span>
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field data-invalid={Boolean(upLatError) || undefined}>
                       <FieldLabel htmlFor="up-lat">Up Latitude *</FieldLabel>
@@ -402,7 +483,7 @@ export function StopDialog({
                         id="up-lat"
                         value={upLat}
                         onChange={(e) =>
-                          handleCoordinateChange(e.target.value, setUpLat, setUpLatError)
+                          handleCoordinateChange(e.target.value, setUpLat, setUpLatError, 90)
                         }
                         onBlur={() => {
                           if (!upLat.trim()) setUpLatError("Up Latitude is required.");
@@ -419,7 +500,7 @@ export function StopDialog({
                         id="up-lon"
                         value={upLon}
                         onChange={(e) =>
-                          handleCoordinateChange(e.target.value, setUpLon, setUpLonError)
+                          handleCoordinateChange(e.target.value, setUpLon, setUpLonError, 180)
                         }
                         onBlur={() => {
                           if (!upLon.trim()) setUpLonError("Up Longitude is required.");
@@ -434,9 +515,20 @@ export function StopDialog({
                 </div>
 
                 <div className="space-y-2 border-t border-border/60 pt-2">
-                  <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    Downward Direction (Return)
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      Downward Direction (Return)
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      aria-label="Set location on map for Down Route"
+                      onClick={() => setMapPickerDirection("down")}
+                    >
+                      <MapIcon data-icon="inline-start" />
+                      <span>Set location on map</span>
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field data-invalid={Boolean(downLatError) || undefined}>
                       <FieldLabel htmlFor="down-lat">Down Latitude *</FieldLabel>
@@ -444,7 +536,7 @@ export function StopDialog({
                         id="down-lat"
                         value={downLat}
                         onChange={(e) =>
-                          handleCoordinateChange(e.target.value, setDownLat, setDownLatError)
+                          handleCoordinateChange(e.target.value, setDownLat, setDownLatError, 90)
                         }
                         onBlur={() => {
                           if (!downLat.trim()) setDownLatError("Down Latitude is required.");
@@ -461,7 +553,7 @@ export function StopDialog({
                         id="down-lon"
                         value={downLon}
                         onChange={(e) =>
-                          handleCoordinateChange(e.target.value, setDownLon, setDownLonError)
+                          handleCoordinateChange(e.target.value, setDownLon, setDownLonError, 180)
                         }
                         onBlur={() => {
                           if (!downLon.trim()) setDownLonError("Down Longitude is required.");
@@ -560,6 +652,21 @@ export function StopDialog({
             </DialogFooter>
           )}
         </form>
+
+        {open && mapPickerDirection !== null && (
+          <Suspense fallback={<StopMapLoadingDialog onClose={() => setMapPickerDirection(null)} />}>
+            <StopLocationPickerDialog
+              key={`${mapPickerDirection}-${parsedUpLocation?.latitude ?? ""}-${parsedUpLocation?.longitude ?? ""}-${parsedDownLocation?.latitude ?? ""}-${parsedDownLocation?.longitude ?? ""}`}
+              onClose={() => setMapPickerDirection(null)}
+              direction={mapPickerDirection}
+              initialLocation={
+                mapPickerDirection === "up" ? parsedUpLocation : parsedDownLocation
+              }
+              oppositeLocation={mapPickerDirection === "up" ? parsedDownLocation : parsedUpLocation}
+              onConfirm={applyStopLocation}
+            />
+          </Suspense>
+        )}
       </DialogContent>
     </Dialog>
   );

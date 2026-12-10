@@ -31,15 +31,17 @@ import { BusDialog } from "./components/BusDialog";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
 import { validateBusImportRows } from "@/shared/utils/excelImport";
+import { downloadCsvFile } from "@/shared/utils/csvExport";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Box,
   Building2,
   Bus,
+  Download,
+  FileSpreadsheet,
   Plus,
   RefreshCw,
   Warehouse,
-  FileSpreadsheet,
 } from "lucide-react";
 
 export function BusRegistryPage() {
@@ -248,6 +250,42 @@ export function BusRegistryPage() {
     }
   };
 
+  const [selectedBusIds, setSelectedBusIds] = useState<string[]>([]);
+
+  const handleToggleBusSelect = (id: string) => {
+    setSelectedBusIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllBuses = (checked: boolean) => {
+    setSelectedBusIds(checked ? filteredBuses.map((b) => b.id) : []);
+  };
+
+  const handleExportBuses = () => {
+    const targetBuses =
+      selectedBusIds.length > 0
+        ? filteredBuses.filter((b) => selectedBusIds.includes(b.id))
+        : filteredBuses;
+    if (targetBuses.length === 0) {
+      notify.info("No buses available to export.");
+      return;
+    }
+
+    downloadCsvFile(
+      `buses-${selectedDepot?.name || "export"}-${Date.now()}.csv`,
+      ["Registration Number", "Wi-Fi IP", "Camera IPs", "Status", "Created At"],
+      targetBuses.map((b) => [
+        b.registration_number,
+        b.wifi_ip || "",
+        (b.bus_cameras || []).map((c) => `${c.label || "Cam"}: ${c.camera_ip}`).join(" | "),
+        b.active !== false ? "Active" : "Inactive",
+        b.created_at || "",
+      ])
+    );
+    notify.success(`Exported ${targetBuses.length} bus record(s) to CSV`);
+  };
+
   return (
     <PageContainer>
       <PageHeader
@@ -271,6 +309,24 @@ export function BusRegistryPage() {
               />
               Refresh
             </Button>
+            {selectedDepot && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportBuses}
+                disabled={filteredBuses.length === 0}
+                title={
+                  selectedBusIds.length > 0
+                    ? `Export ${selectedBusIds.length} selected buses`
+                    : "Export all filtered buses as CSV"
+                }
+              >
+                <Download data-icon="inline-start" />
+                {selectedBusIds.length > 0
+                  ? `Export (${selectedBusIds.length})`
+                  : "Export CSV"}
+              </Button>
+            )}
             {canExcelImport && selectedDepot && (
               <Button
                 variant="outline"
@@ -422,6 +478,9 @@ export function BusRegistryPage() {
           buses={filteredBuses}
           isLoading={isBusesLoading || isRegionsLoading || isDepotsLoading}
           canManage={canManage}
+          selectedBusIds={selectedBusIds}
+          onToggleSelect={handleToggleBusSelect}
+          onSelectAll={handleSelectAllBuses}
           onEdit={(bus) => {
             setEditingBus(bus);
             setIsDialogOpen(true);

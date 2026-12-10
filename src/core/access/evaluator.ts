@@ -1,6 +1,7 @@
 import { getRoleLabel, normalizeRoleSlug } from "@/config/constants/roles";
 import type { ILoggedUser } from "@/shared/types/user";
 import {
+  APP_NAVIGATION_REGISTRY,
   ASSIGNABLE_ROLES_BY_ACTOR,
   FEATURE_CATALOG,
   PERMISSION_CATALOG,
@@ -93,18 +94,26 @@ export function getCustomerTierForUser(
   return "stu";
 }
 
-export function getDefaultRoute(
+function isNavRouteAccessible(
+  fullPath: string | null | undefined,
+  user: ILoggedUser | null | undefined,
+  accessProfile?: AccessProfile | null
+): boolean {
+  if (!fullPath) return false;
+  const navItem = APP_NAVIGATION_REGISTRY.find((item) => item.fullPath === fullPath);
+  if (!navItem) return false;
+  return evaluatePermission(user, navItem.permission, accessProfile);
+}
+
+function getLegacyDefaultRoute(
   user: ILoggedUser | null | undefined,
   accessProfile?: AccessProfile | null
 ): string {
-  if (accessProfile?.default_route) {
-    return accessProfile.default_route;
-  }
   if (isRegularCustomerUser(user, accessProfile)) {
     return "/home/regular-routes";
   }
 
-  const canonical = normalizeRoleSlug(user?.role?.name);
+  const canonical = normalizeRoleSlug(accessProfile?.role_name || user?.role?.name);
   switch (canonical) {
     case "master":
     case "organization_admin":
@@ -114,6 +123,37 @@ export function getDefaultRoute(
     default:
       return "/home/routes";
   }
+}
+
+export function getDefaultRoute(
+  user: ILoggedUser | null | undefined,
+  accessProfile?: AccessProfile | null
+): string {
+  const configured = accessProfile?.default_route || user?.role?.default_route;
+  if (configured && isNavRouteAccessible(configured, user, accessProfile)) {
+    return configured;
+  }
+
+  const legacyDefault = getLegacyDefaultRoute(user, accessProfile);
+  if (isNavRouteAccessible(legacyDefault, user, accessProfile)) {
+    return legacyDefault;
+  }
+
+  const firstAccessibleSidebar = APP_NAVIGATION_REGISTRY.find(
+    (item) => item.showInSidebar && evaluatePermission(user, item.permission, accessProfile)
+  );
+  if (firstAccessibleSidebar) {
+    return firstAccessibleSidebar.fullPath;
+  }
+
+  const firstAccessibleAny = APP_NAVIGATION_REGISTRY.find((item) =>
+    evaluatePermission(user, item.permission, accessProfile)
+  );
+  if (firstAccessibleAny) {
+    return firstAccessibleAny.fullPath;
+  }
+
+  return configured || legacyDefault;
 }
 
 /**

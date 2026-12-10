@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/common/ActionTooltip";
 import { DataTablePagination } from "@/components/common/DataTablePagination";
@@ -24,6 +25,9 @@ interface BusTableProps {
   canManage?: boolean;
   onEdit: (bus: IBusWithCameras) => void;
   onDelete: (bus: IBusWithCameras) => void;
+  selectedBusIds?: string[];
+  onToggleSelect?: (id: string) => void;
+  onSelectAll?: (checked: boolean) => void;
 }
 
 export function BusTable({
@@ -32,9 +36,16 @@ export function BusTable({
   canManage = false,
   onEdit,
   onDelete,
+  selectedBusIds = [],
+  onToggleSelect,
+  onSelectAll,
 }: BusTableProps) {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const showSelection = Boolean(onToggleSelect);
+  const allSelected =
+    buses.length > 0 && buses.every((b) => selectedBusIds.includes(b.id));
 
   const totalPages = Math.max(1, Math.ceil(buses.length / pageSize));
 
@@ -83,6 +94,15 @@ export function BusTable({
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
+            {showSelection && (
+              <TableHead className="w-10 text-center">
+                <Checkbox
+                  checked={allSelected}
+                  onCheckedChange={(checked) => onSelectAll?.(Boolean(checked))}
+                  aria-label="Select all buses"
+                />
+              </TableHead>
+            )}
             <TableHead className="w-[200px]">Registration Number</TableHead>
             <TableHead className="w-[180px]">Wi-Fi IP Address</TableHead>
             <TableHead>Attached Cameras</TableHead>
@@ -94,8 +114,18 @@ export function BusTable({
         <TableBody>
           {paginatedBuses.map((bus) => {
             const cameras = bus.bus_cameras || [];
+            const isSelected = selectedBusIds.includes(bus.id);
             return (
-              <TableRow key={bus.id}>
+              <TableRow key={bus.id} data-state={isSelected ? "selected" : undefined}>
+                {showSelection && (
+                  <TableCell className="py-3 text-center align-top">
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => onToggleSelect?.(bus.id)}
+                      aria-label={`Select bus ${bus.registration_number}`}
+                    />
+                  </TableCell>
+                )}
                 <TableCell className="py-3 align-top">
                   <div className="flex items-center gap-2">
                     <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-brand-border/60 bg-brand-subtle text-brand-subtle-foreground">
@@ -204,7 +234,7 @@ export function BusTable({
                     <div className="inline-flex items-center justify-end gap-1">
                       <ActionTooltip label="Edit bus">
                         <Button
-                          variant="ghost"
+                          variant="soft"
                           size="icon-xs"
                           onClick={() => onEdit(bus)}
                           aria-label={`Edit bus ${bus.registration_number}`}
@@ -214,10 +244,9 @@ export function BusTable({
                       </ActionTooltip>
                       <ActionTooltip label="Delete bus">
                         <Button
-                          variant="ghost"
+                          variant="destructive"
                           size="icon-xs"
                           onClick={() => onDelete(bus)}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Delete bus ${bus.registration_number}`}
                         >
                           <Trash2 className="size-3.5" />

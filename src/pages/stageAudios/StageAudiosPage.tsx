@@ -116,8 +116,25 @@ export function StageAudiosPage() {
     }
   };
 
+  const [selectedLanguageCodes, setSelectedLanguageCodes] = useState<string[]>([]);
+
+  const handleToggleLanguageSelect = (code: string) => {
+    setSelectedLanguageCodes((prev) =>
+      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+    );
+  };
+
+  const handleSelectAllLanguages = (checked: boolean) => {
+    setSelectedLanguageCodes(checked ? matrixRows.map((r) => r.language.code) : []);
+  };
+
   const handleExportAudios = async () => {
-    if (stageAudios.length === 0) {
+    const targetAudios =
+      selectedLanguageCodes.length > 0
+        ? stageAudios.filter((a) => selectedLanguageCodes.includes(a.language))
+        : stageAudios;
+
+    if (targetAudios.length === 0) {
       notify.info("No stage audios configured to export.");
       return;
     }
@@ -126,7 +143,7 @@ export function StageAudiosPage() {
       setIsExporting(true);
       setExportProgress("0%");
 
-      const items: IExportAudioItem[] = stageAudios
+      const items: IExportAudioItem[] = targetAudios
         .filter((a) => Boolean(a.url))
         .map((a) => ({
           url: a.url,
@@ -183,7 +200,11 @@ export function StageAudiosPage() {
               ) : (
                 <>
                   <Download data-icon="inline-start" />
-                  <span>Export Audios</span>
+                  <span>
+                    {selectedLanguageCodes.length > 0
+                      ? `Export Audios (${selectedLanguageCodes.length})`
+                      : "Export Audios"}
+                  </span>
                 </>
               )}
             </Button>
@@ -223,6 +244,9 @@ export function StageAudiosPage() {
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}
         onDelete={handleOpenDelete}
+        selectedLanguageCodes={selectedLanguageCodes}
+        onToggleSelect={handleToggleLanguageSelect}
+        onSelectAll={handleSelectAllLanguages}
       />
 
       <StageAudioStudioDialog

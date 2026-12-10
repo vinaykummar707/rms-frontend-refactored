@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/common/ActionTooltip";
 import { DataTablePagination } from "@/components/common/DataTablePagination";
@@ -43,6 +44,9 @@ export interface PremadeAudiosTableProps {
   onDelete: (audio: IPremadeAudio) => void;
   canManageAudio?: (audio: IPremadeAudio) => boolean;
   pageSize?: number;
+  selectedAudioIds?: string[];
+  onToggleSelect?: (id: string) => void;
+  onSelectAll?: (checked: boolean) => void;
 }
 
 export function PremadeAudiosTable({
@@ -53,9 +57,17 @@ export function PremadeAudiosTable({
   onEdit,
   onDelete,
   canManageAudio,
-  pageSize = 10,
+  pageSize: initialPageSize = 10,
+  selectedAudioIds = [],
+  onToggleSelect,
+  onSelectAll,
 }: PremadeAudiosTableProps) {
+  const [pageSize, setPageSize] = useState(initialPageSize);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const showSelection = Boolean(onToggleSelect);
+  const allSelected =
+    audios.length > 0 && audios.every((a) => selectedAudioIds.includes(a.id));
 
   const totalPages = Math.max(1, Math.ceil(audios.length / pageSize));
 
@@ -85,6 +97,15 @@ export function PremadeAudiosTable({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
+              {showSelection && (
+                <TableHead className="w-10 text-center">
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={(checked) => onSelectAll?.(Boolean(checked))}
+                    aria-label="Select all premade audios"
+                  />
+                </TableHead>
+              )}
               <TableHead className="w-12 text-center font-semibold text-xs text-foreground">
                 #
               </TableHead>
@@ -147,7 +168,7 @@ export function PremadeAudiosTable({
               ))
             ) : paginatedAudios.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="p-6">
+                <TableCell colSpan={showSelection ? 9 : 8} className="p-6">
                   <EmptyState
                     icon={<FileAudio className="size-5 text-muted-foreground" />}
                     title="No premade audios found"
@@ -170,8 +191,19 @@ export function PremadeAudiosTable({
                     ? "WAV"
                     : "MP3";
 
+                const isSelected = selectedAudioIds.includes(audio.id);
+
                 return (
-                  <TableRow key={audio.id}>
+                  <TableRow key={audio.id} data-state={isSelected ? "selected" : undefined}>
+                    {showSelection && (
+                      <TableCell className="py-3 text-center">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => onToggleSelect?.(audio.id)}
+                          aria-label={`Select audio ${audio.reference_text}`}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="py-3 text-center font-mono text-xs tabular-nums text-muted-foreground">
                       #{serialNumber}
                     </TableCell>
@@ -298,7 +330,7 @@ export function PremadeAudiosTable({
                           >
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="soft"
                               size="icon-xs"
                               onClick={() => onEdit(audio)}
                               aria-label={`Edit audio ${audio.reference_text}`}
@@ -311,7 +343,7 @@ export function PremadeAudiosTable({
                         <ActionTooltip label="Download audio file" side="top">
                           <Button
                             type="button"
-                            variant="ghost"
+                            variant="secondary"
                             size="icon-xs"
                             onClick={() => handleDownload(audio)}
                             aria-label={`Download audio for ${audio.reference_text}`}
@@ -324,9 +356,8 @@ export function PremadeAudiosTable({
                           <ActionTooltip label="Delete audio from storage & inventory" side="top">
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="destructive"
                               size="icon-xs"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                               onClick={() => onDelete(audio)}
                               aria-label={`Delete audio ${audio.reference_text}`}
                             >
@@ -344,13 +375,14 @@ export function PremadeAudiosTable({
         </Table>
       </div>
 
-      {audios.length > pageSize && (
+      {audios.length > 0 && (
         <DataTablePagination
           page={currentPage}
           pageSize={pageSize}
           totalItems={audios.length}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
           itemLabel="premade audios"
         />
       )}

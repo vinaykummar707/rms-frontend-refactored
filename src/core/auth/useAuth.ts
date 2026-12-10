@@ -16,14 +16,22 @@ import {
 import { getUserRouteAccess, hasUserFeature } from "../authorization/featureFlags";
 
 export function useAuth() {
-  const { isAuthenticated, user, rememberMe, setRememberMe, login, logout, updateUser } =
-    useAuthStore();
+  const {
+    isAuthenticated,
+    user,
+    accessProfile,
+    rememberMe,
+    setRememberMe,
+    login,
+    logout,
+    updateUser,
+  } = useAuthStore();
 
-  const superAdmin = isSuperAdmin(user);
-  const regularCustomer = isRegularCustomer(user);
-  const stuCustomer = isSTUCustomer(user);
-  const tier = getCustomerTier(user);
-  const defaultRoute = getDefaultRouteForUser(user);
+  const superAdmin = isSuperAdmin(user, accessProfile);
+  const regularCustomer = isRegularCustomer(user, accessProfile);
+  const stuCustomer = isSTUCustomer(user, accessProfile);
+  const tier = getCustomerTier(user, accessProfile);
+  const defaultRoute = getDefaultRouteForUser(user, accessProfile);
   const routeAccess = getUserRouteAccess(user);
 
   return {

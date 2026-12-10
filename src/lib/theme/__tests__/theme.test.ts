@@ -106,7 +106,7 @@ function contrastRatio(hexA: string, hexB: string): number {
 }
 
 describe("Multi-Theme Registry & Validation", () => {
-  it("registers all 22 curated theme presets with complete metadata and collection coverage", () => {
+  it("registers all 26 curated theme presets with complete metadata and collection coverage", () => {
     expect(VALID_THEME_IDS).toEqual([
       "premium-enterprise",
       "vivid-saas",
@@ -130,8 +130,12 @@ describe("Multi-Theme Registry & Validation", () => {
       "neon-volt-teal",
       "neon-volt-teal-light",
       "ember-studio",
+      "neon-volt-soft",
+      "neon-volt-soft-light",
+      "indigo-volt-soft",
+      "indigo-volt-soft-light",
     ]);
-    expect(THEME_REGISTRY).toHaveLength(22);
+    expect(THEME_REGISTRY).toHaveLength(26);
 
     const collectionCounts = new Map<string, number>();
 
@@ -160,7 +164,7 @@ describe("Multi-Theme Registry & Validation", () => {
     expect(collectionCounts.get("Professional")).toBe(2);
     expect(collectionCounts.get("Expressive")).toBe(6);
     expect(collectionCounts.get("Natural")).toBe(2);
-    expect(collectionCounts.get("Technical")).toBe(6);
+    expect(collectionCounts.get("Technical")).toBe(10);
     expect(collectionCounts.get("Luxury")).toBe(2);
 
     for (const themeId of VALID_THEME_IDS) {
@@ -171,10 +175,10 @@ describe("Multi-Theme Registry & Validation", () => {
   });
 
   it("filters themes accurately by search query, appearance mode, and category", () => {
-    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(22);
+    expect(filterThemes(THEME_REGISTRY, {})).toHaveLength(26);
 
     const lightThemes = filterThemes(THEME_REGISTRY, { mode: "light" });
-    expect(lightThemes).toHaveLength(15);
+    expect(lightThemes).toHaveLength(17);
     expect(lightThemes.every((t) => t.mode === "light")).toBe(true);
 
     const darkThemes = filterThemes(THEME_REGISTRY, { mode: "dark" });
@@ -184,6 +188,8 @@ describe("Multi-Theme Registry & Validation", () => {
       "cyber-indigo",
       "neon-volt",
       "neon-volt-teal",
+      "neon-volt-soft",
+      "indigo-volt-soft",
       "ember-studio",
       "midnight-aurora",
     ]);
@@ -199,6 +205,10 @@ describe("Multi-Theme Registry & Validation", () => {
       "neon-volt-light",
       "neon-volt-teal",
       "neon-volt-teal-light",
+      "neon-volt-soft",
+      "neon-volt-soft-light",
+      "indigo-volt-soft",
+      "indigo-volt-soft-light",
     ]);
 
     const indigoMatches = filterThemes(THEME_REGISTRY, { query: "indigo" });
@@ -287,7 +297,7 @@ describe("Theme Storage Persistence & Migration", () => {
 });
 
 describe("Document Theme Application & Dark Mode Sync", () => {
-  it("synchronizes data-theme, light/dark root classes, and colorScheme across all 21 themes", () => {
+  it("synchronizes data-theme, light/dark root classes, and colorScheme across all 26 themes", () => {
     const root = createMockRootElement();
 
     for (const def of THEME_REGISTRY) {
@@ -409,7 +419,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--destructive-subtle-foreground", "--destructive-subtle"],
   ];
 
-  it("defines the complete token contract and passes WCAG AA text contrast across all 22 CSS files", () => {
+  it("defines the complete token contract and passes WCAG AA text contrast across all 26 CSS files", () => {
     const themesDir = path.resolve(import.meta.dirname, "../../../styles/themes");
     const contrastFailures: string[] = [];
 
@@ -451,7 +461,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     }
   });
 
-  it("keeps index.html early theme bootstrap aligned with storage keys and all 21 theme modes", () => {
+  it("keeps index.html early theme bootstrap aligned with storage keys and all 26 theme modes", () => {
     const htmlPath = path.resolve(import.meta.dirname, "../../../../index.html");
     const html = fs.readFileSync(htmlPath, "utf8");
     expect(html).toContain(THEME_STORAGE_KEY);
@@ -470,6 +480,10 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     expect(resolveOrganizationTheme("neon-volt-teal")).toBe("neon-volt-teal");
     expect(resolveOrganizationTheme("neon-volt-teal-light")).toBe("neon-volt-teal-light");
     expect(resolveOrganizationTheme("ember-studio")).toBe("ember-studio");
+    expect(resolveOrganizationTheme("neon-volt-soft")).toBe("neon-volt-soft");
+    expect(resolveOrganizationTheme("neon-volt-soft-light")).toBe("neon-volt-soft-light");
+    expect(resolveOrganizationTheme("indigo-volt-soft")).toBe("indigo-volt-soft");
+    expect(resolveOrganizationTheme("indigo-volt-soft-light")).toBe("indigo-volt-soft-light");
     expect(resolveOrganizationTheme(null)).toBeNull();
     expect(resolveOrganizationTheme(undefined)).toBeNull();
     expect(resolveOrganizationTheme("not-a-theme")).toBeNull();

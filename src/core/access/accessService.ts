@@ -125,6 +125,31 @@ export async function upsertRolePermission(params: {
   if (error) throw error;
 }
 
+export async function updateRoleDefaultRoute(params: {
+  roleId: string;
+  defaultRoute: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc("update_role_default_route", {
+    p_role_id: params.roleId,
+    p_default_route: params.defaultRoute,
+  });
+
+  if (error) {
+    // Fallback to direct table update if the RPC migration hasn't been applied yet
+    if (isMissingSchemaError(error)) {
+      const { error: updateError } = await supabase
+        .from("roles")
+        .update({ default_route: params.defaultRoute })
+        .eq("id", params.roleId);
+      if (updateError) throw updateError;
+      return params.defaultRoute;
+    }
+    throw error;
+  }
+
+  return typeof data === "string" ? data : params.defaultRoute;
+}
+
 export async function fetchOrganizationFeatures(
   organizationId: string
 ): Promise<{ migrated: boolean; features: OrgFeatureRow[] }> {

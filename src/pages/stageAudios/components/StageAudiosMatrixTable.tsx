@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DataTablePagination } from "@/components/common/DataTablePagination";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { StageAudioCell } from "./StageAudioCell";
 import { STAGE_TYPES } from "@/shared/types/stageAudio";
@@ -22,6 +24,9 @@ export interface StageAudiosMatrixTableProps {
   onAdd: (language: ILanguageOption, stageType: StageType) => void;
   onEdit: (audio: IStageAudio, language: ILanguageOption) => void;
   onDelete: (audio: IStageAudio) => void;
+  selectedLanguageCodes?: string[];
+  onToggleSelect?: (code: string) => void;
+  onSelectAll?: (checked: boolean) => void;
 }
 
 export function StageAudiosMatrixTable({
@@ -33,7 +38,13 @@ export function StageAudiosMatrixTable({
   onAdd,
   onEdit,
   onDelete,
+  selectedLanguageCodes = [],
+  onToggleSelect,
+  onSelectAll,
 }: StageAudiosMatrixTableProps) {
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return rows;
@@ -44,6 +55,22 @@ export function StageAudiosMatrixTable({
         r.language.code.toLowerCase().includes(q)
     );
   }, [rows, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredRows.length, pageSize]);
+
+  const paginatedRows = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, currentPage, pageSize]);
+
+  const showSelection = Boolean(onToggleSelect);
+  const allSelected =
+    filteredRows.length > 0 &&
+    filteredRows.every((r) => selectedLanguageCodes.includes(r.language.code));
 
   if (isLoading) {
     return (
@@ -76,8 +103,15 @@ export function StageAudiosMatrixTable({
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-surface">
       {/* Matrix Header */}
-      <div className="grid grid-cols-1 border-b border-border bg-surface-sunken/85 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:grid-cols-12">
-        <div className="flex items-center gap-1.5 border-b border-border p-3.5 lg:col-span-3 lg:border-r lg:border-b-0">
+      <div className="grid grid-cols-1 border-b border-border bg-brand-subtle/45 text-xs font-semibold uppercase tracking-wider text-brand-subtle-foreground/85 lg:grid-cols-12">
+        <div className="flex items-center gap-2 border-b border-border p-3.5 lg:col-span-3 lg:border-r lg:border-b-0">
+          {showSelection && (
+            <Checkbox
+              checked={allSelected}
+              onCheckedChange={(checked) => onSelectAll?.(Boolean(checked))}
+              aria-label="Select all languages"
+            />
+          )}
           <Languages className="size-3.5 text-primary" />
           <span>Language (Row)</span>
         </div>
@@ -105,17 +139,28 @@ export function StageAudiosMatrixTable({
 
       {/* Matrix Rows */}
       <div className="divide-y divide-border/60">
-        {filteredRows.map((row) => {
+        {paginatedRows.map((row) => {
           const configuredInRow = Object.values(row.cells).filter(Boolean).length;
+          const isSelected = selectedLanguageCodes.includes(row.language.code);
 
           return (
             <div
               key={row.language.code}
-              className="grid grid-cols-1 transition-colors hover:bg-muted/15 lg:grid-cols-12"
+              className={cn(
+                "grid grid-cols-1 transition-colors hover:bg-muted/15 lg:grid-cols-12",
+                isSelected && "bg-selection/35"
+              )}
             >
               <div className="flex flex-col justify-between gap-2 border-border/60 bg-muted/10 p-3.5 lg:col-span-3 lg:border-r">
                 <div>
                   <div className="flex items-center gap-2">
+                    {showSelection && (
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => onToggleSelect?.(row.language.code)}
+                        aria-label={`Select ${row.language.name}`}
+                      />
+                    )}
                     <span className="text-sm font-semibold text-foreground">
                       {row.language.name}
                     </span>
@@ -170,6 +215,16 @@ export function StageAudiosMatrixTable({
           );
         })}
       </div>
+
+      <DataTablePagination
+        page={currentPage}
+        pageSize={pageSize}
+        totalItems={filteredRows.length}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="languages"
+      />
     </div>
   );
 }

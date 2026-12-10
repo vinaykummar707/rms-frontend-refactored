@@ -373,4 +373,59 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(itmsOnlyIds).toEqual(expect.arrayContaining(["stops"]));
     expect(itmsOnlyIds).not.toContain("premade-audios");
   });
+
+  it("uses configured accessProfile.default_route when accessible and falls back safely when restricted", () => {
+    const depotAdmin = makeUser("depot_admin");
+
+    const customLandingProfile: AccessProfile = {
+      user_record_id: depotAdmin.id,
+      role_id: depotAdmin.role_id,
+      role_name: "depot_admin",
+      customer_tier: "stu",
+      default_route: "/home/buses",
+      hierarchy_rank: 40,
+      permissions: {
+        "buses.view": { enabled: true, scope: "depot" },
+        "routes.view": { enabled: true, scope: "depot" },
+      },
+      org_features: {
+        PIS: true,
+        v2_routes: true,
+      },
+      effective_features: {
+        PIS: true,
+        v2_routes: true,
+      },
+    };
+
+    expect(getDefaultRoute(depotAdmin, customLandingProfile)).toBe("/home/buses");
+
+    // If buses.view is disabled while default_route still points to /home/buses,
+    // fallback safely to an accessible route (/home/routes) instead of hitting RoleGuard.
+    const restrictedLandingProfile: AccessProfile = {
+      ...customLandingProfile,
+      permissions: {
+        "buses.view": { enabled: false, scope: "none" },
+        "routes.view": { enabled: true, scope: "depot" },
+      },
+    };
+
+    expect(getDefaultRoute(depotAdmin, restrictedLandingProfile)).toBe("/home/routes");
+
+    // If even the legacy default (/home/routes) is disabled, pick the first accessible sidebar route.
+    const onlyStopsProfile: AccessProfile = {
+      ...customLandingProfile,
+      default_route: "/home/dashboard",
+      permissions: {
+        "dashboard.view": { enabled: false, scope: "none" },
+        "buses.view": { enabled: false, scope: "none" },
+        "routes.view": { enabled: false, scope: "none" },
+        "stops.view": { enabled: true, scope: "depot" },
+      },
+      org_features: { PIS: true, PAS: true },
+      effective_features: { PIS: true, PAS: true },
+    };
+
+    expect(getDefaultRoute(depotAdmin, onlyStopsProfile)).toBe("/home/stops");
+  });
 });

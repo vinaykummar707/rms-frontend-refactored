@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { buildSuggestionsForLanguage, generateCombinations } from "../AutoTextGenerator";
+import {
+  buildSuggestionsForLanguage,
+  generateCombinations,
+  generateZoneCombinations,
+} from "../AutoTextGenerator";
 
 describe("generateCombinations", () => {
   it("includes combined formats with VIA at the end when via is provided", () => {
@@ -60,6 +64,89 @@ describe("generateCombinations", () => {
     expect(
       splitRouteCombos.filter((c) => c.category === "Route Number").map((c) => c.value)
     ).toEqual(["101-A/102-B", "101-A", "102-B"]);
+  });
+
+  it("returns only Current Text when currentTextOnly is true (hides route combinations)", () => {
+    const combos = generateCombinations(
+      {
+        route_number: "335-E",
+        source: "A",
+        destination: "B",
+        via: "C",
+      },
+      false,
+      undefined,
+      "Welcome aboard",
+      true
+    );
+    expect(combos).toEqual([{ value: "Welcome aboard", category: "Current Text" }]);
+
+    expect(
+      generateCombinations({ route_number: "335-E" }, false, undefined, "   ", true)
+    ).toEqual([]);
+  });
+});
+
+describe("generateZoneCombinations", () => {
+  const route = {
+    route_number: "335-E",
+    source: "Majestic",
+    destination: "Kadugodi",
+    via: "Marathahalli",
+    separation: "TO",
+  };
+  const splitRoute = {
+    ...route,
+    is_split_route: true,
+    route_number_1: "335-E",
+    route_number_2: "335-F",
+  };
+
+  it.each([
+    ["single", "text", [
+      "335-E - Majestic TO Kadugodi - VIA Marathahalli",
+      "335-E - Kadugodi",
+    ]],
+    ["two", "sideText", ["335-E"]],
+    ["two", "text", ["Majestic TO Kadugodi - VIA Marathahalli", "Kadugodi"]],
+    ["three", "routeNumber", ["335-E"]],
+    ["three", "upperHalfText", ["Majestic TO Kadugodi", "Kadugodi"]],
+    ["three", "lowerHalfText", ["VIA Marathahalli"]],
+  ] as const)("offers only relevant suggestions for %s / %s", (format, zone, expected) => {
+    expect(generateZoneCombinations(route, format, zone, "").map(({ value }) => value)).toEqual(expected);
+  });
+
+  it("combines split numbers only for the single-line layout", () => {
+    expect(generateZoneCombinations(splitRoute, "single", "text", "").map(({ value }) => value)).toEqual([
+      "335-E/335-F - Majestic TO Kadugodi - VIA Marathahalli",
+      "335-E/335-F - Kadugodi",
+    ]);
+    expect(generateZoneCombinations(splitRoute, "two", "routeNumber1", "").map(({ value }) => value))
+      .toEqual(["335-E"]);
+    expect(generateZoneCombinations(splitRoute, "three", "routeNumber2", "").map(({ value }) => value))
+      .toEqual(["335-F"]);
+  });
+
+  it("includes distinct current text and omits duplicates and initial presets", () => {
+    expect(generateZoneCombinations(route, "two", "text", "Limited stops").at(-1))
+      .toEqual({ value: "Limited stops", category: "Current Text" });
+    expect(generateZoneCombinations(route, "two", "text", "Kadugodi"))
+      .not.toContainEqual({ value: "Kadugodi", category: "Current Text" });
+    expect(generateZoneCombinations(route, "three", "lowerHalfText", "Marathahalli"))
+      .toEqual([{ value: "VIA Marathahalli", category: "Via" }]);
+  });
+
+  it("uses the active route direction and skips the via choice when there are no via stops", () => {
+    const returnRoute = { ...route, source: route.destination, destination: route.source, via: "" };
+    expect(generateZoneCombinations(returnRoute, "two", "text", "").map(({ value }) => value))
+      .toEqual(["Kadugodi TO Majestic", "Majestic"]);
+    expect(generateZoneCombinations(returnRoute, "three", "lowerHalfText", "")).toEqual([]);
+  });
+
+  it.each(["slogan", "special message", "stop"] as const)("offers only Current Text for %s simulations", (type) => {
+    expect(generateZoneCombinations(route, "single", "text", "  Welcome aboard  ", type))
+      .toEqual([{ value: "Welcome aboard", category: "Current Text" }]);
+    expect(generateZoneCombinations(route, "single", "text", "   ", type)).toEqual([]);
   });
 });
 

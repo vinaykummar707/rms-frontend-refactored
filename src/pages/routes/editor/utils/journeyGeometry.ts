@@ -1,0 +1,117 @@
+import { LngLat, LngLatBounds } from "maplibre-gl";
+import type { RoadRoute } from "@/features/routes/services/roadRoutingService";
+import type { JourneyStop } from "./journeyStops";
+
+// Keep the routing URL short for long routes. Consecutive batches share the boundary stop.
+const MAX_WAYPOINTS_PER_REQUEST = 40;
+
+interface RoadSection {
+  firstStopIndex: number;
+  waypoints: string;
+}
+
+export function buildJourneyGeometry(stops: readonly JourneyStop[]) {
+  const bounds = new LngLatBounds();
+  const points = stops.map(({ coordinates }) => {
+    if (!coordinates) return null;
+    const point = new LngLat(coordinates.longitude, coordinates.latitude);
+    bounds.extend(point);
+    return point;
+  });
+  const mappedCount = points.filter(Boolean).length;
+  const sections: RoadSection[] = [];
+  let firstStopIndex = 0;
+  let waypoints: string[] = [];
+
+  function finishSection() {
+    if (waypoints.length > 1) {
+      sections.push({ firstStopIndex, waypoints: waypoints.join("|") });
+    }
+    waypoints = [];
+  }
+
+  points.forEach((point, index) => {
+    if (!point) {
+      finishSection();
+      return;
+    }
+    if (waypoints.length === MAX_WAYPOINTS_PER_REQUEST) {
+      finishSection();
+      firstStopIndex = index - 1;
+      const previous = points[index - 1]!;
+      waypoints.push(`${previous.lat},${previous.lng}`);
+    }
+    if (waypoints.length === 0) firstStopIndex = index;
+    waypoints.push(`${point.lat},${point.lng}`);
+  });
+  finishSection();
+
+  const complete = mappedCount === stops.length &&
+    stops[0]?.role === "Source" && stops.at(-1)?.role === "Destination";
+
+  return { points, bounds, mappedCount, complete, sections };
+}
+
+export function assembleRoadJourney(
+  { points, bounds, sections, complete }: ReturnType<typeof buildJourneyGeometry>,
+  routes: ReadonlyMap<string, RoadRoute>,
+  editedLegs: ReadonlyMap<number, RoadRoute | undefined> = new Map(),
+) {
+  const roadBounds = new LngLatBounds();
+  if (!bounds.isEmpty()) roadBounds.extend(bounds);
+  const legLines: RoadRoute["lines"][] = points.map(() => []);
+  const legs = Array<number | null>(points.length).fill(null);
+  let providerTotal = 0;
+
+  for (const { firstStopIndex, waypoints } of sections) {
+    const route = routes.get(waypoints);
+    if (!route) continue;
+    providerTotal += route.distanceMeters;
+    route.legMeters.forEach((distance, index) => {
+      const stopIndex = firstStopIndex + index + 1;
+      legs[stopIndex] = distance;
+      legLines[stopIndex] = route.legMeters.length === 1 ? route.lines : route.lines.slice(index, index + 1);
+    });
+  }
+
+  for (const [index, route] of editedLegs) {
+    legs[index] = route?.distanceMeters ?? null;
+    if (route) legLines[index] = route.lines;
+  }
+
+  const features = legLines.flatMap((lines, index) => {
+    if (!lines.length) return [];
+    for (const line of lines) {
+      for (const position of line) roadBounds.extend(position);
+    }
+    return [{
+      type: "Feature" as const,
+      properties: { legIndex: index },
+      geometry: { type: "MultiLineString" as const, coordinates: lines },
+    }];
+  });
+  const totalMeters = complete && legs.slice(1).every((leg) => leg !== null)
+    ? editedLegs.size > 0 ? legs.reduce<number>((total, leg) => total + (leg ?? 0), 0) : providerTotal
+    : null;
+
+  return {
+    bounds: roadBounds,
+    legs,
+    legLines,
+    totalMeters,
+    line: { type: "FeatureCollection" as const, features },
+  };
+}
+
+export function getLegGuidePosition(
+  lines: RoadRoute["lines"],
+  from: LngLat,
+  to: LngLat,
+): LngLat {
+  const line = lines[0];
+  if (!line?.length) return new LngLat((from.lng + to.lng) / 2, (from.lat + to.lat) / 2);
+  const index = Math.floor((line.length - 1) / 2);
+  const [startLon, startLat] = line[index];
+  const [endLon, endLat] = line[index + 1] ?? line[index];
+  return new LngLat((startLon + endLon) / 2, (startLat + endLat) / 2);
+}

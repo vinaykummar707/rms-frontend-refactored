@@ -6,6 +6,8 @@ import type { AgencyBranding } from "@/core/branding/types";
 export interface IRole {
   id: string;
   name: string;
+  display_name?: string | null;
+  default_route?: string | null;
   roleName?: string;
   active?: boolean;
   deleted?: boolean;

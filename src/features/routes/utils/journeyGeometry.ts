@@ -1,5 +1,5 @@
 import { LngLat, LngLatBounds } from "maplibre-gl";
-import type { RoadRoute } from "@/features/routes/services/roadRoutingService";
+import type { RoadRoute } from "../services/roadRoutingService";
 import type { JourneyStop } from "./journeyStops";
 
 // Keep the routing URL short for long routes. Consecutive batches share the boundary stop.
@@ -114,4 +114,32 @@ export function getLegGuidePosition(
   const [startLon, startLat] = line[index];
   const [endLon, endLat] = line[index + 1] ?? line[index];
   return new LngLat((startLon + endLon) / 2, (startLat + endLat) / 2);
+}
+
+export function measureJourneyLeg(lines: RoadRoute["lines"]) {
+  let meters = 0;
+  const segments = lines.flatMap((line) => line.slice(1).flatMap(([lng, lat], index) => {
+    const from = new LngLat(...line[index]);
+    const to = new LngLat(lng, lat);
+    const length = from.distanceTo(to);
+    if (length === 0) return [];
+    meters += length;
+    return [{ from, to, length, end: meters }];
+  }));
+  return { meters, segments };
+}
+
+export function positionAlongJourneyLeg(
+  { meters, segments }: ReturnType<typeof measureJourneyLeg>,
+  progress: number,
+): LngLat | null {
+  const target = Math.min(1, Math.max(0, progress)) * meters;
+  const segment = segments.find(({ end }) => target <= end);
+  if (!segment) return null;
+  const { from, to, length, end } = segment;
+  const fraction = (target - (end - length)) / length;
+  return new LngLat(
+    from.lng + (to.lng - from.lng) * fraction,
+    from.lat + (to.lat - from.lat) * fraction,
+  );
 }

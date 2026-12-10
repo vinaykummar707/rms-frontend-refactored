@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { fetchTransliteration } from "@/shared/utils/transliteration";
+import { normalizeLang } from "@/shared/utils/normalizeLang";
 import type { SimulationFormat, SimulationType } from "@/shared/types/routeConfigV2";
 import {
   getRoutePresetZoneText,
   isAutoRouteZoneText,
   joinSourceDestination,
+  parseViaNames,
   type RouteFieldValues,
 } from "@/shared/utils/simulationUtils";
 
@@ -33,10 +35,23 @@ interface AutoTextGeneratorProps {
 interface RouteCombo {
   value: string;
   category: string;
+  routeNumberParts?: string[];
 }
+
+const ROUTE_NUMBER_SYSTEMS: Readonly<Record<string, string>> = {
+  as: "beng", bn: "beng", brx: "deva", bho: "deva", doi: "deva",
+  gom: "deva", gu: "gujr", hi: "deva", kn: "knda", kok: "deva",
+  ks: "arabext", mai: "deva", ml: "mlym", mn: "mtei", mni: "mtei",
+  mr: "deva", ne: "deva", or: "orya", pa: "guru", raj: "deva",
+  sa: "deva", sat: "olck", sd: "arab", si: "sinh", ta: "tamldec",
+  te: "telu", ur: "arabext",
+};
 
 const CATEGORY_ORDER = [
   "Route Number",
+  "Source",
+  "Destination",
+  "Via Waypoints",
   "Combined Format",
   "Route + Destination",
   "Destination Text",
@@ -222,6 +237,7 @@ export function generateZoneCombinations(
   fieldKey: string,
   text: string,
   simulationType?: SimulationType,
+  includeIndividualFields = false,
 ): RouteCombo[] {
   const trimmedText = text.trim();
   const current: RouteCombo[] = trimmedText ? [{ value: trimmedText, category: "Current Text" }] : [];
@@ -239,9 +255,9 @@ export function generateZoneCombinations(
     separation: route.separation,
   };
   const zone = fieldKey === "routeNumber" ? "sideText" : fieldKey;
-  const routeNumber = split
-    ? [values.routeNumber1, values.routeNumber2].filter(Boolean).join("/")
-    : values.routeNumber;
+  const routeNumberParts = (split ? [values.routeNumber1, values.routeNumber2] : [values.routeNumber])
+    .filter((value): value is string => Boolean(value));
+  const routeNumber = routeNumberParts.join("/");
   const endpoints = joinSourceDestination(values.source, values.destination, values.separation);
   const preset = getRoutePresetZoneText(format, zone, values) ?? "";
   const combos: RouteCombo[] = [];
@@ -249,7 +265,13 @@ export function generateZoneCombinations(
 
   if (format === "single" && zone === "text") {
     initialText = [routeNumber, endpoints, via].filter(Boolean).join(" - ");
-    if (initialText) combos.push({ value: preset, category: "Combined Format" });
+    if (initialText) {
+      combos.push({
+        value: preset,
+        category: "Combined Format",
+        ...(includeIndividualFields && routeNumberParts.length ? { routeNumberParts } : {}),
+      });
+    }
     if (routeNumber && values.destination) {
       combos.push({
         value: [routeNumber, values.destination].join(" - "),
@@ -275,6 +297,19 @@ export function generateZoneCombinations(
   if (trimmedText !== initialText && !isAutoRouteZoneText(format, zone, trimmedText, values)) {
     combos.push(...current);
   }
+
+  if (includeIndividualFields && (zone === "text" || zone === "upperHalfText" || zone === "lowerHalfText")) {
+    const numbers = split ? [values.routeNumber1, values.routeNumber2] : [values.routeNumber];
+    const waypoints = parseViaNames(via.replace(/^via\s+/i, ""));
+    return dedupeCombos([
+      ...numbers.map((value) => ({ value: value ?? "", category: "Route Number" })),
+      { value: values.source ?? "", category: "Source" },
+      { value: values.destination ?? "", category: "Destination" },
+      ...waypoints.map((value) => ({ value, category: "Via Waypoints" })),
+      ...combos,
+    ]);
+  }
+
   return dedupeCombos(combos);
 }
 
@@ -292,33 +327,57 @@ export async function buildSuggestionsForLanguage(
   }
 
   const routeNumberTokens = getRouteNumberTokens(route);
+  const numberTranslations = new Map<string, Promise<string>>();
+  const numberingSystem = ROUTE_NUMBER_SYSTEMS[normalizeLang(normalizedLang)];
+  const digits = numberingSystem ? new Intl.NumberFormat("en", { numberingSystem }) : null;
+
+  function translateNumber(value: string): Promise<string> {
+    const existing = numberTranslations.get(value);
+    if (existing) return existing;
+    const translation = transliterate(value, normalizedLang)
+      .then(([result]) => result || value)
+      .catch((error: unknown) => {
+        console.error("Transliteration failed for:", value, error);
+        return value;
+      });
+    numberTranslations.set(value, translation);
+    return translation;
+  }
 
   const translatedGroups = await Promise.all(
     englishCombos.map(async (combo): Promise<RouteCombo[]> => {
       if (combo.category === "Route Number") {
-        try {
-          const [translatedValue] = await transliterate(combo.value, normalizedLang);
-          if (translatedValue && translatedValue !== combo.value) {
-            return [combo, { ...combo, value: translatedValue }];
-          }
-        } catch (err) {
-          console.error("Transliteration failed for:", combo.value, err);
-        }
-        return [combo];
+        const translatedValue = await translateNumber(combo.value);
+        return translatedValue === combo.value ? [combo] : [combo, { ...combo, value: translatedValue }];
       }
 
+      const { routeNumberParts, ...suggestion } = combo;
+      let translatedValue = combo.value;
       try {
-        const translatedValue = await transliterateComboPreservingNumbers(
-          combo.value,
-          normalizedLang,
-          routeNumberTokens,
-          transliterate
-        );
-        return [{ ...combo, value: translatedValue }];
+        const isIndividualStop = combo.category === "Source" || combo.category === "Destination" ||
+          combo.category === "Via Waypoints";
+        translatedValue = isIndividualStop
+          ? (await transliterate(combo.value, normalizedLang))[0] || combo.value
+          : await transliterateComboPreservingNumbers(combo.value, normalizedLang, routeNumberTokens, transliterate);
       } catch (err) {
         console.error("Transliteration failed for:", combo.value, err);
-        return [combo];
       }
+
+      const originalSuggestion = { ...suggestion, value: translatedValue };
+      const originalNumber = routeNumberParts?.join("/");
+      if (!routeNumberParts || !originalNumber || !translatedValue.startsWith(originalNumber)) {
+        return [originalSuggestion];
+      }
+
+      const translatedParts = await Promise.all(routeNumberParts.map(async (part) => {
+        const value = await translateNumber(part);
+        return digits ? value.replace(/\d/g, (digit) => digits.format(Number(digit))) : value;
+      }));
+      const localizedNumber = translatedParts.join("/");
+      return localizedNumber === originalNumber ? [originalSuggestion] : [
+        originalSuggestion,
+        { ...suggestion, value: localizedNumber + translatedValue.slice(originalNumber.length) },
+      ];
     })
   );
 
@@ -342,14 +401,14 @@ export const AutoTextGenerator: React.FC<AutoTextGeneratorProps> = ({
     suggestions: RouteCombo[];
   } | null>(null);
 
-  const englishCombos = React.useMemo(
-    () => simulationFormat && fieldKey && !currentTextOnly
-      ? generateZoneCombinations(route, simulationFormat, fieldKey, text, simulationType)
-      : generateCombinations(route, isRouteNumber, fieldKey, text, currentTextOnly),
-    [route, isRouteNumber, fieldKey, text, currentTextOnly, simulationFormat, simulationType]
-  );
   const language = (targetLang || "en").toLowerCase().replace(/\d+$/, "");
   const usesOriginal = language === "en" || language === "english";
+  const englishCombos = React.useMemo(
+    () => simulationFormat && fieldKey && !currentTextOnly
+      ? generateZoneCombinations(route, simulationFormat, fieldKey, text, simulationType, !usesOriginal)
+      : generateCombinations(route, isRouteNumber, fieldKey, text, currentTextOnly),
+    [route, isRouteNumber, fieldKey, text, currentTextOnly, simulationFormat, simulationType, usesOriginal]
+  );
   const matchesSelection = translated?.source === englishCombos && translated.language === language;
   const suggestions = usesOriginal ? englishCombos : matchesSelection ? translated.suggestions : [];
   const loading = !usesOriginal && englishCombos.length > 0 && !matchesSelection;

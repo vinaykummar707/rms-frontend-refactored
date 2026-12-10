@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LngLat } from "maplibre-gl";
 import { Layer, Marker, NavigationControl, Source, type MapRef } from "react-map-gl/maplibre";
-import { CircleAlert, LocateFixed, Maximize2, Move, Pencil } from "lucide-react";
+import { BusFront, CircleAlert, LocateFixed, Maximize2, Move, Pencil } from "lucide-react";
 import { OpenFreeMap } from "@/components/common/OpenFreeMap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingService";
 import { isValidCoordinates, type Coordinates } from "@/features/stops/utils/coordinates";
 import { cn } from "cn";
-import { buildJourneyGeometry, getLegGuidePosition } from "../utils/journeyGeometry";
+import { buildJourneyGeometry, getLegGuidePosition, measureJourneyLeg, positionAlongJourneyLeg } from "../utils/journeyGeometry";
 import { getJourneyLegKeys, type JourneyPathEdits } from "../utils/journeyPathEdits";
 import { useJourneyRoadRoute } from "../utils/useJourneyRoadRoute";
 import type { JourneyStop } from "../utils/journeyStops";
@@ -19,12 +19,17 @@ export interface JourneyRouteMapProps {
   stops: readonly JourneyStop[];
   isReturn: boolean;
   timeline: ReactNode;
-  expanded: boolean;
-  pathScope: string;
-  pathEdits: JourneyPathEdits;
-  onPathEdit: (legKey: string, point: Coordinates | null) => void;
+  expanded?: boolean;
+  pathScope?: string;
+  pathEdits?: JourneyPathEdits;
+  onPathEdit?: (legKey: string, point: Coordinates | null) => void;
+  liveBus?: {
+    currentStopIndex: number;
+    segmentProgress: number;
+  };
 }
 
+const NO_PATH_EDITS: JourneyPathEdits = {};
 const ROUTE_LAYER_ID = "journey-road-legs";
 const ROUTE_LAYERS = [ROUTE_LAYER_ID];
 const distanceFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -70,12 +75,22 @@ function RouteGuideMarker({ position, label, onDrop }: {
   );
 }
 
-export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope, pathEdits, onPathEdit }: JourneyRouteMapProps) {
+export function JourneyRouteMap({
+  stops,
+  isReturn,
+  timeline,
+  expanded = false,
+  pathScope = "",
+  pathEdits = NO_PATH_EDITS,
+  onPathEdit,
+  liveBus,
+}: JourneyRouteMapProps) {
   const mapRef = useRef<MapRef>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [tileError, setTileError] = useState(false);
   const [focusedStop, setFocusedStop] = useState<LngLat | null>(null);
   const [editing, setEditing] = useState(false);
+  const [followBus, setFollowBus] = useState(true);
   const [selectedLeg, setSelectedLeg] = useState<{ key: string; anchor?: LngLat } | null>(null);
   const routeColor = useSyncExternalStore(subscribeToTheme, getRouteColor);
   const geometry = useMemo(() => buildJourneyGeometry(stops), [stops]);
@@ -91,6 +106,19 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
   }, [legKeys, pathEdits]);
   const { bounds, legs, legLines, line, totalMeters, isRouting, error, retry } =
     useJourneyRoadRoute(geometry, status === "ready", guidePoints);
+  const busStopIndex = liveBus?.currentStopIndex ?? -1;
+  const busProgress = liveBus?.segmentProgress ?? 0;
+  const busLeg = legLines[busStopIndex + 1];
+  const measuredBusLeg = useMemo(
+    () => busStopIndex >= 0 && busLeg?.length ? measureJourneyLeg(busLeg) : null,
+    [busLeg, busStopIndex],
+  );
+  const busPosition = useMemo(
+    () => busProgress > 0
+      ? measuredBusLeg && positionAlongJourneyLeg(measuredBusLeg, busProgress)
+      : points[busStopIndex] ?? null,
+    [busProgress, busStopIndex, measuredBusLeg, points],
+  );
   const activeIndex = editing && selectedLeg ? legKeys.indexOf(selectedLeg.key) : -1;
   const activeKey = legKeys[activeIndex];
   const activeGuide = guidePoints.get(activeIndex);
@@ -111,7 +139,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
   }
 
   function updatePathPoint(point: LngLat) {
-    if (!activeKey) return;
+    if (!activeKey || !onPathEdit) return;
     const { lat, lng } = point.wrap();
     const coordinates = { latitude: Number(lat.toFixed(7)), longitude: Number(lng.toFixed(7)) };
     if (isValidCoordinates(coordinates)) onPathEdit(activeKey, coordinates);
@@ -132,6 +160,12 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
     mapRef.current?.resize();
     if (!editing) fitRoute();
   }, [editing, expanded, fitRoute, status]);
+
+  useEffect(() => {
+    if (status === "ready" && followBus && busPosition && (busStopIndex > 0 || busProgress > 0)) {
+      mapRef.current?.easeTo({ center: busPosition, duration: 180 });
+    }
+  }, [busPosition, busProgress, busStopIndex, followBus, status]);
 
   function focusStop(index: number) {
     const point = points[index];
@@ -165,11 +199,11 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
   return (
     <div className={cn(
       "min-w-0 gap-3",
-      expanded
+      liveBus ? "flex h-full min-h-0 flex-col overflow-y-auto p-3" : expanded
         ? "grid md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(12rem,25%)] md:grid-rows-1"
         : "flex flex-col",
     )}>
-      <div className="flex min-h-0 min-w-0 flex-col gap-3">
+      <div className={cn("flex min-h-0 min-w-0 flex-col gap-3", liveBus && "flex-1")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs text-muted-foreground">Total driving distance</p>
@@ -178,7 +212,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(editing || (roadRoutingConfigured && sections.length > 0)) && (
+            {onPathEdit && (editing || (roadRoutingConfigured && sections.length > 0)) && (
               <Button
                 type="button"
                 size="sm"
@@ -195,7 +229,23 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
                 <Pencil data-icon="inline-start" /> {editing ? "Done editing" : "Edit route path"}
               </Button>
             )}
+            {liveBus && (
+              <Button
+                type="button"
+                size="sm"
+                variant={followBus ? "soft" : "secondary"}
+                aria-pressed={followBus}
+                disabled={status !== "ready"}
+                onClick={() => {
+                  if (!followBus && busPosition) mapRef.current?.easeTo({ center: busPosition, duration: 180 });
+                  setFollowBus(!followBus);
+                }}
+              >
+                <LocateFixed data-icon="inline-start" /> Follow simulated bus
+              </Button>
+            )}
             <Button type="button" size="sm" variant="secondary" disabled={status !== "ready"} onClick={() => {
+              if (liveBus) setFollowBus(false);
               setFocusedStop(null);
               fitRoute();
             }}>
@@ -204,7 +254,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
           </div>
         </div>
 
-        {editing && (
+        {editing && onPathEdit && (
           <div className="flex flex-col gap-2 rounded-lg border bg-surface-tinted p-2 text-xs">
             <p>Select a leg on the map or in the stop list, then drag its route point to the road you want.</p>
             <p className="text-muted-foreground">Path edits last for this editor session.</p>
@@ -235,7 +285,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
           aria-label="Journey route map"
           className={cn(
             "relative isolate shrink-0 overflow-hidden rounded-lg border bg-surface-sunken",
-            expanded
+            liveBus ? "min-h-48 flex-1" : expanded
               ? "h-[clamp(22rem,60dvh,38rem)] md:h-auto md:min-h-72 md:flex-1"
               : "h-[clamp(20rem,48dvh,34rem)]",
           )}
@@ -297,6 +347,17 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
                 </Button>
               </Marker>
             ))}
+            {busPosition && (
+              <Marker longitude={busPosition.lng} latitude={busPosition.lat} anchor="bottom" offset={[0, -14]}>
+                <div
+                  role="img"
+                  aria-label="Simulated bus location"
+                  className="grid size-8 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md"
+                >
+                  <BusFront aria-hidden="true" className="size-4" />
+                </div>
+              </Marker>
+            )}
             {activeKey && (
               <RouteGuideMarker
                 key={activeKey}
@@ -318,6 +379,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
           {direction} · {mappedCount} of {stops.length} stops mapped.
           {!complete && " The full route requires coordinates for the source, destination, and every via stop."}
           {sections.length > 0 && !roadRoutingConfigured && " Set a Geoapify API key to calculate driving distances."}
+          {liveBus && !isRouting && !busPosition && " Simulated bus location is unavailable for the current leg."}
         </p>
         {error && (
           <Alert role="status">
@@ -331,7 +393,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
         {tileError && <p role="status" className="text-xs text-muted-foreground">Some map tiles could not load.</p>}
       </div>
 
-      <div className={cn("min-w-0 flex flex-col gap-2", expanded && "min-h-0")}>
+      {!liveBus && <div className={cn("min-w-0 flex flex-col gap-2", expanded && "min-h-0")}>
         <div className="flex items-center justify-between gap-2 px-0.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Journey timeline
@@ -465,7 +527,7 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
             );
           })}
         </ol>
-      </div>
+      </div>}
     </div>
   );
 }

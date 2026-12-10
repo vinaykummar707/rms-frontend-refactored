@@ -1,4 +1,5 @@
 import type { Simulation } from "@/shared/types/routeConfigV2";
+import type { JourneyStop } from "@/features/routes/utils/journeyStops";
 
 export type KioskStopStatus =
   | "passed"
@@ -35,6 +36,7 @@ export interface KioskParsedRoute {
   destination: string;
   via: string;
   stops: KioskStopPoint[];
+  journeyStops: JourneyStop[];
   totalDistanceKm: number;
   hasCoordinates: boolean;
   sloganSlides: Simulation[];

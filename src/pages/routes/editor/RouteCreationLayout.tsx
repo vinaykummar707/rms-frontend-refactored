@@ -30,7 +30,6 @@ import {
   ListFilter,
   MapPin,
   GitBranch,
-  VolumeX,
   Square,
   FileAudio,
   Languages,
@@ -110,7 +109,8 @@ import { MaterialSymbolPicker } from "@/components/common/MaterialSymbolPicker";
 import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { JourneyFlow } from "./components/JourneyFlow";
-import { setJourneyPathPoint, type JourneyPathEdits } from "./utils/journeyPathEdits";
+import { InternalStopsTimeline } from "./components/InternalStopsTimeline";
+import { setJourneyPathPoint, type JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
 import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
@@ -120,6 +120,11 @@ import {
   getDefaultInternalSubTab,
   getInternalSubTabCounts,
 } from "./utils/internalSubTabs";
+import {
+  buildOrderedRouteStopOptions,
+  orderStopRecordsByRoute,
+  type RouteSimStopOption,
+} from "./utils/stopOrder";
 import { useTabsStore, Tab, type TabType } from "@/features/stores/useTabsStore";
 import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
@@ -170,7 +175,6 @@ import {
 import {
   getRoutePresetZoneText,
   isAutoRouteZoneText,
-  joinSourceDestination,
   migrateSlidesOnSplitRouteToggle,
   parseViaNames,
   ROUTE_SEPARATOR_OPTIONS,
@@ -520,6 +524,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const [stopsFontHeight, setStopsFontHeight] = useState<number>(16);
     const [stopsFontWeight, setStopsFontWeight] = useState<FontWeight>("Bold");
     const [playbackPhase, setPlaybackPhase] = useState<"idle" | "playing_stage" | "playing_stop">("idle");
+    const [playingStopAnnouncementKey, setPlayingStopAnnouncementKey] = useState<string | null>(null);
     const [playingSlideAudioUrl, setPlayingSlideAudioUrl] = useState<string | null>(null);
     const [isPremadePickerOpen, setIsPremadePickerOpen] = useState(false);
     const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
@@ -1241,84 +1246,24 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     // =========================================================================
     // STOP ANNOUNCEMENT SIMULATOR ENGINE (IN BUS -> Stops)
     // =========================================================================
-    interface RouteSimStopOption {
-      id: string;
-      name: string;
-      name_kn?: string;
-      group: "via" | "endpoint";
-      label: string;
-      stopAudioUrl?: string | null;
-    }
-
-    const simulationRouteStops = useMemo<RouteSimStopOption[]>(() => {
-      const options: RouteSimStopOption[] = [];
-
-      // 1. Via waypoints (primary for intermediate stop announcements)
-      viaStops.forEach((via, idx) => {
-        const matched = depotStops.find(
-          (s) =>
-            s.id === via.id ||
-            (s.name && s.name.toLowerCase().trim() === via.name.toLowerCase().trim())
-        );
-        const audioRec = Array.isArray(matched?.stop_audios)
-          ? matched?.stop_audios[0]
-          : matched?.stop_audios;
-        options.push({
-          id: matched?.id || via.id,
-          name: via.name,
-          name_kn: via.name_kn || matched?.name_kn,
-          group: "via",
-          label: `Waypoint #${idx + 1}: ${via.name}`,
-          stopAudioUrl: audioRec?.url || null,
-        });
-      });
-
-      // 2. Endpoints (Source & Destination)
-      if (sourceVal) {
-        const matched = depotStops.find(
-          (s) => s.name && s.name.toLowerCase().trim() === sourceNorm
-        );
-        const audioRec = Array.isArray(matched?.stop_audios)
-          ? matched?.stop_audios[0]
-          : matched?.stop_audios;
-        options.push({
-          id: matched?.id || "source-endpoint",
-          name: sourceVal,
-          name_kn: matched?.name_kn,
-          group: "endpoint",
-          label: `Origin: ${sourceVal}`,
-          stopAudioUrl: audioRec?.url || null,
-        });
-      }
-
-      if (destVal) {
-        const matched = depotStops.find(
-          (s) => s.name && s.name.toLowerCase().trim() === destNorm
-        );
-        const audioRec = Array.isArray(matched?.stop_audios)
-          ? matched?.stop_audios[0]
-          : matched?.stop_audios;
-        options.push({
-          id: matched?.id || "dest-endpoint",
-          name: destVal,
-          name_kn: matched?.name_kn,
-          group: "endpoint",
-          label: `Terminus: ${destVal}`,
-          stopAudioUrl: audioRec?.url || null,
-        });
-      }
-
-      return options;
-    }, [viaStops, sourceVal, sourceNorm, destVal, destNorm, depotStops]);
+    const simulationRouteStops = useMemo<RouteSimStopOption[]>(
+      () =>
+        buildOrderedRouteStopOptions({
+          source: sourceVal,
+          destination: destVal,
+          viaStops,
+          depotStops,
+        }),
+      [viaStops, sourceVal, destVal, depotStops]
+    );
 
     const watchedStops = watch("stops" as any);
-    const stopsRecords: IRouteStopRecord[] = useMemo(
-      () =>
-        Array.isArray(watchedStops)
-          ? watchedStops.filter((s: any): s is IRouteStopRecord => Boolean(s && s.stopId))
-          : [],
-      [watchedStops]
-    );
+    const stopsRecords: IRouteStopRecord[] = useMemo(() => {
+      const raw = Array.isArray(watchedStops)
+        ? watchedStops.filter((s: any): s is IRouteStopRecord => Boolean(s && s.stopId))
+        : [];
+      return orderStopRecordsByRoute(raw, simulationRouteStops);
+    }, [watchedStops, simulationRouteStops]);
 
     useEffect(() => {
       if (isInternalStopsMode) {
@@ -1391,6 +1336,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         audioPlayerRef.current.currentTime = 0;
       }
       setPlaybackPhase("idle");
+      setPlayingStopAnnouncementKey(null);
       setPlayingSlideAudioUrl(null);
     }, []);
 
@@ -1412,6 +1358,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         audio.pause();
         audio.currentTime = 0;
         setPlaybackPhase("idle");
+        setPlayingStopAnnouncementKey(null);
         audio.src = url;
         audio.onended = () => setPlayingSlideAudioUrl(null);
         audio.onerror = () => setPlayingSlideAudioUrl(null);
@@ -1436,40 +1383,45 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         audio.currentTime = 0;
         setPlayingSlideAudioUrl(null);
 
+        const clearPlayback = () => {
+          setPlaybackPhase("idle");
+          setPlayingStopAnnouncementKey(null);
+        };
+
         if (stageUrl && stopUrl) {
           setPlaybackPhase("playing_stage");
           audio.src = stageUrl;
           audio.onended = () => {
             setPlaybackPhase("playing_stop");
             audio.src = stopUrl;
-            audio.onended = () => setPlaybackPhase("idle");
-            audio.onerror = () => setPlaybackPhase("idle");
-            audio.play().catch(() => setPlaybackPhase("idle"));
+            audio.onended = clearPlayback;
+            audio.onerror = clearPlayback;
+            audio.play().catch(clearPlayback);
           };
           audio.onerror = () => {
             setPlaybackPhase("playing_stop");
             audio.src = stopUrl;
-            audio.onended = () => setPlaybackPhase("idle");
-            audio.play().catch(() => setPlaybackPhase("idle"));
+            audio.onended = clearPlayback;
+            audio.play().catch(clearPlayback);
           };
           audio.play().catch((e) => {
             console.warn("Stage audio play error:", e);
-            setPlaybackPhase("idle");
+            clearPlayback();
           });
         } else if (stageUrl) {
           setPlaybackPhase("playing_stage");
           audio.src = stageUrl;
-          audio.onended = () => setPlaybackPhase("idle");
-          audio.onerror = () => setPlaybackPhase("idle");
-          audio.play().catch(() => setPlaybackPhase("idle"));
+          audio.onended = clearPlayback;
+          audio.onerror = clearPlayback;
+          audio.play().catch(clearPlayback);
         } else if (stopUrl) {
           setPlaybackPhase("playing_stop");
           audio.src = stopUrl;
-          audio.onended = () => setPlaybackPhase("idle");
-          audio.onerror = () => setPlaybackPhase("idle");
-          audio.play().catch(() => setPlaybackPhase("idle"));
+          audio.onended = clearPlayback;
+          audio.onerror = clearPlayback;
+          audio.play().catch(clearPlayback);
         } else {
-          setPlaybackPhase("idle");
+          clearPlayback();
         }
       },
       []
@@ -1645,23 +1597,40 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     const handlePreviewStopLanguage = useCallback(
       (stop: IRouteStopRecord, langCode: string) => {
+        const announcementKey = `${stop.stopId}:${langCode.toLowerCase()}:${simStage}`;
+        if (
+          playbackPhase !== "idle" &&
+          playingStopAnnouncementKey === announcementKey
+        ) {
+          stopChainedAudio();
+          return;
+        }
         setSimStopId(stop.stopId);
         setSimLanguage(langCode);
         const stageAudio = resolveStageAudioUrl(simStage, langCode);
         const stopAudio = stop.audioFileUrl || null;
         if (simStage === "none") {
           if (stopAudio) {
+            setPlayingStopAnnouncementKey(announcementKey);
             playChainedAudio(null, stopAudio);
           } else {
             stopChainedAudio();
           }
         } else if (stageAudio || stopAudio) {
+          setPlayingStopAnnouncementKey(announcementKey);
           playChainedAudio(stageAudio, stopAudio);
         } else {
           stopChainedAudio();
         }
       },
-      [simStage, resolveStageAudioUrl, playChainedAudio, stopChainedAudio]
+      [
+        simStage,
+        playbackPhase,
+        playingStopAnnouncementKey,
+        resolveStageAudioUrl,
+        playChainedAudio,
+        stopChainedAudio,
+      ]
     );
 
     // Background generator: Syncs clean IRouteStopRecord[] for all stops with desired languages & bitmaps
@@ -1852,16 +1821,18 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const handleAddSlide = (format: "single" | "two" | "three", type: SimulationType = "route") => {
       if (!isBoardSlidesTab(selectedTab) || isInternalStopsMode) return;
       let newSim: Simulation;
+      const routeValues: RouteFieldValues = {
+        routeNumber: isSplitRoute ? "" : getValues("route_number") || "",
+        routeNumber1: isSplitRoute ? getValues("route_number_1") || "" : "",
+        routeNumber2: isSplitRoute ? getValues("route_number_2") || "" : "",
+        source: getValues("source") || "",
+        destination: getValues("destination") || "",
+        via: getValues("via") || "",
+        separation: getValues("separation") || "-",
+      };
       const routeNum = isSplitRoute
-        ? `${getValues("route_number_1") || ""}/${getValues("route_number_2") || ""}`
-        : getValues("route_number") || "";
-      const sourceDestination = joinSourceDestination(
-        getValues("source"),
-        getValues("destination"),
-        getValues("separation")
-      );
-      const routeText = [sourceDestination, getValues("via")].filter(Boolean).join(" - ");
-      const singleRouteText = [routeNum, sourceDestination, getValues("via")].filter(Boolean).join(" - ");
+        ? [routeValues.routeNumber1, routeValues.routeNumber2].filter(Boolean).join("/")
+        : routeValues.routeNumber || "";
 
       if (format === "single") {
         const singlePreset =
@@ -1869,25 +1840,37 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             ? "PLEASE WEAR SEAT BELT - ಸುರಕ್ಷಿತ ಪ್ರಯಾಣ"
             : type === "special message"
             ? "THIS IS A SPECIAL MESSAGE SIMULATION"
-            : singleRouteText || "Single Route Text";
+            : getRoutePresetZoneText("single", "text", routeValues) || "Single Route Text";
         newSim = getDefaultSingleSimulation(singlePreset, type);
       } else if (format === "two") {
+        const twoPreset =
+          type === "route"
+            ? getRoutePresetZoneText("two", "text", routeValues) || ""
+            : "";
         newSim = getDefaultTwoSimulation(
           routeNum,
-          routeText,
+          twoPreset,
           type,
-          getValues("route_number_1"),
-          getValues("route_number_2"),
+          routeValues.routeNumber1,
+          routeValues.routeNumber2,
           isSplitRoute
         );
       } else {
+        const upperPreset =
+          type === "route"
+            ? getRoutePresetZoneText("three", "upperHalfText", routeValues) || ""
+            : "";
+        const lowerPreset =
+          type === "route"
+            ? getRoutePresetZoneText("three", "lowerHalfText", routeValues) || ""
+            : "";
         newSim = getDefaultThreeSimulation(
           routeNum,
-          sourceDestination,
-          getValues("via") || "",
+          upperPreset,
+          lowerPreset,
           type,
-          getValues("route_number_1"),
-          getValues("route_number_2"),
+          routeValues.routeNumber1,
+          routeValues.routeNumber2,
           isSplitRoute
         );
       }
@@ -4354,121 +4337,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       </Button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {stopsRecords.map((stop, stopIdx) => {
-                        const isActiveStop = selectedStopRecord?.stopId === stop.stopId;
-                        const isPlayingThisStop =
-                          Boolean(stop.audioFileUrl) && playingSlideAudioUrl === stop.audioFileUrl;
-                        return (
-                          <div
-                            key={`${stop.stopId}_${stopIdx}`}
-                            className={cn(
-                              "flex flex-col rounded-xl border p-3.5 transition-all shadow-xs gap-3",
-                              isActiveStop
-                                ? "bg-card border-primary/60 ring-1 ring-primary/30"
-                                : "bg-card border-border"
-                            )}
-                          >
-                            {/* Stop Header: Identity + Coordinates + Audio */}
-                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border flex-wrap">
-                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                <span
-                                  className={cn(
-                                    "px-2 py-0.5 rounded font-mono font-bold text-xs tabular-nums",
-                                    isActiveStop
-                                      ? "bg-primary text-primary-foreground"
-                                      : "bg-muted text-foreground"
-                                  )}
-                                >
-                                  #{stopIdx + 1}
-                                </span>
-                                <span className="text-xs font-bold text-foreground truncate">
-                                  {stop.stopName}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                {stop.audioFileUrl ? (
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    variant={isPlayingThisStop ? "default" : "outline"}
-                                    onClick={() => toggleSlideAudio(stop.audioFileUrl)}
-                                  >
-                                    {isPlayingThisStop ? (
-                                      <>
-                                        <Square className="size-3 fill-current" data-icon="inline-start" />
-                                        <span>Stop</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Play className="size-3 fill-current" data-icon="inline-start" />
-                                        <span>Play Stop Audio</span>
-                                      </>
-                                    )}
-                                  </Button>
-                                ) : (
-                                  <Badge variant="warning">
-                                    <VolumeX className="size-3 shrink-0" /> No Stop Audio
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Languages as Filled Primary Clickable Buttons */}
-                            {stop.languages.length === 0 ? (
-                              <div className="text-xs text-muted-foreground italic">
-                                No language entries generated for this stop.
-                              </div>
-                            ) : (
-                              <div className="flex flex-col gap-2">
-                                <p className="text-xs text-muted-foreground">
-                                  Choose stage type (Current, Next, Arriving) and click a language button to hear stop announcement.
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {stop.languages.map((langRec) => {
-                                    const langMeta = AVAILABLE_LANGUAGES.find(
-                                      (l) => l.code.toLowerCase() === langRec.language.toLowerCase()
-                                    );
-                                    const langLabel = langMeta?.label || langRec.language.toUpperCase();
-                                    const isActiveLang =
-                                      isActiveStop &&
-                                      selectedStopLangRecord?.language.toLowerCase() ===
-                                        langRec.language.toLowerCase();
-                                    const hasBitmap = Boolean(langRec.bitmap);
-                                    const bitmapCols = hasBitmap ? getBitmapColumns(langRec.bitmap) : 0;
-
-                                    return (
-                                      <Button
-                                        key={`${stop.stopId}_${langRec.language}`}
-                                        type="button"
-                                        size="sm"
-                                        variant="default"
-                                        onClick={() => handlePreviewStopLanguage(stop, langRec.language)}
-                                        title={
-                                          hasBitmap
-                                            ? `${langLabel} (${bitmapCols} cols) — ${langRec.translitaratedtext || stop.stopName}`
-                                            : `${langLabel} (No bitmap) — ${langRec.translitaratedtext || stop.stopName}`
-                                        }
-                                        className={cn(
-                                          "gap-1.5 font-semibold shadow-xs",
-                                          isActiveLang && "ring-2 ring-primary/40 ring-offset-2 ring-offset-card"
-                                        )}
-                                      >
-                                        <span>{langLabel}</span>
-                                        <span className="font-mono text-[11px] uppercase opacity-80">
-                                          {langRec.language}
-                                        </span>
-                                      </Button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <InternalStopsTimeline
+                      stopsRecords={stopsRecords}
+                      activeStopId={selectedStopRecord?.stopId}
+                      activeLanguage={selectedStopLangRecord?.language}
+                      playbackPhase={playbackPhase}
+                      playingStopAnnouncementKey={playingStopAnnouncementKey}
+                      playingSlideAudioUrl={playingSlideAudioUrl}
+                      simStage={simStage}
+                      onToggleStopAudio={toggleSlideAudio}
+                      onPreviewStopLanguage={handlePreviewStopLanguage}
+                    />
                   )
                 ) : visibleSimulations.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brand-border/60 bg-surface-tinted/40 p-10 text-center gap-1.5">

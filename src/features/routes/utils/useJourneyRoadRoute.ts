@@ -5,7 +5,7 @@ import {
   fetchBusRoute,
   roadRoutingConfigured,
   type RoadRoute,
-} from "@/features/routes/services/roadRoutingService";
+} from "../services/roadRoutingService";
 import { assembleRoadJourney, type buildJourneyGeometry } from "./journeyGeometry";
 
 function combineRoadRoutes(results: UseQueryResult<RoadRoute, Error>[]) {

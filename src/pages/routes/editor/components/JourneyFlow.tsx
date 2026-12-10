@@ -1,27 +1,11 @@
-import { lazy, Suspense, useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-import { buildJourneyStops, type JourneyStopsInput } from "../utils/journeyStops";
-import type { JourneyRouteMapProps } from "./JourneyRouteMap";
+import { buildJourneyStops, type JourneyStopsInput } from "@/features/routes/utils/journeyStops";
+import { LazyJourneyRouteMap } from "@/features/routes/components/LazyJourneyRouteMap";
 import type { Coordinates } from "@/features/stops/utils/coordinates";
-import type { JourneyPathEdits } from "../utils/journeyPathEdits";
-
-const JourneyRouteMap = lazy(async () => {
-  try {
-    const { JourneyRouteMap } = await import("./JourneyRouteMap");
-    return { default: JourneyRouteMap };
-  } catch {
-    return {
-      default: ({ timeline }: JourneyRouteMapProps) => (
-        <>
-          <p role="status" className="text-xs text-muted-foreground">The route map could not open.</p>
-          {timeline}
-        </>
-      ),
-    };
-  }
-});
+import type { JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 
 export function JourneyFlow({
   canUsePAS,
@@ -132,7 +116,7 @@ export function JourneyFlow({
               </p>
               <div className="mt-1 flex items-center gap-1.5">
                 <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
-                  Dest
+                  Destination
                 </Badge>
               </div>
             </div>
@@ -165,7 +149,7 @@ export function JourneyFlow({
         )} />
       </div>
     }>
-      <JourneyRouteMap
+      <LazyJourneyRouteMap
         stops={stops}
         isReturn={isReturn}
         timeline={timeline}

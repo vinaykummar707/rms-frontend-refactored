@@ -13,6 +13,7 @@ import {
 } from "@/features/routes/services/routeService";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
+import { useFontFileByLanguage } from "@/shared/utils/getFontFileByLanguage";
 import type { IRoute } from "@/shared/types/route";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ export function RegularRoutesPage() {
   const canV2 = can(PERMISSIONS.ROUTES_V2);
   const canWifiTransfer = can(PERMISSIONS.ROUTES_WIFI_TRANSFER);
   const canUsePAS = isSuper || hasFeature(FEATURES.PAS);
+  const getFontFileByLanguage = useFontFileByLanguage();
 
   const highlightRouteId =
     searchParams.get("highlightRouteId") || searchParams.get("routeId");
@@ -278,7 +280,13 @@ export function RegularRoutesPage() {
     suffix: string = "(Return)"
   ) => {
     try {
-      await createReturnRoute(routeId, suffix, user?.id);
+      await createReturnRoute(routeId, suffix, user?.id, {
+        getFontFamily: getFontFileByLanguage,
+        onBitmapWarning: (failedCount) =>
+          notify.warning(
+            `${failedCount} return-route bitmap(s) could not be regenerated. Open the route to regenerate them.`
+          ),
+      });
       notify.success("Return route created successfully");
       refetchRoutes();
     } catch (error: any) {

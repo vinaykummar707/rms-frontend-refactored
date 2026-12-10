@@ -462,7 +462,13 @@ export function RoutesPage() {
     suffix: string = "(Return)"
   ) => {
     try {
-      await createReturnRoute(routeId, suffix, user?.id);
+      await createReturnRoute(routeId, suffix, user?.id, {
+        getFontFamily: getFontFileByLanguage,
+        onBitmapWarning: (failedCount) =>
+          notify.warning(
+            `${failedCount} return-route bitmap(s) could not be regenerated. Open the route to regenerate them.`
+          ),
+      });
       notify.success("Return route created successfully");
       refetchRoutes();
     } catch (error: any) {

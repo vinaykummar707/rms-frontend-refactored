@@ -9,10 +9,12 @@ import {
 import { useWifiTransferStore } from "@/features/wifiTransfer/stores/useWifiTransferStore";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
+import { useFontFileByLanguage } from "@/shared/utils/getFontFileByLanguage";
 import type { IRoute } from "@/shared/types/route";
 
 export function useRoutes(depotId?: string, organizationId?: string) {
   const { useList, useGet, useCreate, useUpdate, useDelete, useDeleteAll } = routeCrud;
+  const getFontFileByLanguage = useFontFileByLanguage();
 
   const { data: routesData, isLoading, isError, refetch } = useList({
     filters: {
@@ -33,7 +35,13 @@ export function useRoutes(depotId?: string, organizationId?: string) {
 
   const handleReturn = async (routeId: string, suffix: string = "R", userId?: string) => {
     try {
-      const created = await createReturnRoute(routeId, suffix, userId);
+      const created = await createReturnRoute(routeId, suffix, userId, {
+        getFontFamily: getFontFileByLanguage,
+        onBitmapWarning: (failedCount) =>
+          notify.warning(
+            `${failedCount} return-route bitmap(s) could not be regenerated. Open the route to regenerate them.`
+          ),
+      });
       notify.success("Return route created successfully");
       refetch();
       return created;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { assembleRoadJourney, buildJourneyGeometry } from "../utils/journeyGeometry";
-import { buildJourneyStops } from "../utils/journeyStops";
-import { getJourneyLegKeys, setJourneyPathPoint } from "../utils/journeyPathEdits";
+import { assembleRoadJourney, buildJourneyGeometry, measureJourneyLeg, positionAlongJourneyLeg } from "@/features/routes/utils/journeyGeometry";
+import { buildJourneyStops } from "@/features/routes/utils/journeyStops";
+import { getJourneyLegKeys, setJourneyPathPoint } from "@/features/routes/utils/journeyPathEdits";
 
 const catalog = [
   {
@@ -22,6 +22,18 @@ const catalog = [
 ];
 
 describe("Journey Flow map", () => {
+  it("positions the simulated bus along road bends and skips gaps between line parts", () => {
+    const road = measureJourneyLeg([[[0, 0], [0, 0], [0, 1], [1, 1]], [[2, 1], [3, 1]]]);
+    const alongFirstStreet = positionAlongJourneyLeg(road, 0.2);
+    expect(alongFirstStreet?.lng).toBe(0);
+    expect(alongFirstStreet?.lat).toBeCloseTo(0.6);
+    const alongLastStreet = positionAlongJourneyLeg(road, 0.8);
+    expect(alongLastStreet?.lng).toBeCloseTo(2.4);
+    expect(alongLastStreet?.lat).toBe(1);
+    expect(positionAlongJourneyLeg(road, 1)?.toArray()).toEqual([3, 1]);
+    expect(positionAlongJourneyLeg(measureJourneyLeg([]), 0.5)).toBeNull();
+  });
+
   it("uses depot stop IDs for waypoints and names for endpoints, in route order", () => {
     const stops = buildJourneyStops({
       source: " origin ", destination: "Terminus",

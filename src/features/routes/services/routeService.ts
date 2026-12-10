@@ -7,9 +7,16 @@ import {
   writeZipToDirectoryOrFallback,
 } from "@/shared/utils/fileSystemExport";
 import { savePendingExport } from "@/features/wifiTransfer/services/wifiExportStorage";
+import { fillMissingSlideBitmaps } from "@/features/bitmap/services/bitmapService";
+import { getFallbackFontFamily } from "@/shared/utils/getFontFileByLanguage";
+import {
+  reverseSlidesForReturnRoute,
+  type RouteFieldValues,
+} from "@/shared/utils/simulationUtils";
 import { env } from "@/config/env";
 import axios from "axios";
 import type { IRoute, IRouteCreate } from "@/shared/types/route";
+import type { IRouteStopRecord, Simulation } from "@/shared/types/routeConfigV2";
 
 export async function checkRouteNumberDuplicate(
   routeNumber: string,
@@ -25,18 +32,25 @@ export async function checkRouteNumberDuplicate(
   );
 }
 
+export interface CreateReturnRouteOptions {
+  getFontFamily?: (language: string, zoneKey: string, fontHeight?: number) => string;
+  onBitmapWarning?: (failedCount: number) => void;
+}
+
 /**
  * Creates a Return route from an existing route:
  * - Swaps source and destination
- * - Reverses the stops array
+ * - Reverses via waypoints and the stops array
  * - Appends "R" or "-R" to the route number
- * - Swaps source and destination strings inside the signboard config
+ * - Reverses route-type simulations across front, side, rear, and internal boards
+ *   and regenerates bitmaps for updated zones
  * - Sets return: true
  */
 export async function createReturnRoute(
   routeId: string,
   routeNumberSuffix: string = "R",
-  userId?: string
+  userId?: string,
+  options?: CreateReturnRouteOptions
 ): Promise<IRoute> {
   const { data: originalRoute, error: fetchError } = await supabase
     .from("routes")
@@ -51,6 +65,7 @@ export async function createReturnRoute(
   const { id: _, ...routeWithoutId } = originalRoute;
 
   // 1. Reverse stops
+  let parsedStops: IRouteStopRecord[] = [];
   let reversedStops = originalRoute.stops;
   if (originalRoute.stops) {
     try {
@@ -59,7 +74,12 @@ export async function createReturnRoute(
           ? JSON.parse(originalRoute.stops)
           : originalRoute.stops;
       if (Array.isArray(parsed)) {
-        reversedStops = JSON.stringify([...parsed].reverse());
+        parsedStops = parsed;
+        const reversed = [...parsed].reverse();
+        reversedStops =
+          typeof originalRoute.stops === "string"
+            ? JSON.stringify(reversed)
+            : reversed;
       }
     } catch (err) {
       console.error("Error reversing stops for return route:", err);
@@ -102,7 +122,73 @@ export async function createReturnRoute(
     ? `${originalRoute.route_number}-R`
     : `${originalRoute.route_number}${suffix}`;
 
-  // 3. Swap source and destination in config
+  const newSource = originalRoute.destination || originalRoute.source;
+  const newDestination = originalRoute.source || originalRoute.destination;
+
+  // 3. Reverse V2 signboard slides across front, side, rear, and internal and regenerate bitmaps
+  const prevFields: RouteFieldValues = {
+    routeNumber: originalRoute.route_number || "",
+    routeNumber1: originalRoute.route_number_1 || "",
+    routeNumber2: originalRoute.route_number_2 || "",
+    source: originalRoute.source || "",
+    destination: originalRoute.destination || "",
+    via: originalRoute.via || "",
+    separation: originalRoute.separation || "-",
+  };
+  const nextFields: RouteFieldValues = {
+    ...prevFields,
+    routeNumber: newRouteNumber,
+    source: newSource || "",
+    destination: newDestination || "",
+    via: reversedVia,
+  };
+
+  const boardKeys = ["front", "side", "rear", "internal"] as const;
+  const getFontFamily =
+    options?.getFontFamily ?? ((lang: string) => getFallbackFontFamily(lang));
+  const isSplitRoute = Boolean(originalRoute.is_split_route);
+
+  const boardResults = await Promise.all(
+    boardKeys.map(async (board) => {
+      const rawBoard = originalRoute[board];
+      const parsedBoard = parseRouteSignboardField(rawBoard);
+      if (!Array.isArray(parsedBoard)) {
+        return { board, value: rawBoard, failed: 0 };
+      }
+
+      const { slides: reversedSlides } = reverseSlidesForReturnRoute(
+        parsedBoard as Simulation[],
+        prevFields,
+        nextFields,
+        parsedStops
+      );
+
+      const { slides: filledSlides, failed } = await fillMissingSlideBitmaps(
+        reversedSlides,
+        {
+          isSplitRoute,
+          getFontFamily,
+        }
+      );
+
+      return {
+        board,
+        value: typeof rawBoard === "string" ? JSON.stringify(filledSlides) : filledSlides,
+        failed,
+      };
+    })
+  );
+
+  const updatedBoards = boardResults.reduce<Record<string, any>>((acc, item) => {
+    acc[item.board] = item.value;
+    return acc;
+  }, {});
+  const totalFailedBitmaps = boardResults.reduce((sum, item) => sum + item.failed, 0);
+  if (totalFailedBitmaps > 0) {
+    options?.onBitmapWarning?.(totalFailedBitmaps);
+  }
+
+  // 4. Swap source and destination in legacy V1 config if present
   let swappedConfig = originalRoute.config;
   if (originalRoute.config) {
     try {
@@ -138,10 +224,14 @@ export async function createReturnRoute(
 
   const payload: IRouteCreate = {
     ...routeWithoutId,
-    source: originalRoute.destination || originalRoute.source,
-    destination: originalRoute.source || originalRoute.destination,
+    source: newSource,
+    destination: newDestination,
     via: reversedVia,
     stops: reversedStops,
+    front: updatedBoards.front,
+    side: updatedBoards.side,
+    rear: updatedBoards.rear,
+    internal: updatedBoards.internal,
     config: swappedConfig,
     route_number: newRouteNumber,
     created_at: new Date().toISOString(),

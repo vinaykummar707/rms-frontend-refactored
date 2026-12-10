@@ -516,6 +516,7 @@ export function BusKioskPage() {
                   if (val) {
                     setIsLoadingAds(true);
                     setSelectedRouteId(val);
+                    setAutoStage("map");
                   }
                 }}
                 items={routeItems}
@@ -864,13 +865,12 @@ export function BusKioskPage() {
             {/* VIEW B: Full-Width Live Route Map */}
             {displayedStage === "map" && (
               <KioskRouteMap
-                stops={parsedRoute.stops}
+                key={parsedRoute.routeId}
+                route={parsedRoute}
+                isReturn={Boolean(selectedRoute?.return)}
                 stopStatuses={sim.stopStatuses}
-                busPosition={sim.busPosition}
-                currentSegmentIndex={sim.currentSegmentIndex}
-                segmentProgress={sim.segmentProgress}
-                routeNumber={parsedRoute.routeNumber}
-                className="h-full w-full border-0 rounded-none"
+                currentStopIndex={sim.isFinished ? parsedRoute.stops.length - 1 : sim.currentSegmentIndex}
+                segmentProgress={sim.isFinished ? 0 : sim.segmentProgress}
               />
             )}
 

@@ -16,6 +16,10 @@ const SCRIPT_FALLBACKS: Record<string, string> = {
   en: "Arial",
 };
 
+export function getFallbackFontFamily(lang?: string): string {
+  return SCRIPT_FALLBACKS[normalizeLang(lang)] || "Arial";
+}
+
 type FontConfigSection = {
   fontHeight?: string | number | null;
   fontFamily8?: string;
@@ -60,7 +64,7 @@ export function useFontFileByLanguage() {
 
   return (lang: string, key: string, fontHeight?: number): string => {
     const targetLang = normalizeLang(lang);
-    const fallbackFont = SCRIPT_FALLBACKS[targetLang] || "Arial";
+    const fallbackFont = getFallbackFontFamily(targetLang);
 
     const langObj = offsetConfigs?.configs?.find(
       (language: any) =>

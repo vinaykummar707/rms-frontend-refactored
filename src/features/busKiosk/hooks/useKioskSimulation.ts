@@ -6,7 +6,6 @@ import type {
   KioskStopPoint,
   KioskStopStatus,
 } from "../types/kiosk.types";
-import { isValidCoord } from "../utils/kioskRouteBuilder";
 import {
   playKioskChainedAnnouncement,
   resolveKioskStageAudioUrl,
@@ -37,7 +36,6 @@ export interface KioskSimulationState {
   etaMinutesToNextStop: number | null;
   totalRemainingKm: number;
   routeProgressPercent: number;
-  busPosition: [number, number] | null;
   stopStatuses: KioskStopStatus[];
 }
 
@@ -271,7 +269,6 @@ export function useKioskSimulation({
         etaMinutesToNextStop: null,
         totalRemainingKm: 0,
         routeProgressPercent: 0,
-        busPosition: null,
         stopStatuses: [],
       };
     }
@@ -304,31 +301,6 @@ export function useKioskSimulation({
     const routeProgressPercent =
       totalKm > 0 ? Math.min(100, Math.round((coveredKm / totalKm) * 100)) : 0;
 
-    let busPosition: [number, number] | null = null;
-    if (
-      currentStop &&
-      nextStop &&
-      typeof currentStop.latitude === "number" &&
-      typeof currentStop.longitude === "number" &&
-      typeof nextStop.latitude === "number" &&
-      typeof nextStop.longitude === "number" &&
-      isValidCoord(currentStop.latitude, currentStop.longitude) &&
-      isValidCoord(nextStop.latitude, nextStop.longitude)
-    ) {
-      const t = isFinished ? 1 : segmentProgress;
-      busPosition = [
-        currentStop.latitude + (nextStop.latitude - currentStop.latitude) * t,
-        currentStop.longitude + (nextStop.longitude - currentStop.longitude) * t,
-      ];
-    } else if (
-      currentStop &&
-      typeof currentStop.latitude === "number" &&
-      typeof currentStop.longitude === "number" &&
-      isValidCoord(currentStop.latitude, currentStop.longitude)
-    ) {
-      busPosition = [currentStop.latitude, currentStop.longitude];
-    }
-
     const stopStatuses = computeKioskStopStatuses({
       stopsCount: stops.length,
       currentSegmentIndex,
@@ -354,7 +326,6 @@ export function useKioskSimulation({
       etaMinutesToNextStop,
       totalRemainingKm,
       routeProgressPercent,
-      busPosition,
       stopStatuses,
     };
   }, [

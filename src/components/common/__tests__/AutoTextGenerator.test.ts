@@ -127,6 +127,33 @@ describe("generateZoneCombinations", () => {
       .toEqual(["335-F"]);
   });
 
+  it.each([
+    ["single", "text"],
+    ["two", "text"],
+    ["three", "upperHalfText"],
+    ["three", "lowerHalfText"],
+  ] as const)("adds individual translation choices for %s / %s", (format, zone) => {
+    const detailedRoute = { ...splitRoute, via: "VIA Sector-1 - Silk Board; Domlur" };
+    const choices = generateZoneCombinations(detailedRoute, format, zone, "", "route", true);
+    expect(choices.slice(0, 7)).toEqual([
+      { value: "335-E", category: "Route Number" },
+      { value: "335-F", category: "Route Number" },
+      { value: "Majestic", category: "Source" },
+      { value: "Kadugodi", category: "Destination" },
+      { value: "Sector-1", category: "Via Waypoints" },
+      { value: "Silk Board", category: "Via Waypoints" },
+      { value: "Domlur", category: "Via Waypoints" },
+    ]);
+    expect(choices.filter(({ value }) => value === "Kadugodi")).toHaveLength(1);
+  });
+
+  it("offers the non-split number in a text zone and keeps number zones focused", () => {
+    expect(generateZoneCombinations(route, "three", "lowerHalfText", "", "route", true))
+      .toContainEqual({ value: "335-E", category: "Route Number" });
+    expect(generateZoneCombinations(splitRoute, "two", "routeNumber1", "", "route", true))
+      .toEqual([{ value: "335-E", category: "Route Number" }]);
+  });
+
   it("includes distinct current text and omits duplicates and initial presets", () => {
     expect(generateZoneCombinations(route, "two", "text", "Limited stops").at(-1))
       .toEqual({ value: "Limited stops", category: "Current Text" });
@@ -151,6 +178,46 @@ describe("generateZoneCombinations", () => {
 });
 
 describe("buildSuggestionsForLanguage", () => {
+  it.each([
+    [{ route_number: "0335-E" }, "0335-E", "೦೩೩೫-ಇ"],
+    [{ is_split_route: true, route_number_1: "0335-E", route_number_2: "12" }, "0335-E/12", "೦೩೩೫-ಇ/೧೨"],
+  ] as const)("adds one fully transliterated single-text format for %j", async (numbers, original, localized) => {
+    const route = { ...numbers, source: "Majestic", destination: "Kadugodi", via: "Domlur" };
+    const combos = generateZoneCombinations(route, "single", "text", "", "route", true);
+    const result = await buildSuggestionsForLanguage(combos, route, "kn", async (word) => [
+      word.replace("0335-E", "0335-ಇ")
+        .replace("Majestic", "ಮೆಜೆಸ್ಟಿಕ್")
+        .replace("Kadugodi", "ಕಾಡುಗೋಡಿ")
+        .replace("VIA Domlur", "ಡೊಮ್ಲೂರು ಮೂಲಕ"),
+    ]);
+
+    const text = " - ಮೆಜೆಸ್ಟಿಕ್ - ಕಾಡುಗೋಡಿ - ಡೊಮ್ಲೂರು ಮೂಲಕ";
+    expect(result.filter(({ category }) => category === "Combined Format").map(({ value }) => value))
+      .toEqual([original + text, localized + text]);
+  });
+
+  it("adds no duplicate combined choice when the route number stays the same", async () => {
+    const route = { route_number: "EXP", source: "Majestic", destination: "Kadugodi" };
+    const combos = generateZoneCombinations(route, "single", "text", "", "route", true);
+    const result = await buildSuggestionsForLanguage(combos, route, "kn", async (word) => [word]);
+    expect(result.filter(({ category }) => category === "Combined Format")).toHaveLength(1);
+  });
+
+  it("transliterates each stop independently even when its name contains the route number", async () => {
+    const route = { route_number: "1", source: "Majestic", destination: "Kadugodi", via: "Sector-1 - Silk Board" };
+    const combos = generateZoneCombinations(route, "two", "text", "", "route", true);
+    const translated = await buildSuggestionsForLanguage(combos, route, "kn2", async (word, lang) => [`${lang}:${word}`]);
+
+    expect(translated).toEqual(expect.arrayContaining([
+      { value: "1", category: "Route Number" },
+      { value: "kn:1", category: "Route Number" },
+      { value: "kn:Majestic", category: "Source" },
+      { value: "kn:Kadugodi", category: "Destination" },
+      { value: "kn:Sector-1", category: "Via Waypoints" },
+      { value: "kn:Silk Board", category: "Via Waypoints" },
+    ]));
+  });
+
   it("includes both English and chosen language variants for route numbers", async () => {
     const route = {
       is_split_route: true,

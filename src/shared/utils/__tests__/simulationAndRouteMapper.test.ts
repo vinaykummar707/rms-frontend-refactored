@@ -3,6 +3,7 @@ import {
   sanitizeSimulation,
   joinSourceDestination,
   getRoutePresetZoneText,
+  syncSlidesWithRouteFields,
 } from "../simulationUtils";
 import {
   convertV2ToV1,
@@ -71,6 +72,67 @@ describe("Simulation Utilities & Route Config Mapper", () => {
 
     const lowerText = getRoutePresetZoneText("three", "lowerHalfText", values);
     expect(lowerText).toBe("VIA MARATHAHALLI");
+
+    const twoText = getRoutePresetZoneText("two", "text", values);
+    expect(twoText).toBe("HEBBAL ↔ SILK BOARD - VIA MARATHAHALLI");
+
+    const viaductLower = getRoutePresetZoneText("three", "lowerHalfText", {
+      ...values,
+      via: "VIADUCT",
+    });
+    expect(viaductLower).toBe("VIA VIADUCT");
+  });
+
+  it("upgrades legacy unprefixed route slides to include VIA when route fields sync", () => {
+    const prevValues = {
+      routeNumber: "101",
+      source: "A",
+      destination: "B",
+      via: "C",
+      separation: "-",
+    };
+    const nextValues = {
+      ...prevValues,
+      via: "C - D",
+    };
+    const legacySlides: Simulation[] = [
+      {
+        type: "route",
+        format: "single",
+        height: 16,
+        width: 192,
+        texts: {
+          text: { text: "101 - A - B - C", language: "en" } as any,
+        },
+      },
+      {
+        type: "route",
+        format: "two",
+        height: 16,
+        width: 192,
+        texts: {
+          sideText: { text: "101", language: "en" } as any,
+          text: { text: "A - B - C", language: "en" } as any,
+        },
+      },
+      {
+        type: "route",
+        format: "three",
+        height: 16,
+        width: 192,
+        texts: {
+          sideText: { text: "101", language: "en" } as any,
+          upperHalfText: { text: "A - B", language: "en" } as any,
+          lowerHalfText: { text: "C", language: "en" } as any,
+        },
+      },
+    ];
+
+    const { slides, changed } = syncSlidesWithRouteFields(legacySlides, prevValues, nextValues);
+    expect(changed).toBe(true);
+    expect((slides[0].texts as any).text.text).toBe("101 - A - B - VIA C - D");
+    expect((slides[1].texts as any).text.text).toBe("A - B - VIA C - D");
+    expect((slides[2].texts as any).lowerHalfText.text).toBe("VIA C - D");
   });
 
   it("maps V2 route configuration into V1 route payload and back", () => {

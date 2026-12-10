@@ -1,6 +1,8 @@
 import type { IRoute } from "@/shared/types/route";
 import type { IRouteStopRecord, Simulation } from "@/shared/types/routeConfigV2";
 import type { IStopWithAudio } from "@/shared/types/stop";
+import { buildJourneyStops, type JourneyStop } from "@/features/routes/utils/journeyStops";
+import { parseViaNames } from "@/shared/utils/simulationUtils";
 import type { KioskParsedRoute, KioskStopPoint } from "../types/kiosk.types";
 
 const EARTH_RADIUS_KM = 6371;
@@ -55,7 +57,7 @@ export function haversineDistanceKm(
   return Math.round(EARTH_RADIUS_KM * c * 100) / 100;
 }
 
-function safeParseJsonArray<T = any>(raw: unknown): T[] {
+function safeParseJsonArray<T>(raw: unknown): T[] {
   if (Array.isArray(raw)) return raw as T[];
   if (typeof raw === "string") {
     const trimmed = raw.trim();
@@ -73,6 +75,13 @@ function safeParseJsonArray<T = any>(raw: unknown): T[] {
 function normalizeStopName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
+
+const kioskRoles = { Source: "source", Via: "via", Destination: "destination" } as const;
+
+type SavedKioskStop = Partial<IRouteStopRecord> & {
+  name?: string;
+  texts?: { text?: { text?: string } };
+};
 
 function getDirectoryStopAudioUrl(stop?: IStopWithAudio): {
   url: string | null;
@@ -97,17 +106,22 @@ export function buildKioskRoute(
   directoryStops: IStopWithAudio[] = [],
   fallbackLegKm = 2.5
 ): KioskParsedRoute {
-  const rawStops = safeParseJsonArray<any>(route.stops);
+  const rawStops = safeParseJsonArray<SavedKioskStop | null>(route.stops);
   const internalSlides = safeParseJsonArray<Simulation>(route.internal);
 
   const byId = new Map<string, IStopWithAudio>();
   const byName = new Map<string, IStopWithAudio>();
+  const journeyCatalog = new Map<string, IStopWithAudio>();
   for (const ds of directoryStops) {
     if (ds.id) byId.set(ds.id, ds);
-    if (ds.name) byName.set(normalizeStopName(ds.name), ds);
+    if (ds.name) {
+      byName.set(normalizeStopName(ds.name), ds);
+      const name = ds.name.trim().toLowerCase();
+      if (!journeyCatalog.has(name)) journeyCatalog.set(name, ds);
+    }
   }
 
-  const draftStops: Array<Omit<KioskStopPoint, "role" | "order" | "segmentDistanceKm" | "cumulativeDistanceKm" | "distanceSource">> = [];
+  let draftStops: Array<Omit<KioskStopPoint, "role" | "order" | "segmentDistanceKm" | "cumulativeDistanceKm" | "distanceSource">> = [];
 
   for (let i = 0; i < rawStops.length; i++) {
     const item = rawStops[i];
@@ -152,13 +166,44 @@ export function buildKioskRoute(
     }
   }
 
-  // Fallback: synthesize Source -> Via -> Destination when route.stops is empty
+  // V2 stop records are saved in announcement order. The editor's route fields define travel order.
+  const v2Journey = route.version === "2.0" || route.version === "v2"
+    ? buildJourneyStops({
+      source: route.source?.trim() || "",
+      destination: route.destination?.trim() || "",
+      waypoints: parseViaNames(route.via).map((name) => {
+        const stop = journeyCatalog.get(name.toLowerCase());
+        return { id: stop?.id || "", name: stop?.name || name };
+      }),
+      catalog: directoryStops,
+      isReturn: Boolean(route.return),
+    })
+    : [];
+  if (v2Journey.length) {
+    const savedByName = new Map(draftStops.map((stop) => [normalizeStopName(stop.name), stop]));
+    draftStops = v2Journey.map(({ name, coordinates }, index) => {
+      const saved = savedByName.get(normalizeStopName(name));
+      const catalogStop = journeyCatalog.get(name.trim().toLowerCase());
+      const audio = getDirectoryStopAudioUrl(catalogStop);
+      return {
+        id: saved?.id || catalogStop?.id || `stop-${index}`,
+        name,
+        latitude: coordinates?.latitude ?? null,
+        longitude: coordinates?.longitude ?? null,
+        audioFileUrl: saved?.audioFileUrl || audio.url,
+        audioFileName: saved?.audioFileName || audio.fileName,
+        languages: saved?.languages || [],
+      };
+    });
+  }
+
+  // Fallback for older routes without saved stop records.
   if (draftStops.length === 0) {
     const tokens: string[] = [];
     if (route.source?.trim()) tokens.push(route.source.trim());
     if (route.via?.trim()) {
       const viaParts = route.via
-        .split(/[,|>/\-]+/)
+        .split(/[,|>/-]+/)
         .map((p) => p.trim())
         .filter(Boolean);
       for (const vp of viaParts) {
@@ -191,18 +236,13 @@ export function buildKioskRoute(
 
   // Assign roles & distances
   let cumulative = 0;
-  let coordsCount = 0;
   const stops: KioskStopPoint[] = draftStops.map((d, idx) => {
     const role: KioskStopPoint["role"] =
-      idx === 0
+      v2Journey[idx] ? kioskRoles[v2Journey[idx].role] : idx === 0
         ? "source"
         : idx === draftStops.length - 1
           ? "destination"
           : "via";
-
-    if (isValidCoord(d.latitude, d.longitude)) {
-      coordsCount += 1;
-    }
 
     let segmentDistanceKm = 0;
     let distanceSource: "gps" | "fallback" = "fallback";
@@ -247,6 +287,15 @@ export function buildKioskRoute(
     (s) => s && s.type === "slogan" && Boolean(s.audioFileUrl)
   );
 
+  const journeyStops: JourneyStop[] = v2Journey.length ? v2Journey : stops.map((stop) => ({
+    name: stop.name,
+    role: stop.role === "source" ? "Source" : stop.role === "destination" ? "Destination" : "Via",
+    coordinates: typeof stop.latitude === "number" && typeof stop.longitude === "number" &&
+      isValidCoord(stop.latitude, stop.longitude)
+      ? { latitude: stop.latitude, longitude: stop.longitude }
+      : null,
+  }));
+
   return {
     routeId: route.id,
     routeNumber: route.route_number || "ROUTE",
@@ -254,8 +303,9 @@ export function buildKioskRoute(
     destination: route.destination || stops[stops.length - 1]?.name || "",
     via: route.via || "",
     stops,
+    journeyStops,
     totalDistanceKm: cumulative,
-    hasCoordinates: coordsCount >= 2,
+    hasCoordinates: journeyStops.filter((stop) => stop.coordinates).length >= 2,
     sloganSlides,
   };
 }

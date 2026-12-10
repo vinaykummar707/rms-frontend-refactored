@@ -4,6 +4,7 @@ import { Layer, Marker, NavigationControl, Source, type MapRef } from "react-map
 import { CircleAlert, LocateFixed, Maximize2, Move, Pencil } from "lucide-react";
 import { OpenFreeMap } from "@/components/common/OpenFreeMap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingService";
@@ -330,65 +331,136 @@ export function JourneyRouteMap({ stops, isReturn, timeline, expanded, pathScope
         {tileError && <p role="status" className="text-xs text-muted-foreground">Some map tiles could not load.</p>}
       </div>
 
-      <div className={cn("min-w-0", expanded && "flex min-h-0 flex-col gap-2")}>
-        {expanded && <h3 className="text-sm font-semibold">Journey timeline</h3>}
+      <div className={cn("min-w-0 flex flex-col gap-2", expanded && "min-h-0")}>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Journey timeline
+          </h3>
+          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+            {stops.length} {stops.length === 1 ? "stop" : "stops"}
+          </Badge>
+        </div>
         <ol
           aria-label="Stops in journey order"
           className={cn(
-            "overflow-y-auto rounded-lg border divide-y",
-            expanded ? "max-h-72 md:max-h-none" : "max-h-52",
+            "overflow-y-auto rounded-xl border border-border/70 bg-surface-sunken/50 p-2.5",
+            expanded ? "max-h-72 md:max-h-none md:flex-1" : "max-h-56",
           )}
         >
           {stops.map((stop, index) => {
             const leg = legs[index];
+            const isFocused = Boolean(focusedStop && points[index] && focusedStop === points[index]);
+            const isLegActive = Boolean(editing && legKeys[index] && activeIndex === index);
+            const roleVariant =
+              stop.role === "Source"
+                ? "success"
+                : stop.role === "Destination"
+                  ? "destructive"
+                  : "secondary";
+
             return (
-              <li key={index} className={cn(
-                "relative flex min-w-0 items-start gap-2 px-2 py-1.5 text-xs",
-                expanded && index < stops.length - 1 && "after:absolute after:top-6 after:-bottom-2 after:left-[1.125rem] after:w-px after:bg-border",
-              )}>
-                <span className={cn(
-                  "relative z-10 grid size-5 shrink-0 place-items-center rounded-full font-semibold tabular-nums",
-                  stop.role === "Via" ? "bg-secondary text-secondary-foreground" : "bg-primary text-primary-foreground",
-                )}>
-                  {index + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  {stop.coordinates ? (
+              <li key={index} className="flex min-w-0 items-stretch gap-2.5 text-xs">
+                <div className="flex w-6 shrink-0 flex-col items-center">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-0.5 flex-1",
+                      index > 0 ? "bg-border" : "bg-transparent",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums transition-shadow",
+                      stop.role === "Source"
+                        ? "bg-success text-success-foreground shadow-2xs ring-2 ring-success/20"
+                        : stop.role === "Destination"
+                          ? "bg-destructive text-destructive-foreground shadow-2xs ring-2 ring-destructive/20"
+                          : "border border-brand-border bg-brand-subtle text-brand-subtle-foreground",
+                      isFocused && "ring-2 ring-primary ring-offset-1 ring-offset-background",
+                    )}
+                  >
+                    {index + 1}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-0.5 flex-1",
+                      index < stops.length - 1 ? "bg-border" : "bg-transparent",
+                    )}
+                  />
+                </div>
+
+                <div
+                  className={cn(
+                    "my-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-3 py-2 shadow-2xs transition-colors",
+                    isFocused || isLegActive
+                      ? "border-brand-border bg-surface-selected/55"
+                      : "border-border/80 bg-card hover:border-brand-border/60 hover:bg-surface-hover/50",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    {stop.coordinates ? (
+                      <button
+                        type="button"
+                        className="block max-w-full truncate rounded-xs text-left text-xs font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
+                        disabled={status !== "ready"}
+                        onClick={() => focusStop(index)}
+                      >
+                        {stop.name}
+                      </button>
+                    ) : (
+                      <p className="truncate font-semibold text-foreground">{stop.name}</p>
+                    )}
+
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Badge
+                          variant={roleVariant}
+                          className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide"
+                        >
+                          {stop.role}
+                        </Badge>
+                        {!stop.coordinates && (
+                          <span className="text-[11px] text-muted-foreground">
+                            No coords
+                          </span>
+                        )}
+                      </div>
+
+                      {index > 0 && (
+                        <span
+                          className={cn(
+                            "inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums",
+                            leg !== null
+                              ? "border-border/70 bg-surface-sunken text-foreground/85"
+                              : "border-transparent text-muted-foreground",
+                          )}
+                          title={
+                            leg === null
+                              ? "Driving distance unavailable"
+                              : "Driving distance from the previous stop"
+                          }
+                        >
+                          {leg === null ? "—" : formatDistance(leg)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {editing && legKeys[index] && (
                     <Button
                       type="button"
-                      variant="link"
-                      size="xs"
-                      className="h-auto max-w-full justify-start px-0 text-left"
-                      disabled={status !== "ready"}
-                      onClick={() => focusStop(index)}
+                      variant={activeIndex === index ? "default" : "secondary"}
+                      size="icon-xs"
+                      className="shrink-0"
+                      aria-label={`Edit leg ${stops[index - 1].name} to ${stop.name}`}
+                      aria-pressed={activeIndex === index}
+                      onClick={() => selectLeg(index)}
                     >
-                      <span className="truncate">{stop.name}</span>
+                      <Pencil />
                     </Button>
-                  ) : (
-                    <p className="truncate font-medium">{stop.name}</p>
                   )}
-                  <p className="text-muted-foreground">{stop.coordinates ? stop.role : `${stop.role} · No coordinates`}</p>
                 </div>
-                {index > 0 && (
-                  <span
-                    className="shrink-0 text-muted-foreground tabular-nums"
-                    title={leg === null ? "Driving distance unavailable" : "Driving distance from the previous stop"}
-                  >
-                    {leg === null ? "—" : formatDistance(leg)}
-                  </span>
-                )}
-                {editing && legKeys[index] && (
-                  <Button
-                    type="button"
-                    variant={activeIndex === index ? "default" : "secondary"}
-                    size="icon-xs"
-                    aria-label={`Edit leg ${stops[index - 1].name} to ${stop.name}`}
-                    aria-pressed={activeIndex === index}
-                    onClick={() => selectLeg(index)}
-                  >
-                    <Pencil />
-                  </Button>
-                )}
               </li>
             );
           })}

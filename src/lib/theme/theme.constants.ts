@@ -35,6 +35,8 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   "neon-volt-soft-light",
   "indigo-volt-soft",
   "indigo-volt-soft-light",
+  "hostinger-light",
+  "hostinger-dark",
 ] as const;
 
 export const THEME_COLLECTIONS_ORDER: readonly ThemeCollection[] = [

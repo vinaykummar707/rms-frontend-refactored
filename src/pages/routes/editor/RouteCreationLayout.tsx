@@ -108,6 +108,7 @@ import { IMEInput } from "@/components/common/IMEInput";
 import { AutoTextGenerator } from "@/components/common/AutoTextGenerator";
 import { MaterialSymbolPicker } from "@/components/common/MaterialSymbolPicker";
 import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { JourneyFlow } from "./components/JourneyFlow";
 import { setJourneyPathPoint, type JourneyPathEdits } from "./utils/journeyPathEdits";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
@@ -2405,6 +2406,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
             {/* Right: Consolidated Studio Actions */}
             <div className="flex items-center gap-1.5 shrink-0 ml-auto lg:ml-0">
+              {/* Theme Switcher */}
+              <ThemeSwitcher />
+
               {/* JSON Modal */}
               {isMasterUser && (
                 <>

@@ -24,7 +24,9 @@ export type ThemeId =
   | "neon-volt-soft"
   | "neon-volt-soft-light"
   | "indigo-volt-soft"
-  | "indigo-volt-soft-light";
+  | "indigo-volt-soft-light"
+  | "hostinger-light"
+  | "hostinger-dark";
 
 export type ThemeMode = "light" | "dark";
 

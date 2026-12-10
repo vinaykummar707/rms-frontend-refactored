@@ -3,6 +3,7 @@ import { LocateFixed } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ExternalMapNavigationControls } from "@/features/routes/components/JourneyRouteMap";
 import { LazyJourneyRouteMap } from "@/features/routes/components/LazyJourneyRouteMap";
 import type { KioskParsedRoute, KioskStopStatus } from "../types/kiosk.types";
 
@@ -12,9 +13,27 @@ interface KioskRouteMapProps {
   stopStatuses: KioskStopStatus[];
   currentStopIndex: number;
   segmentProgress: number;
+  speedKmh?: number;
+  isPlaying?: boolean;
+  isFinished?: boolean;
+  suppressVoice?: boolean;
+  navigationControls: ExternalMapNavigationControls;
+  onRoadLegsResolved?: (legMeters: Array<number | null>) => void;
 }
 
-export function KioskRouteMap({ route, isReturn, stopStatuses, currentStopIndex, segmentProgress }: KioskRouteMapProps) {
+export function KioskRouteMap({
+  route,
+  isReturn,
+  stopStatuses,
+  currentStopIndex,
+  segmentProgress,
+  speedKmh,
+  isPlaying,
+  isFinished,
+  suppressVoice,
+  navigationControls,
+  onRoadLegsResolved,
+}: KioskRouteMapProps) {
   const timeline = (
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -63,7 +82,17 @@ export function KioskRouteMap({ route, isReturn, stopStatuses, currentStopIndex,
         stops={route.journeyStops}
         isReturn={isReturn}
         timeline={timeline}
-        liveBus={{ currentStopIndex, segmentProgress }}
+        headless
+        navigationControls={navigationControls}
+        onRoadLegsResolved={onRoadLegsResolved}
+        liveBus={{
+          currentStopIndex,
+          segmentProgress,
+          speedKmh,
+          isPlaying,
+          isFinished,
+          suppressVoice,
+        }}
       />
     </Suspense>
   );

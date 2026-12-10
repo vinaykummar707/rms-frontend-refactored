@@ -17,6 +17,7 @@ export interface UseKioskSimulationOptions {
   routeStageAudios?: IRouteStageAudioRecord[];
   dbStageAudios?: IStageAudio[];
   language?: string;
+  roadLegMeters?: Array<number | null>;
 }
 
 export interface KioskSimulationState {
@@ -35,6 +36,7 @@ export interface KioskSimulationState {
   kmToNextStop: number;
   etaMinutesToNextStop: number | null;
   totalRemainingKm: number;
+  totalDistanceKm: number;
   routeProgressPercent: number;
   stopStatuses: KioskStopStatus[];
 }
@@ -73,6 +75,7 @@ export function useKioskSimulation({
   routeStageAudios = [],
   dbStageAudios = [],
   language = "en",
+  roadLegMeters,
 }: UseKioskSimulationOptions) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedKmh, setSpeedKmh] = useState(45);
@@ -91,7 +94,31 @@ export function useKioskSimulation({
   const triggeredAnnouncementsRef = useRef<Set<string>>(new Set());
   const dwellTimerRef = useRef<number>(0);
 
-  const stops = parsedRoute?.stops || [];
+  const { stops, totalDistanceKm: effectiveTotalDistanceKm } = useMemo(() => {
+    const rawStops = parsedRoute?.stops || [];
+    if (rawStops.length === 0) return { stops: rawStops, totalDistanceKm: 0 };
+    if (!roadLegMeters?.length) {
+      return {
+        stops: rawStops,
+        totalDistanceKm: parsedRoute?.totalDistanceKm || 0,
+      };
+    }
+    let cumulative = 0;
+    const adjusted = rawStops.map((stop, idx) => {
+      if (idx === 0) return stop;
+      const roadMeters = roadLegMeters[idx];
+      const segKm = typeof roadMeters === "number" && roadMeters > 0
+        ? Math.round((roadMeters / 1000) * 100) / 100
+        : stop.segmentDistanceKm;
+      cumulative = Math.round((cumulative + segKm) * 100) / 100;
+      return {
+        ...stop,
+        segmentDistanceKm: segKm,
+        cumulativeDistanceKm: cumulative,
+      };
+    });
+    return { stops: adjusted, totalDistanceKm: cumulative };
+  }, [parsedRoute?.stops, parsedRoute?.totalDistanceKm, roadLegMeters]);
 
   const stopPasAudio = useCallback(() => {
     if (pasAudioRef.current) {
@@ -268,6 +295,7 @@ export function useKioskSimulation({
         kmToNextStop: 0,
         etaMinutesToNextStop: null,
         totalRemainingKm: 0,
+        totalDistanceKm: 0,
         routeProgressPercent: 0,
         stopStatuses: [],
       };
@@ -291,9 +319,9 @@ export function useKioskSimulation({
         : null;
 
     const coveredKm = isFinished
-      ? parsedRoute?.totalDistanceKm || 0
+      ? effectiveTotalDistanceKm
       : (currentStop?.cumulativeDistanceKm || 0) + segmentProgress * segKm;
-    const totalKm = parsedRoute?.totalDistanceKm || 0;
+    const totalKm = effectiveTotalDistanceKm;
     const totalRemainingKm = Math.max(
       0,
       Math.round((totalKm - coveredKm) * 100) / 100
@@ -325,6 +353,7 @@ export function useKioskSimulation({
       kmToNextStop,
       etaMinutesToNextStop,
       totalRemainingKm,
+      totalDistanceKm: totalKm,
       routeProgressPercent,
       stopStatuses,
     };
@@ -340,7 +369,7 @@ export function useKioskSimulation({
     isPasSpeaking,
     pasMuted,
     lastAnnouncementText,
-    parsedRoute?.totalDistanceKm,
+    effectiveTotalDistanceKm,
   ]);
 
   return {

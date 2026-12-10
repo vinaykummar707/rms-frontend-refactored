@@ -74,4 +74,76 @@ describe("Geoapify bus routing", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status }));
     await expect(fetchBusRoute(waypoints, new AbortController().signal)).rejects.toThrow(message);
   });
+
+  it("requests instruction_details and parses turn-by-turn steps and leg durations", async () => {
+    const detailedFeature = {
+      geometry: feature.geometry,
+      properties: {
+        distance: 10150,
+        time: 900,
+        legs: [
+          {
+            distance: 5300,
+            time: 480,
+            steps: [
+              {
+                from_index: 0,
+                to_index: 1,
+                distance: 2600,
+                time: 240,
+                instruction: { text: "Drive east on MG Road.", type: "StartAt" },
+              },
+              {
+                from_index: 1,
+                to_index: 2,
+                distance: 2700,
+                time: 240,
+                instruction: { text: "Turn right onto Residency Road.", type: "Right" },
+              },
+            ],
+          },
+          {
+            distance: 4850,
+            time: 420,
+            steps: [
+              {
+                from_index: 0,
+                to_index: 1,
+                distance: 4850,
+                time: 420,
+                instruction: { text: "Continue straight to terminus.", type: "Straight" },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ features: [detailedFeature] }));
+    const result = await fetchBusRoute(waypoints, new AbortController().signal);
+    const [url] = fetchMock.mock.calls[0];
+    expect(new URL(String(url)).searchParams.get("details")).toBe("instruction_details");
+    expect(result.legSeconds).toEqual([480, 420]);
+    expect(result.legSteps?.[0]).toEqual([
+      {
+        fromIndex: 0,
+        toIndex: 1,
+        distanceMeters: 2600,
+        durationSeconds: 240,
+        instructionText: "Drive east on MG Road.",
+        maneuverType: "StartAt",
+        transitionInstruction: undefined,
+        postTransitionInstruction: undefined,
+      },
+      {
+        fromIndex: 1,
+        toIndex: 2,
+        distanceMeters: 2700,
+        durationSeconds: 240,
+        instructionText: "Turn right onto Residency Road.",
+        maneuverType: "Right",
+        transitionInstruction: undefined,
+        postTransitionInstruction: undefined,
+      },
+    ]);
+  });
 });

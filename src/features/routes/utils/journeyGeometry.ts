@@ -1,5 +1,5 @@
 import { LngLat, LngLatBounds } from "maplibre-gl";
-import type { RoadRoute } from "../services/roadRoutingService";
+import type { RoadRoute, RouteManeuverStep } from "../services/roadRoutingService";
 import type { JourneyStop } from "./journeyStops";
 
 // Keep the routing URL short for long routes. Consecutive batches share the boundary stop.
@@ -61,6 +61,8 @@ export function assembleRoadJourney(
   if (!bounds.isEmpty()) roadBounds.extend(bounds);
   const legLines: RoadRoute["lines"][] = points.map(() => []);
   const legs = Array<number | null>(points.length).fill(null);
+  const legSeconds = Array<number | null>(points.length).fill(null);
+  const legSteps: Array<RouteManeuverStep[] | null> = points.map(() => null);
   let providerTotal = 0;
 
   for (const { firstStopIndex, waypoints } of sections) {
@@ -70,12 +72,16 @@ export function assembleRoadJourney(
     route.legMeters.forEach((distance, index) => {
       const stopIndex = firstStopIndex + index + 1;
       legs[stopIndex] = distance;
+      legSeconds[stopIndex] = route.legSeconds?.[index] ?? null;
+      legSteps[stopIndex] = route.legSteps?.[index] ?? null;
       legLines[stopIndex] = route.legMeters.length === 1 ? route.lines : route.lines.slice(index, index + 1);
     });
   }
 
   for (const [index, route] of editedLegs) {
     legs[index] = route?.distanceMeters ?? null;
+    legSeconds[index] = route?.legSeconds?.[0] ?? null;
+    legSteps[index] = route?.legSteps?.[0] ?? null;
     if (route) legLines[index] = route.lines;
   }
 
@@ -97,6 +103,8 @@ export function assembleRoadJourney(
   return {
     bounds: roadBounds,
     legs,
+    legSeconds,
+    legSteps,
     legLines,
     totalMeters,
     line: { type: "FeatureCollection" as const, features },

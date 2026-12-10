@@ -6,6 +6,19 @@ const position = z.tuple([
   z.number().min(-90).max(90),
 ]);
 const line = z.array(position).min(2);
+const stepInstructionSchema = z.object({
+  text: z.string().min(1),
+  type: z.string().optional(),
+  transition_instruction: z.string().optional(),
+  post_transition_instruction: z.string().optional(),
+});
+const stepSchema = z.object({
+  from_index: z.number().int().nonnegative(),
+  to_index: z.number().int().nonnegative(),
+  distance: z.number().nonnegative(),
+  time: z.number().nonnegative().optional(),
+  instruction: stepInstructionSchema.optional(),
+});
 const routeResponse = z.object({
   features: z.array(z.object({
     geometry: z.discriminatedUnion("type", [
@@ -14,17 +27,35 @@ const routeResponse = z.object({
     ]),
     properties: z.object({
       distance: z.number().nonnegative(),
-      legs: z.array(z.object({ distance: z.number().nonnegative() })),
+      time: z.number().nonnegative().optional(),
+      legs: z.array(z.object({
+        distance: z.number().nonnegative(),
+        time: z.number().nonnegative().optional(),
+        steps: z.array(stepSchema).optional(),
+      })),
     }),
   })),
 });
 
 export const roadRoutingConfigured = Boolean(env.VITE_GEOAPIFY_API_KEY);
 
+export interface RouteManeuverStep {
+  fromIndex: number;
+  toIndex: number;
+  distanceMeters: number;
+  durationSeconds: number;
+  instructionText: string;
+  maneuverType: string;
+  transitionInstruction?: string;
+  postTransitionInstruction?: string;
+}
+
 export interface RoadRoute {
   lines: [number, number][][];
   distanceMeters: number;
   legMeters: number[];
+  legSeconds?: number[];
+  legSteps?: RouteManeuverStep[][];
 }
 
 export async function fetchBusRoute(
@@ -39,6 +70,7 @@ export async function fetchBusRoute(
     waypoints,
     mode: "bus",
     intermediate_waypoint_mode: waypointMode,
+    details: "instruction_details",
     format: "geojson",
     units: "metric",
     apiKey,
@@ -78,9 +110,32 @@ export async function fetchBusRoute(
     throw new Error("The routing service did not return a road shape for every leg.");
   }
 
+  const rawLegs = feature.properties.legs;
+  const hasLegSeconds = rawLegs.every((leg) => typeof leg.time === "number");
+  const legSeconds = hasLegSeconds ? rawLegs.map((leg) => leg.time ?? 0) : undefined;
+  const hasLegSteps = rawLegs.some((leg) => Array.isArray(leg.steps) && leg.steps.length > 0);
+  const legSteps: RouteManeuverStep[][] | undefined = hasLegSteps
+    ? rawLegs.map((leg) =>
+      (leg.steps ?? []).flatMap((step) => {
+        if (!step.instruction?.text) return [];
+        return [{
+          fromIndex: step.from_index,
+          toIndex: step.to_index,
+          distanceMeters: step.distance,
+          durationSeconds: step.time ?? 0,
+          instructionText: step.instruction.text,
+          maneuverType: step.instruction.type ?? "Straight",
+          transitionInstruction: step.instruction.transition_instruction,
+          postTransitionInstruction: step.instruction.post_transition_instruction,
+        }];
+      }))
+    : undefined;
+
   return {
     lines,
     legMeters,
     distanceMeters: feature.properties.distance,
+    ...(legSeconds ? { legSeconds } : {}),
+    ...(legSteps ? { legSteps } : {}),
   };
 }

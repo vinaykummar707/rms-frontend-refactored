@@ -36,6 +36,7 @@ import {
   Clock,
   Film,
   Gauge,
+  LocateFixed,
   MapPin,
   Maximize2,
   Minimize2,
@@ -46,6 +47,7 @@ import {
   RotateCcw,
   Route as RouteIcon,
   Save,
+  Signpost,
   SkipBack,
   SkipForward,
   Trash2,
@@ -161,6 +163,16 @@ export function BusKioskPage() {
   const dbStageAudios = (stageAudiosRes?.data as IStageAudio[]) || [];
 
   const [fallbackLegKm, setFallbackLegKm] = useState<number>(2.5);
+  const [roadLegsByRoute, setRoadLegsByRoute] = useState<{
+    routeId: string;
+    legMeters: Array<number | null>;
+  } | null>(null);
+  const [mapNavEnabled, setMapNavEnabled] = useState(true);
+  const [mapTurnHud, setMapTurnHud] = useState(false);
+  const [map3D, setMap3D] = useState(true);
+  const [mapFollowBus, setMapFollowBus] = useState(true);
+  const [mapVoiceEnabled, setMapVoiceEnabled] = useState(false);
+  const [mapFitRequestKey, setMapFitRequestKey] = useState(0);
   const [stagePin, setStagePin] = useState<KioskStagePin>("auto");
   const [autoStage, setAutoStage] = useState<KioskCenterStage>("ad");
   const [stageIntervalSec, setStageIntervalSec] = useState<number>(8);
@@ -216,6 +228,10 @@ export function BusKioskPage() {
     );
   }, [selectedRoute, directoryStops, fallbackLegKm]);
 
+  const activeRoadLegMeters = parsedRoute && roadLegsByRoute?.routeId === parsedRoute.routeId
+    ? roadLegsByRoute.legMeters
+    : undefined;
+
   const {
     state: sim,
     configuredSpeedKmh,
@@ -231,6 +247,7 @@ export function BusKioskPage() {
     routeStageAudios,
     dbStageAudios,
     language: "en",
+    roadLegMeters: activeRoadLegMeters,
   });
 
   // Load saved MP4 ads from Supabase when route changes
@@ -400,9 +417,27 @@ export function BusKioskPage() {
     [routes]
   );
 
+  const mapNavigationControls = useMemo(
+    () => ({
+      navEnabled: mapNavEnabled,
+      showTurnHud: mapTurnHud,
+      is3D: map3D,
+      followBus: mapFollowBus,
+      onFollowBusChange: setMapFollowBus,
+      voiceEnabled: mapVoiceEnabled,
+      fitRequestKey: mapFitRequestKey,
+    }),
+    [map3D, mapFitRequestKey, mapFollowBus, mapNavEnabled, mapTurnHud, mapVoiceEnabled],
+  );
+
+  const canSpeakTurns = typeof window !== "undefined" && "speechSynthesis" in window;
+
   const speedPercent = Math.min(100, Math.round((sim.speedKmh / 100) * 100));
+  const displayTotalKm = parsedRoute
+    ? (sim.totalDistanceKm || parsedRoute.totalDistanceKm)
+    : 0;
   const coveredKm = parsedRoute
-    ? Math.max(0, Math.round((parsedRoute.totalDistanceKm - sim.totalRemainingKm) * 10) / 10)
+    ? Math.max(0, Math.round((displayTotalKm - sim.totalRemainingKm) * 10) / 10)
     : 0;
 
   return (
@@ -707,6 +742,105 @@ export function BusKioskPage() {
               )}
             </div>
           </div>
+
+          {parsedRoute && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-muted-foreground uppercase tracking-wider">
+                  Map Controls
+                </span>
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  {parsedRoute.hasCoordinates
+                    ? `${displayTotalKm.toFixed(1)} km`
+                    : "Schematic view"}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={mapNavEnabled ? "default" : "outline"}
+                  aria-pressed={mapNavEnabled}
+                  disabled={!parsedRoute.hasCoordinates}
+                  onClick={() => setMapNavEnabled((prev) => !prev)}
+                >
+                  <Navigation className="size-3.5" data-icon="inline-start" />
+                  <span>Turn-by-Turn</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={mapTurnHud ? "default" : "outline"}
+                  aria-pressed={mapTurnHud}
+                  disabled={!parsedRoute.hasCoordinates}
+                  onClick={() => {
+                    if (!mapTurnHud && !mapNavEnabled) setMapNavEnabled(true);
+                    setMapTurnHud((prev) => !prev);
+                  }}
+                >
+                  <Signpost className="size-3.5" data-icon="inline-start" />
+                  <span>Turn HUD</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={map3D ? "secondary" : "outline"}
+                  aria-pressed={map3D}
+                  disabled={!parsedRoute.hasCoordinates || !mapNavEnabled}
+                  onClick={() => setMap3D((prev) => !prev)}
+                >
+                  {map3D ? "3D View" : "2D View"}
+                </Button>
+
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={mapFollowBus ? "soft" : "outline"}
+                  aria-pressed={mapFollowBus}
+                  disabled={!parsedRoute.hasCoordinates}
+                  onClick={() => setMapFollowBus((prev) => !prev)}
+                >
+                  <LocateFixed className="size-3.5" data-icon="inline-start" />
+                  <span>{mapFollowBus ? "Following Bus" : "Re-center Bus"}</span>
+                </Button>
+
+                {canSpeakTurns && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={mapVoiceEnabled ? "soft" : "outline"}
+                    aria-pressed={mapVoiceEnabled}
+                    disabled={!parsedRoute.hasCoordinates || !mapNavEnabled}
+                    onClick={() => setMapVoiceEnabled((prev) => !prev)}
+                  >
+                    {mapVoiceEnabled ? (
+                      <Volume2 className="size-3.5" data-icon="inline-start" />
+                    ) : (
+                      <VolumeX className="size-3.5" data-icon="inline-start" />
+                    )}
+                    <span>Turn Voice</span>
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={!parsedRoute.hasCoordinates}
+                  onClick={() => {
+                    setMapFollowBus(false);
+                    setMapFitRequestKey((k) => k + 1);
+                  }}
+                >
+                  <Maximize2 className="size-3.5" data-icon="inline-start" />
+                  <span>Fit Route</span>
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -793,7 +927,7 @@ export function BusKioskPage() {
                 <div className="text-3xl sm:text-4xl font-black font-mono tabular-nums text-foreground">
                   {coveredKm.toFixed(1)}
                   <span className="text-muted-foreground mx-1">/</span>
-                  {parsedRoute.totalDistanceKm.toFixed(1)}
+                  {displayTotalKm.toFixed(1)}
                   <span className="text-sm font-extrabold text-muted-foreground ml-1">KM</span>
                 </div>
                 <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mt-1">
@@ -871,6 +1005,14 @@ export function BusKioskPage() {
                 stopStatuses={sim.stopStatuses}
                 currentStopIndex={sim.isFinished ? parsedRoute.stops.length - 1 : sim.currentSegmentIndex}
                 segmentProgress={sim.isFinished ? 0 : sim.segmentProgress}
+                speedKmh={sim.speedKmh}
+                isPlaying={sim.isPlaying}
+                isFinished={sim.isFinished}
+                suppressVoice={sim.isPasSpeaking || sim.pasMuted}
+                navigationControls={mapNavigationControls}
+                onRoadLegsResolved={(legMeters) =>
+                  setRoadLegsByRoute({ routeId: parsedRoute.routeId, legMeters })
+                }
               />
             )}
 

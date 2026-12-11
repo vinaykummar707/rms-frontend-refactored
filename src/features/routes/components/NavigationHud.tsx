@@ -108,7 +108,7 @@ export function NavigationHud({
     <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-3">
       {/* TOP BAR: Google Maps–style Maneuver Banner */}
       {showTurnBanner ? (
-        <div className="flex flex-col items-start gap-1.5 sm:max-w-md">
+        <div className="flex max-w-[calc(100%-3.25rem)] flex-col items-start gap-1.5 sm:max-w-[min(28rem,calc(100%-3.25rem))]">
           <div
             role="status"
             aria-live="polite"

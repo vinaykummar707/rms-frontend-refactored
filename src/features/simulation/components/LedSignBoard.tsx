@@ -47,7 +47,11 @@ interface LEDBitmapSimulatorProps {
   horizontalSpacing?: number;
   verticalSpacing?: number;
   stopScroll?: boolean;
+  speedScale?: number;
+  bitmapTimeoutMs?: number;
   onBitmapTextChange?: (bitmapText: string) => void;
+  onVisualComplete?: () => void;
+  onVisualUnavailable?: () => void;
   isRouteNumber?: boolean;
   ledColor?: string;
 }
@@ -60,7 +64,11 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
   horizontalSpacing: _horizontalSpacing = 9,
   verticalSpacing: _verticalSpacing = 9,
   stopScroll,
+  speedScale = 1,
+  bitmapTimeoutMs,
   onBitmapTextChange,
+  onVisualComplete,
+  onVisualUnavailable,
   isRouteNumber = false,
   ledColor = "#ffbf00",
 }) => {
@@ -75,6 +83,7 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
   };
 
   const [bitmapText, setBitmapText] = useState(safeText?.bitmap || "");
+  const [fetchFailed, setFetchFailed] = useState(false);
 
   const getApiUrl = () =>
     buildBitmapApiUrl(buildZoneBitmapParams(safeText, { rows, fontFamily, isRouteNumber }));
@@ -96,6 +105,7 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
 
   useEffect(() => {
     const controller = new AbortController();
+    setFetchFailed(false);
 
     if (storedBitmap) {
       bitmapMemoryCache.set(apiUrl, storedBitmap);
@@ -110,24 +120,31 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
 
     const fetchBitmap = async () => {
       try {
-        const response = await axios.get(apiUrl, { signal: controller.signal });
+        const response = await axios.get(apiUrl, {
+          signal: controller.signal,
+          ...(bitmapTimeoutMs ? { timeout: bitmapTimeoutMs } : {}),
+        });
         if (response.data) {
           bitmapMemoryCache.set(apiUrl, response.data);
           if (response.data !== currentBitmapText) {
             setBitmapText(response.data);
           }
+        } else {
+          setFetchFailed(true);
         }
       } catch (error: any) {
         if (axios.isCancel(error) || error?.name === "CanceledError" || error?.name === "AbortError") {
           return;
         }
+        setFetchFailed(true);
       }
     };
 
     if (!isBlankText && !storedBitmap && !bitmapMemoryCache.has(apiUrl)) {
+      const delay = bitmapTimeoutMs ? 0 : 50;
       const timer = setTimeout(() => {
         fetchBitmap();
-      }, 50);
+      }, delay);
       return () => {
         clearTimeout(timer);
         controller.abort();
@@ -139,6 +156,7 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
     };
   }, [
     apiUrl,
+    bitmapTimeoutMs,
     safeText?.bitmap,
     safeText?.scrollType,
     safeText?.position,
@@ -148,6 +166,14 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
     safeText?.fontHeight,
     stopScroll,
   ]);
+
+  const hasPixels = useMemo(() => pattern.some((line) => line.includes("#")), [pattern]);
+  useEffect(() => {
+    if (!onVisualUnavailable) return;
+    if (isBlankText || fetchFailed || (Boolean(currentBitmapText) && !hasPixels)) {
+      onVisualUnavailable();
+    }
+  }, [currentBitmapText, fetchFailed, hasPixels, isBlankText, onVisualUnavailable]);
 
   useEffect(() => {
     if (!onBitmapTextChange) return;
@@ -170,6 +196,8 @@ export const LEDBitmapSimulator: React.FC<LEDBitmapSimulatorProps> = ({
         scrollSpeed={parseInt(String(safeText.scrollSpeed || 1), 10)}
         alignment={convertPositionToAlignment(safeText.position)}
         paused={stopScroll}
+        speedScale={speedScale}
+        onCycleComplete={onVisualComplete}
         onColor={ledColor}
       />
     </div>

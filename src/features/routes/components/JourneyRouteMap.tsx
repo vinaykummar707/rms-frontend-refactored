@@ -13,9 +13,11 @@ import { cn } from "cn";
 import { buildJourneyGeometry, getLegGuidePosition, measureJourneyLeg, positionAlongJourneyLeg } from "../utils/journeyGeometry";
 import { getJourneyLegKeys, type JourneyPathEdits } from "../utils/journeyPathEdits";
 import { computeNavigationSnapshot, smoothBearingDegrees } from "../utils/turnByTurnNavigation";
+import type { JourneyAnnouncementMarkerGroup } from "../utils/announcementMapMarkers";
 import { useJourneyRoadRoute } from "../utils/useJourneyRoadRoute";
 import { usePreviewNavigationSimulation } from "../utils/usePreviewNavigationSimulation";
 import type { JourneyStop } from "../utils/journeyStops";
+import { AnnouncementMarkerButton, AnnouncementMarkerCard } from "./AnnouncementMarkerOverlay";
 import { ManeuverIcon, NavigationHud } from "./NavigationHud";
 
 export interface ExternalMapNavigationControls {
@@ -26,6 +28,7 @@ export interface ExternalMapNavigationControls {
   onFollowBusChange: (follow: boolean) => void;
   voiceEnabled: boolean;
   fitRequestKey: number;
+  zoomRequest?: { delta: number };
 }
 
 export interface JourneyRouteMapProps {
@@ -37,8 +40,12 @@ export interface JourneyRouteMapProps {
   pathEdits?: JourneyPathEdits;
   onPathEdit?: (legKey: string, point: Coordinates | null) => void;
   onRoadLegsResolved?: (legMeters: Array<number | null>) => void;
+  resolvedRoadRoute?: ReturnType<typeof useJourneyRoadRoute>;
   headless?: boolean;
   navigationControls?: ExternalMapNavigationControls;
+  announcementMarkers?: JourneyAnnouncementMarkerGroup[];
+  showAnnouncementMarkers?: boolean;
+  bottomLeftOverlay?: ReactNode;
   liveBus?: {
     currentStopIndex: number;
     segmentProgress: number;
@@ -104,8 +111,12 @@ export function JourneyRouteMap({
   pathEdits = NO_PATH_EDITS,
   onPathEdit,
   onRoadLegsResolved,
+  resolvedRoadRoute,
   headless = false,
   navigationControls,
+  announcementMarkers,
+  showAnnouncementMarkers = true,
+  bottomLeftOverlay,
   liveBus,
 }: JourneyRouteMapProps) {
   const mapRef = useRef<MapRef>(null);
@@ -114,7 +125,9 @@ export function JourneyRouteMap({
   const prevNavEnabledRef = useRef<boolean>(false);
   const prevFollowBusRef = useRef<boolean>(true);
   const lastFitKeyRef = useRef<number>(navigationControls?.fitRequestKey ?? 0);
+  const lastZoomRequestRef = useRef(navigationControls?.zoomRequest);
   const spokenKeysRef = useRef<Set<string>>(new Set());
+  const activeVoiceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [tileError, setTileError] = useState(false);
   const [focusedStop, setFocusedStop] = useState<LngLat | null>(null);
@@ -124,10 +137,12 @@ export function JourneyRouteMap({
   const [localIs3D, setLocalIs3D] = useState(true);
   const [localVoiceEnabled, setLocalVoiceEnabled] = useState(false);
   const [selectedLeg, setSelectedLeg] = useState<{ key: string; anchor?: LngLat } | null>(null);
+  const [selectedAnnouncementKey, setSelectedAnnouncementKey] = useState<string | null>(null);
 
   const navMode = navigationControls ? navigationControls.navEnabled : localNavMode;
   const showTurnHud = navigationControls ? navigationControls.showTurnHud : true;
   const is3D = navigationControls ? navigationControls.is3D : localIs3D;
+  const prevIs3DRef = useRef<boolean>(is3D);
   const followBus = navigationControls ? navigationControls.followBus : localFollowBus;
   const voiceEnabled = navigationControls ? navigationControls.voiceEnabled : localVoiceEnabled;
   const setFollowBus = useCallback(
@@ -149,8 +164,9 @@ export function JourneyRouteMap({
     });
     return points;
   }, [legKeys, pathEdits]);
+  const localRoadRoute = useJourneyRoadRoute(geometry, status === "ready" && !resolvedRoadRoute, guidePoints);
   const { bounds, legs, legSeconds, legSteps, legLines, line, totalMeters, isRouting, error, retry } =
-    useJourneyRoadRoute(geometry, status === "ready", guidePoints);
+    resolvedRoadRoute ?? localRoadRoute;
 
   useEffect(() => {
     onRoadLegsResolved?.(legs);
@@ -313,15 +329,46 @@ export function JourneyRouteMap({
     fitRoute(true);
   }, [fitRoute, navigationControls?.fitRequestKey, status]);
 
+  const zoomRequest = navigationControls?.zoomRequest;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready" || !zoomRequest || lastZoomRequestRef.current === zoomRequest) return;
+    lastZoomRequestRef.current = zoomRequest;
+    map.easeTo({ zoom: map.getZoom() + zoomRequest.delta, duration: 200 });
+  }, [status, zoomRequest]);
+
+  useEffect(() => {
+    if (prevIs3DRef.current === is3D) return;
+    prevIs3DRef.current = is3D;
+    if (!navigationControls || status !== "ready") return;
+    if (!navMode || !followBus) {
+      mapRef.current?.easeTo({ pitch: is3D ? 50 : 0, duration: 300 });
+    }
+  }, [followBus, is3D, navMode, navigationControls, status]);
+
+  const selectedAnnouncementGroup = showAnnouncementMarkers
+    ? announcementMarkers?.find((group) => group.key === selectedAnnouncementKey) ?? null
+    : null;
+
+  useEffect(() => {
+    if (!selectedAnnouncementGroup) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedAnnouncementKey(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedAnnouncementGroup]);
+
   useEffect(() => {
     const isMoving = Boolean(activeNavState?.isPlaying) && !activeNavState?.isFinished;
     const suppressVoice = Boolean(activeNavState?.suppressVoice);
     const voiceCue = navSnapshot?.voiceCue;
+    if ((!voiceEnabled || suppressVoice) && activeVoiceRef.current && "speechSynthesis" in window) {
+      activeVoiceRef.current = null;
+      window.speechSynthesis.cancel();
+    }
     if (!voiceEnabled) {
       spokenKeysRef.current.clear();
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
       return;
     }
     if (suppressVoice || !isMoving || !voiceCue || !navMode) return;
@@ -329,9 +376,15 @@ export function JourneyRouteMap({
     if (spokenKeysRef.current.has(voiceCue.key)) return;
 
     spokenKeysRef.current.add(voiceCue.key);
-    window.speechSynthesis.cancel();
+    if (activeVoiceRef.current) window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(voiceCue.text);
     utterance.rate = 1.02;
+    activeVoiceRef.current = utterance;
+    const clear = () => {
+      if (activeVoiceRef.current === utterance) activeVoiceRef.current = null;
+    };
+    utterance.onend = clear;
+    utterance.onerror = clear;
     window.speechSynthesis.speak(utterance);
   }, [
     activeNavState?.isFinished,
@@ -344,7 +397,7 @@ export function JourneyRouteMap({
 
   useEffect(() => {
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (activeVoiceRef.current && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
@@ -385,7 +438,7 @@ export function JourneyRouteMap({
         pitch: is3D ? 55 : 0,
         zoom: Math.max(16.8, map.getZoom()),
         duration: enteredNow ? 550 : 180,
-        easing: enteredNow ? undefined : (t) => t,
+        ...(!enteredNow && { easing: (t: number) => t }),
       });
       return;
     }
@@ -445,14 +498,15 @@ export function JourneyRouteMap({
         ref={mapRef}
         initialViewState={{ latitude: firstPoint.lat, longitude: firstPoint.lng, zoom: 15 }}
         style={{ width: "100%", height: "100%" }}
-        dragRotate={navMode}
-        touchPitch={navMode}
+        dragRotate={navMode || (Boolean(navigationControls) && is3D)}
+        touchPitch={navMode || (Boolean(navigationControls) && is3D)}
         cooperativeGestures={!navMode && !headless}
         interactiveLayerIds={editing && routeColor && line.features.length > 0 ? ROUTE_LAYERS : undefined}
         onDragStart={() => {
           if (navMode) setFollowBus(false);
         }}
         onClick={(event) => {
+          setSelectedAnnouncementKey(null);
           if (!editing) return;
           const index: unknown = event.features?.[0]?.properties.legIndex;
           if (typeof index === "number") selectLeg(index, event.lngLat);
@@ -523,7 +577,7 @@ export function JourneyRouteMap({
           </Source>
         )}
         {points.map((point, index) => point && (
-          <Marker key={index} latitude={point.lat} longitude={point.lng}>
+          <Marker key={index} latitude={point.lat} longitude={point.lng} style={{ zIndex: 2 }}>
             <Button
               type="button"
               size="icon-xs"
@@ -539,6 +593,26 @@ export function JourneyRouteMap({
             </Button>
           </Marker>
         ))}
+        {showAnnouncementMarkers && announcementMarkers?.map((group) => {
+          const isSelected = selectedAnnouncementGroup?.key === group.key;
+          const isPlaying = group.items.some((item) => item.status === "playing");
+          return (
+            <Marker
+              key={group.key}
+              longitude={group.lng}
+              latitude={group.lat}
+              anchor={group.atStopPin ? "top" : "center"}
+              offset={group.atStopPin ? [0, 14] : undefined}
+              style={{ zIndex: isSelected ? 20 : isPlaying ? 10 : 1 }}
+            >
+              <AnnouncementMarkerButton
+                group={group}
+                selected={isSelected}
+                onSelect={() => setSelectedAnnouncementKey((prev) => (prev === group.key ? null : group.key))}
+              />
+            </Marker>
+          );
+        })}
         {navMode && navSnapshot && navSnapshot.primaryManeuver.maneuverKind !== "depart" && (
           <Marker
             longitude={navSnapshot.primaryManeuver.coordinate[0]}
@@ -617,6 +691,17 @@ export function JourneyRouteMap({
         <div role="status" className="absolute inset-0 grid place-items-center">
           <Skeleton className="absolute inset-0 rounded-none" />
           <span className="relative text-sm text-muted-foreground">Loading route map…</span>
+        </div>
+      )}
+      {(selectedAnnouncementGroup || bottomLeftOverlay) && status === "ready" && (
+        <div className="pointer-events-none absolute bottom-7 left-2.5 z-20 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2">
+          {selectedAnnouncementGroup && (
+            <AnnouncementMarkerCard
+              group={selectedAnnouncementGroup}
+              onClose={() => setSelectedAnnouncementKey(null)}
+            />
+          )}
+          {bottomLeftOverlay}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   sanitizeSimulation,
+  sanitizeRouteBoards,
   joinSourceDestination,
   getRoutePresetZoneText,
   syncSlidesWithRouteFields,
@@ -158,5 +159,36 @@ describe("Simulation Utilities & Route Config Mapper", () => {
     expect(dbPayload.route_number).toBe("401-K");
     expect(dbPayload.depot_id).toBe("depot-1");
     expect(dbPayload.created_by).toBe("user-1");
+  });
+
+  it("preserves chainAfterStopStage only on internal slogan/special message slides", () => {
+    const slogan: Simulation = {
+      ...sampleSlide,
+      type: "slogan",
+      format: "single",
+      chainAfterStopStage: "arriving",
+    };
+    const specialMsg: Simulation = {
+      ...sampleSlide,
+      type: "special message",
+      format: "single",
+      chainAfterStopStage: "next",
+    };
+    const routeSlide: Simulation = {
+      ...sampleSlide,
+      type: "route",
+      chainAfterStopStage: "current",
+    };
+
+    const sanitized = sanitizeRouteBoards({
+      is_split_route: false,
+      front: [slogan],
+      internal: [routeSlide, slogan, specialMsg],
+    });
+
+    expect(sanitized.front[0].chainAfterStopStage).toBeUndefined();
+    expect(sanitized.internal[0].chainAfterStopStage).toBeUndefined();
+    expect(sanitized.internal[1].chainAfterStopStage).toBe("arriving");
+    expect(sanitized.internal[2].chainAfterStopStage).toBe("next");
   });
 });

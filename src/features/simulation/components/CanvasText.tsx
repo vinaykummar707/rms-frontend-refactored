@@ -15,6 +15,8 @@ interface LEDMatrixProps {
   scrollSpeed?: number;
   alignment?: Alignment;
   paused?: boolean;
+  speedScale?: number;
+  onCycleComplete?: () => void;
 }
 
 const LEDMatrix: React.FC<LEDMatrixProps> = ({
@@ -29,11 +31,17 @@ const LEDMatrix: React.FC<LEDMatrixProps> = ({
   scrollSpeed = 10,
   alignment = "start",
   paused = false,
+  speedScale = 1,
+  onCycleComplete,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [interactiveMatrix, setInteractiveMatrix] = useState<boolean[][] | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const currentScrollPositionRef = useRef(0); // Renamed for clarity
+  const cycleElapsedRef = useRef(0);
+  const cycleCompletedRef = useRef(false);
+  const onCycleCompleteRef = useRef(onCycleComplete);
+  onCycleCompleteRef.current = onCycleComplete;
 
   // Derive matrix synchronously on render to prevent blank/lagging frame flashes
   const baseMatrix = useMemo(() => {
@@ -52,6 +60,11 @@ const LEDMatrix: React.FC<LEDMatrixProps> = ({
     setInteractiveMatrix(null);
     currentScrollPositionRef.current = 0;
   }, [baseMatrix]);
+
+  useEffect(() => {
+    cycleElapsedRef.current = 0;
+    cycleCompletedRef.current = false;
+  }, [baseMatrix, marqueeDirection, columns, rows, alignment]);
 
   const matrix = interactiveMatrix || baseMatrix;
 
@@ -226,32 +239,46 @@ const LEDMatrix: React.FC<LEDMatrixProps> = ({
 
     // Time-based so the speed is identical on 60Hz/120Hz screens; 1 = fastest, 10 = slowest.
     const clampedSpeed = Math.min(Math.max(scrollSpeed || 4, 1), 10);
-    const pixelsPerSecond = (4 * (11 - clampedSpeed) + 4) * totalDotSize;
+    const effectiveScale = Math.min(4, Math.max(1, speedScale));
+    const pixelsPerSecond = (4 * (11 - clampedSpeed) + 4) * totalDotSize * effectiveScale;
+    const hasOnPixels = matrix.some((row) => row.some(Boolean));
+    const targetCycleMs = marqueeDirection === "none"
+      ? 2500 / effectiveScale
+      : Math.min(5500 / effectiveScale, Math.max(2200 / effectiveScale, (patternPixelWidth / pixelsPerSecond) * 1000));
     let lastTime: number | null = null;
 
     const animate = (now?: number) => {
-      if (!paused && marqueeDirection !== "none") {
+      if (!paused && (marqueeDirection !== "none" || (hasOnPixels && onCycleCompleteRef.current && !cycleCompletedRef.current))) {
         const timestamp = now ?? performance.now();
         // Cap the step so returning to a background tab doesn't jump the text.
-        const elapsed = lastTime === null ? 0 : Math.min(timestamp - lastTime, 50);
+        const elapsed = lastTime === null ? 0 : Math.min(timestamp - lastTime, 250);
         lastTime = timestamp;
-        const step = (pixelsPerSecond * elapsed) / 1000;
-        const scrollLoopLength = patternPixelWidth + canvasWidth; // Total distance for one full loop
+        cycleElapsedRef.current += elapsed;
+        if (marqueeDirection !== "none") {
+          const step = (pixelsPerSecond * elapsed) / 1000;
+          const scrollLoopLength = patternPixelWidth + canvasWidth; // Total distance for one full loop
 
-        if (marqueeDirection === "ltr") {
-          currentScrollPositionRef.current += step;
-          if (currentScrollPositionRef.current >= scrollLoopLength) {
-            currentScrollPositionRef.current -= scrollLoopLength;
-          }
-        } else {
-          // RTL
-          currentScrollPositionRef.current -= step;
-          if (currentScrollPositionRef.current <= -scrollLoopLength) {
-            currentScrollPositionRef.current += scrollLoopLength;
+          if (marqueeDirection === "ltr") {
+            currentScrollPositionRef.current += step;
+            if (currentScrollPositionRef.current >= scrollLoopLength) {
+              currentScrollPositionRef.current -= scrollLoopLength;
+            }
+          } else {
+            // RTL
+            currentScrollPositionRef.current -= step;
+            if (currentScrollPositionRef.current <= -scrollLoopLength) {
+              currentScrollPositionRef.current += scrollLoopLength;
+            }
           }
         }
         drawMatrix(currentScrollPositionRef.current);
-        animationFrameRef.current = requestAnimationFrame(animate);
+        if (hasOnPixels && onCycleCompleteRef.current && !cycleCompletedRef.current && cycleElapsedRef.current >= targetCycleMs) {
+          cycleCompletedRef.current = true;
+          onCycleCompleteRef.current();
+        }
+        if (marqueeDirection !== "none" || (hasOnPixels && onCycleCompleteRef.current && !cycleCompletedRef.current)) {
+          animationFrameRef.current = requestAnimationFrame(animate);
+        }
       } else {
         drawMatrix(currentScrollPositionRef.current); // Draw static position once without scheduling rAF
       }
@@ -274,6 +301,7 @@ const LEDMatrix: React.FC<LEDMatrixProps> = ({
     offColor,
     marqueeDirection,
     scrollSpeed,
+    speedScale,
     alignment,
     columns,
     rows,

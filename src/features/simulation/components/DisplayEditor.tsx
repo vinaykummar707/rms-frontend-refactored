@@ -13,9 +13,13 @@ import { useFontFileByLanguage } from "@/shared/utils/getFontFileByLanguage";
 interface DisplayEditorProps {
   listIndex: number;
   stopScroll?: boolean;
+  speedScale?: number;
+  bitmapTimeoutMs?: number;
   ledColor?: string;
   simulation?: Simulation | null;
   onBitmapChange?: (bitmap: string) => void;
+  onVisualComplete?: () => void;
+  onVisualUnavailable?: () => void;
 }
 
 /**
@@ -23,7 +27,8 @@ interface DisplayEditorProps {
  */
 const LEDWrapper = React.memo(({
   fieldKey, rows, cols, textConfig, isRouteNumber = false,
-  fontFamily, stopScroll, basePath, setValue, ledColor, onBitmapChange
+  fontFamily, stopScroll, speedScale, bitmapTimeoutMs, basePath, setValue, ledColor, onBitmapChange,
+  onVisualComplete, onVisualUnavailable,
 }: any) => {
   const fieldPath = `${basePath}.texts.${fieldKey}`;
   const currentBitmap = textConfig?.bitmap || "";
@@ -46,12 +51,16 @@ const LEDWrapper = React.memo(({
     <LEDBitmapSimulator
       key={fieldPath}
       stopScroll={stopScroll}
+      speedScale={speedScale}
+      bitmapTimeoutMs={bitmapTimeoutMs}
       rows={rows}
       cols={cols}
       text={textConfig}
       isRouteNumber={isRouteNumber}
       fontFamily={fontFamily}
       onBitmapTextChange={handleBitmapChange}
+      onVisualComplete={onVisualComplete}
+      onVisualUnavailable={onVisualUnavailable}
       ledColor={ledColor}
     />
   );
@@ -62,9 +71,13 @@ LEDWrapper.displayName = "LEDWrapper";
 export function DisplayEditor({
   listIndex,
   stopScroll,
+  speedScale,
+  bitmapTimeoutMs,
   ledColor,
   simulation,
   onBitmapChange,
+  onVisualComplete,
+  onVisualUnavailable,
 }: DisplayEditorProps) {
   const { selectedTab } = useTabsStore();
   const { watch, setValue } = useFormContext<DisplayConfigPostRequest>();
@@ -94,6 +107,8 @@ export function DisplayEditor({
 
   const commonProps = {
     stopScroll: isScrollStopped,
+    speedScale,
+    bitmapTimeoutMs,
     basePath,
     setValue,
     ledColor,
@@ -170,6 +185,8 @@ export function DisplayEditor({
             textConfig={zoneConfig("text")}
             fontFamily={getFontFor("text")}
             stopScroll={stopScroll}
+            onVisualComplete={onVisualComplete}
+            onVisualUnavailable={onVisualUnavailable}
           />
         ) : (
           <div className="flex flex-col">
@@ -183,6 +200,8 @@ export function DisplayEditor({
                 textConfig={zoneConfig(key)}
                 fontFamily={getFontFor(key)}
                 stopScroll={stopScroll}
+                onVisualComplete={key === "upperHalfText" ? onVisualComplete : undefined}
+                onVisualUnavailable={key === "upperHalfText" ? onVisualUnavailable : undefined}
               />
             ))}
           </div>
@@ -207,6 +226,8 @@ export function DisplayEditor({
           textConfig={zoneConfig("text")}
           fontFamily={getFontFor("text")}
           stopScroll={stopScroll}
+          onVisualComplete={onVisualComplete}
+          onVisualUnavailable={onVisualUnavailable}
         />
       ) : (
         renderMultiLayout()

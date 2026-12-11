@@ -56,6 +56,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { buildKioskRoute } from "@/features/busKiosk/utils/kioskRouteBuilder";
+import { normalizePasAnnouncementDistances } from "@/features/routes/utils/pasAnnouncementDistances";
 import { useKioskSimulation } from "@/features/busKiosk/hooks/useKioskSimulation";
 import { KioskRouteMap } from "@/features/busKiosk/components/KioskRouteMap";
 import {
@@ -248,6 +249,7 @@ export function BusKioskPage() {
     dbStageAudios,
     language: "en",
     roadLegMeters: activeRoadLegMeters,
+    announcementDistances: normalizePasAnnouncementDistances(selectedRoute?.announcement_distances),
   });
 
   // Load saved MP4 ads from Supabase when route changes

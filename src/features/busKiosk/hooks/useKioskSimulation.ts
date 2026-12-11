@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_PAS_ANNOUNCEMENT_DISTANCES,
+  resolvePasBucketForLegMeters,
+  type PasAnnouncementDistancesConfig,
+} from "@/features/routes/utils/pasAnnouncementDistances";
 import type { IRouteStageAudioRecord } from "@/shared/types/routeConfigV2";
 import type { IStageAudio } from "@/shared/types/stageAudio";
 import type {
@@ -18,6 +23,7 @@ export interface UseKioskSimulationOptions {
   dbStageAudios?: IStageAudio[];
   language?: string;
   roadLegMeters?: Array<number | null>;
+  announcementDistances?: PasAnnouncementDistancesConfig;
 }
 
 export interface KioskSimulationState {
@@ -47,9 +53,16 @@ export function computeKioskStopStatuses(params: {
   isAtStop: boolean;
   isFinished: boolean;
   kmToNextStop: number;
+  arrivingThresholdKm?: number;
 }): KioskStopStatus[] {
-  const { stopsCount, currentSegmentIndex, isAtStop, isFinished, kmToNextStop } =
-    params;
+  const {
+    stopsCount,
+    currentSegmentIndex,
+    isAtStop,
+    isFinished,
+    kmToNextStop,
+    arrivingThresholdKm = 0.35,
+  } = params;
   if (stopsCount === 0) return [];
 
   return Array.from({ length: stopsCount }, (_, idx) => {
@@ -64,7 +77,7 @@ export function computeKioskStopStatuses(params: {
     }
     if (idx <= currentSegmentIndex) return "passed";
     if (idx === currentSegmentIndex + 1) {
-      return kmToNextStop <= 0.35 ? "arriving" : "next";
+      return kmToNextStop <= arrivingThresholdKm ? "arriving" : "next";
     }
     return "upcoming";
   });
@@ -76,6 +89,7 @@ export function useKioskSimulation({
   dbStageAudios = [],
   language = "en",
   roadLegMeters,
+  announcementDistances = DEFAULT_PAS_ANNOUNCEMENT_DISTANCES,
 }: UseKioskSimulationOptions) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedKmh, setSpeedKmh] = useState(45);
@@ -227,7 +241,11 @@ export function useKioskSimulation({
           dwellTimerRef.current = 0;
           setIsAtStop(false);
           const upcoming = stops[currentSegmentIndex + 1];
-          triggerPasAnnouncement("next", upcoming);
+          const upcomingMeters = Math.max(200, (upcoming?.segmentDistanceKm || 2.5) * 1000);
+          const legBucket = resolvePasBucketForLegMeters(announcementDistances, upcomingMeters);
+          if (legBucket.next_m <= 0 && upcomingMeters > legBucket.arriving_m) {
+            triggerPasAnnouncement("next", upcoming);
+          }
         }
         return;
       }
@@ -236,15 +254,37 @@ export function useKioskSimulation({
 
       const nextStopObj = stops[currentSegmentIndex + 1];
       const segKm = Math.max(0.2, nextStopObj?.segmentDistanceKm || 2.5);
+      const legMeters = segKm * 1000;
+      const bucket = resolvePasBucketForLegMeters(announcementDistances, legMeters);
+      const afterNextObj = stops[currentSegmentIndex + 2];
+      const nextBucket = afterNextObj
+        ? resolvePasBucketForLegMeters(announcementDistances, Math.max(200, (afterNextObj.segmentDistanceKm || 2.5) * 1000))
+        : bucket;
+      const arrivingAtM = Math.max(0, legMeters - bucket.arriving_m);
+      const currentAtM = Math.max(arrivingAtM, legMeters - nextBucket.current_m);
+
       const kmMoved = (speedKmh / 3600) * (intervalMs / 1000) * timeScale;
       const progressDelta = kmMoved / segKm;
 
       setSegmentProgress((prev) => {
         const nextVal = prev + progressDelta;
-        const remainingKm = (1 - nextVal) * segKm;
+        const traveledMeters = nextVal * legMeters;
 
-        if (remainingKm <= 0.35 && nextVal < 1) {
+        if (
+          nextVal < 1 &&
+          traveledMeters >= bucket.next_m &&
+          bucket.next_m < Math.min(arrivingAtM, currentAtM) &&
+          traveledMeters < arrivingAtM
+        ) {
+          triggerPasAnnouncement("next", nextStopObj);
+        }
+
+        if (nextVal < 1 && traveledMeters >= arrivingAtM) {
           triggerPasAnnouncement("arriving", nextStopObj);
+        }
+
+        if (nextVal < 1 && nextBucket.current_m > 0 && traveledMeters >= currentAtM) {
+          triggerPasAnnouncement("current", nextStopObj);
         }
 
         if (nextVal >= 1) {
@@ -267,6 +307,7 @@ export function useKioskSimulation({
 
     return () => window.clearInterval(timer);
   }, [
+    announcementDistances,
     isPlaying,
     stops,
     isFinished,
@@ -329,12 +370,14 @@ export function useKioskSimulation({
     const routeProgressPercent =
       totalKm > 0 ? Math.min(100, Math.round((coveredKm / totalKm) * 100)) : 0;
 
+    const activeLegBucket = resolvePasBucketForLegMeters(announcementDistances, Math.max(200, segKm * 1000));
     const stopStatuses = computeKioskStopStatuses({
       stopsCount: stops.length,
       currentSegmentIndex,
       isAtStop,
       isFinished,
       kmToNextStop,
+      arrivingThresholdKm: activeLegBucket.arriving_m / 1000,
     });
 
     return {
@@ -370,6 +413,7 @@ export function useKioskSimulation({
     pasMuted,
     lastAnnouncementText,
     effectiveTotalDistanceKm,
+    announcementDistances,
   ]);
 
   return {

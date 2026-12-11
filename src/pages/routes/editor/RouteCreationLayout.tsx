@@ -109,6 +109,8 @@ import { MaterialSymbolPicker } from "@/components/common/MaterialSymbolPicker";
 import { JsonViewerDialog } from "@/components/common/JsonViewerDialog";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { JourneyFlow } from "./components/JourneyFlow";
+import { RouteLedBezel } from "./components/RouteLedBezel";
+import type { RouteSimulationSnapshot } from "./utils/routeSimulationMedia";
 import { InternalStopsTimeline } from "./components/InternalStopsTimeline";
 import { setJourneyPathPoint, type JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
@@ -200,6 +202,7 @@ import { getBitmapColumns } from "@/shared/utils/measurements";
 import { cn } from "cn";
 
 const HEIGHT_OPTIONS = DEFAULT_SIMULATION_HEIGHTS;
+const RouteSimulation = React.lazy(() => import("./components/RouteSimulation"));
 const WIDTH_OPTIONS = DEFAULT_SIMULATION_WIDTHS;
 
 // Zones rendered at half board height by DisplayEditor
@@ -247,6 +250,13 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
   { id: "announcements", label: "Slogans", icon: Mic },
   { id: "special_messages", label: "Special Messages", icon: MessageSquare },
 ];
+
+const CHAIN_STAGE_OPTIONS = [
+  { value: "none", label: "None (Rotation)" },
+  { value: "current", label: "Current stop" },
+  { value: "next", label: "Next stop" },
+  { value: "arriving", label: "Arriving stop" },
+] as const;
 
 const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
 
@@ -510,6 +520,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     // Local UI State
     const [isJourneyExpanded, setIsJourneyExpanded] = useState(false);
     const [journeyPathEdits, setJourneyPathEdits] = useState<JourneyPathEdits>({});
+    const [simulationSnapshot, setSimulationSnapshot] = useState<RouteSimulationSnapshot | null>(null);
+    const exitSimulation = useCallback(() => setSimulationSnapshot(null), []);
     const [hasBeenSaved, setHasBeenSaved] = useState(false);
     const submitLockRef = useRef(false);
     const [isPreparingSubmit, setIsPreparingSubmit] = useState(false);
@@ -1258,6 +1270,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     // Keyboard shortcut 'r' for return route toggle
     useEffect(() => {
+      if (simulationSnapshot) return;
       const handleKeyDown = (e: KeyboardEvent) => {
         const target = e.target as HTMLElement;
         if (
@@ -1273,7 +1286,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       };
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [isReturn]);
+    }, [isReturn, simulationSnapshot]);
 
     const handleReturnRoute = () => {
       const src = getValues("source");
@@ -2400,6 +2413,66 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
     const currentBoardItem = BOARD_ITEMS.find((b) => b.id === selectedTab) || BOARD_ITEMS[0];
 
+    function openSimulation() {
+      const draft = getValues();
+      stopChainedAudio();
+      setIsCycling(false);
+      const sourceName = (draft.source || "").trim();
+      const destinationName = (draft.destination || "").trim();
+      const resolveEndpointId = (name: string) => {
+        const norm = name.toLowerCase();
+        if (!norm) return undefined;
+        return (
+          stopsRecords.find((record) => (record.stopName || "").trim().toLowerCase() === norm)?.stopId ||
+          depotStops.find((stop) => (stop.name || "").trim().toLowerCase() === norm)?.id
+        );
+      };
+      setSimulationSnapshot(structuredClone({
+        routeNumber: draft.route_number,
+        source: sourceName,
+        sourceId: resolveEndpointId(sourceName),
+        destination: destinationName,
+        destinationId: resolveEndpointId(destinationName),
+        waypoints: viaStops.length ? viaStops : parseViaNames(draft.via).map((name) => ({ id: "", name })),
+        catalog: canUsePAS ? depotStops : [],
+        canUsePAS,
+        isReturn: Boolean(draft.return),
+        splitRoute: Boolean(draft.is_split_route),
+        boards: {
+          front: Array.isArray(draft.front) ? draft.front : [],
+          side: Array.isArray(draft.side) ? draft.side : [],
+          rear: Array.isArray(draft.rear) ? draft.rear : [],
+          internal: Array.isArray(draft.internal) ? draft.internal : [],
+        },
+        pathScope: JSON.stringify([effectiveOrganizationId, effectiveDepotId, routeId]),
+        pathEdits: journeyPathEdits,
+        language: desiredLanguages[0] || "en",
+        languages: desiredLanguages.length ? desiredLanguages : ["en"],
+        stopRecords: canUsePAS ? stopsRecords : [],
+        stageRecords: canUsePAS && Array.isArray(draft.stage_audios) ? draft.stage_audios : [],
+        stageAudios: canUsePAS ? stageAudios : [],
+        rules: normalizePasAnnouncementDistances(draft.announcement_distances),
+        announcementDisplay: {
+          width: stopsBoardWidth,
+          height: stopsBoardHeight,
+          fontHeight: stopsFontHeight,
+          fontWeight: stopsFontWeight,
+        },
+      }));
+    }
+
+    if (simulationSnapshot) {
+      return (
+        <TooltipProvider>
+          <div ref={ref} className={cn("flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-background", className)} {...otherProps}>
+            <React.Suspense fallback={<div className="flex items-center gap-2 p-4" role="status"><Spinner /> Loading simulator…</div>}>
+              <RouteSimulation snapshot={simulationSnapshot} onExit={exitSimulation} />
+            </React.Suspense>
+          </div>
+        </TooltipProvider>
+      );
+    }
+
     return (
       <TooltipProvider>
         <div
@@ -2477,6 +2550,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
             {/* Right: Consolidated Studio Actions */}
             <div className="flex items-center gap-1.5 shrink-0 ml-auto lg:ml-0">
+              <Button type="button" size="sm" variant="secondary" onClick={openSimulation}>
+                <Play data-icon="inline-start" /> Simulate Route
+              </Button>
               {/* Theme Switcher */}
               <ThemeSwitcher />
 
@@ -2583,88 +2659,86 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           {selectedTab !== Tab.ROUTE_INFO && <div className="flex flex-col flex-none w-full  border-border bg-surface-sunken/50 px-4 py-1.5 shadow-2xs">
             {/* Centered Hardware Bezel LED Screen */}
             <div ref={setLedStageEl} className="flex flex-col items-center justify-center w-full py-1">
-              <div className="flex flex-col items-center w-fit max-w-full rounded-2xl bg-card p-3 shadow-sm border border-border ring-1 ring-border/50">
-                <div className="flex items-center justify-center p-2 rounded-lg bg-black overflow-hidden shadow-inner border border-border/60 ring-1 ring-black/40">
-                  <div
-                    style={
-                      ledMatrixSize
-                        ? {
-                            width: (ledMatrixSize.width * zoom) / 100,
-                            height: (ledMatrixSize.height * zoom) / 100,
-                            transition: "width 0.15s ease-out, height 0.15s ease-out",
-                          }
-                        : undefined
-                    }
-                  >
-                    <div
-                      ref={setLedMatrixEl}
-                      className="w-max"
-                      style={{
-                        transform: `scale(${zoom / 100})`,
-                        transformOrigin: "top left",
-                        transition: "transform 0.15s ease-out",
-                      }}
-                    >
-                      <DisplayEditor
-                        key={
-                          isInternalStopsMode
-                            ? `stops-${simStage}-${selectedStopLangRecord?.language || simLanguage}-${selectedStopRecord?.stopId || ""}-${activeHeight}x${activeWidth}`
-                            : `${selectedTab}-${simulations.length > 0 && currentSimulation ? "active" : "empty"}-${activeHeight}x${activeWidth}`
+              <RouteLedBezel>
+                <div
+                  style={
+                    ledMatrixSize
+                      ? {
+                          width: (ledMatrixSize.width * zoom) / 100,
+                          height: (ledMatrixSize.height * zoom) / 100,
+                          transition: "width 0.15s ease-out, height 0.15s ease-out",
                         }
-                        listIndex={safeSimulationIndex}
-                        stopScroll={isPaused}
-                        ledColor={ledColor}
-                        simulation={
-                          isInternalStopsMode && simAnnouncementSlide
-                            ? simAnnouncementSlide
-                            : !isInternalStopsMode && simulations.length > 0 && currentSimulation
-                              ? undefined
-                              : ({
-                                  width: activeWidth,
-                                  height: activeHeight,
-                                  format: "single",
+                      : undefined
+                  }
+                >
+                  <div
+                    ref={setLedMatrixEl}
+                    className="w-max"
+                    style={{
+                      transform: `scale(${zoom / 100})`,
+                      transformOrigin: "top left",
+                      transition: "transform 0.15s ease-out",
+                    }}
+                  >
+                    <DisplayEditor
+                      key={
+                        isInternalStopsMode
+                          ? `stops-${simStage}-${selectedStopLangRecord?.language || simLanguage}-${selectedStopRecord?.stopId || ""}-${activeHeight}x${activeWidth}`
+                          : `${selectedTab}-${simulations.length > 0 && currentSimulation ? "active" : "empty"}-${activeHeight}x${activeWidth}`
+                      }
+                      listIndex={safeSimulationIndex}
+                      stopScroll={isPaused}
+                      ledColor={ledColor}
+                      simulation={
+                        isInternalStopsMode && simAnnouncementSlide
+                          ? simAnnouncementSlide
+                          : !isInternalStopsMode && simulations.length > 0 && currentSimulation
+                            ? undefined
+                            : ({
+                                width: activeWidth,
+                                height: activeHeight,
+                                format: "single",
+                                texts: {
+                                  text: {
+                                    text: "",
+                                    language: "en",
+                                    fontHeight: activeHeight,
+                                    fontWeight: "Regular",
+                                    position: "Center",
+                                    scrollType: "Fixed",
+                                    scrollSpeed: 4,
+                                    bitmap: "",
+                                    fontWidth: 0,
+                                  },
+                                },
+                              } as unknown as Simulation)
+                      }
+                      onBitmapChange={
+                        isInternalStopsMode
+                          ? (bitmap) => {
+                              setSimAnnouncementSlide((prev) => {
+                                const currentText = (prev?.texts as any)?.text;
+                                if (!prev || !currentText) return prev;
+                                if (currentText.bitmap === bitmap) return prev;
+                                return {
+                                  ...prev,
                                   texts: {
+                                    ...prev.texts,
                                     text: {
-                                      text: "",
-                                      language: "en",
-                                      fontHeight: activeHeight,
-                                      fontWeight: "Regular",
-                                      position: "Center",
-                                      scrollType: "Fixed",
-                                      scrollSpeed: 4,
-                                      bitmap: "",
-                                      fontWidth: 0,
+                                      ...currentText,
+                                      bitmap,
+                                      fontWidth: getBitmapColumns(bitmap),
                                     },
                                   },
-                                } as unknown as Simulation)
-                        }
-                        onBitmapChange={
-                          isInternalStopsMode
-                            ? (bitmap) => {
-                                setSimAnnouncementSlide((prev) => {
-                                  const currentText = (prev?.texts as any)?.text;
-                                  if (!prev || !currentText) return prev;
-                                  if (currentText.bitmap === bitmap) return prev;
-                                  return {
-                                    ...prev,
-                                    texts: {
-                                      ...prev.texts,
-                                      text: {
-                                        ...currentText,
-                                        bitmap,
-                                        fontWidth: getBitmapColumns(bitmap),
-                                      },
-                                    },
-                                  };
-                                });
-                              }
-                            : undefined
-                        }
-                      />
-                    </div>
+                                };
+                              });
+                            }
+                          : undefined
+                      }
+                    />
                   </div>
                 </div>
-              </div>
+              </RouteLedBezel>
             </div>
           </div>}
 
@@ -4466,6 +4540,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         "";
                     const destText = texts?.text?.text || "";
                     const singleText = texts?.text?.text || "";
+                    const canChainToStop =
+                      selectedTab === Tab.INTERNAL &&
+                      (matchesInternalSubTab(sim, "announcements") ||
+                        matchesInternalSubTab(sim, "special_messages"));
+                    const chainedStage =
+                      canChainToStop &&
+                      (sim.chainAfterStopStage === "current" ||
+                        sim.chainAfterStopStage === "next" ||
+                        sim.chainAfterStopStage === "arriving")
+                        ? sim.chainAfterStopStage
+                        : "none";
 
                     return (
                       <div
@@ -4507,6 +4592,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             {sim.audioFileUrl && (
                               <Badge variant="warning">
                                 <Volume2 className="size-3" /> PAS Audio
+                              </Badge>
+                            )}
+                            {chainedStage !== "none" && (
+                              <Badge variant="info" className="capitalize">
+                                After {chainedStage} stop
                               </Badge>
                             )}
                           </div>
@@ -4678,6 +4768,49 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 {texts.lowerHalfText?.text || "—"}
                               </span>
                             </div>
+                          </div>
+                        )}
+
+                        {canChainToStop && (
+                          <div
+                            className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Chain after stop announcement
+                            </span>
+                            <Select
+                              value={chainedStage}
+                              items={CHAIN_STAGE_OPTIONS as unknown as { value: string; label: string }[]}
+                              onValueChange={(val) => {
+                                const nextStage =
+                                  val === "current" || val === "next" || val === "arriving"
+                                    ? val
+                                    : undefined;
+                                setValue(
+                                  `internal.${index}.chainAfterStopStage` as any,
+                                  nextStage,
+                                  { shouldDirty: true },
+                                );
+                              }}
+                            >
+                              <SelectTrigger
+                                size="sm"
+                                className="w-44"
+                                aria-label="Chain after stop announcement"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  {CHAIN_STAGE_OPTIONS.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
                           </div>
                         )}
                       </div>

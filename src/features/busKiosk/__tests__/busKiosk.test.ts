@@ -114,6 +114,16 @@ describe("Bus Kiosk Simulation helpers", () => {
       kmToNextStop: 2.5,
     });
     expect(atStop).toEqual(["passed", "current", "next", "upcoming"]);
+
+    const customThreshold = computeKioskStopStatuses({
+      stopsCount: 4,
+      currentSegmentIndex: 0,
+      isAtStop: false,
+      isFinished: false,
+      kmToNextStop: 0.45,
+      arrivingThresholdKm: 0.5,
+    });
+    expect(customThreshold).toEqual(["passed", "arriving", "upcoming", "upcoming"]);
   });
 
   it("validates MP4 video files and rejects non-mp4 files", () => {

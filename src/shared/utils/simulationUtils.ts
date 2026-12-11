@@ -42,19 +42,45 @@ export const getSimulationCardText = (simulation: Simulation): string => {
   }
 };
 
+const CHAINABLE_SLIDE_TYPES = new Set([
+  "slogan",
+  "slogans",
+  "announcement",
+  "announcements",
+  "special message",
+  "special messages",
+  "special_message",
+  "special_messages",
+]);
+const VALID_CHAIN_STAGES = new Set(["current", "next", "arriving"]);
+
 /**
  * Strips unnecessary keys from a slide's `texts` based on format and split route mode.
  */
 export const sanitizeSimulation = (
   sim: Simulation,
-  isSplitRoute: boolean
+  isSplitRoute: boolean,
+  allowChain = false,
 ): Simulation => {
   if (!sim || !sim.texts) return sim;
   const texts = { ...sim.texts } as Record<string, any>;
 
+  const normalizedType = (sim.type || "route").trim().toLowerCase();
+  const rawChain = sim.chainAfterStopStage;
+  const keepChain =
+    allowChain &&
+    CHAINABLE_SLIDE_TYPES.has(normalizedType) &&
+    typeof rawChain === "string" &&
+    VALID_CHAIN_STAGES.has(rawChain);
+
+  const rest = { ...sim };
+  if (!keepChain) {
+    delete rest.chainAfterStopStage;
+  }
+
   if (sim.format === "single") {
     return {
-      ...sim,
+      ...rest,
       texts: {
         text: texts.text,
       } as any,
@@ -77,7 +103,7 @@ export const sanitizeSimulation = (
     delete texts.text;
   }
 
-  return { ...sim, texts: texts as any };
+  return { ...rest, texts: texts as any };
 };
 
 /**
@@ -94,7 +120,7 @@ export const sanitizeRouteBoards = <T extends Record<string, any>>(data: T): T =
     if (Array.isArray(slides)) {
       cleaned[board] = slides.map((slide) => {
         if (typeof slide === "object" && slide !== null && "format" in slide) {
-          return sanitizeSimulation(slide, isSplit);
+          return sanitizeSimulation(slide, isSplit, board === "internal");
         }
         return slide;
       });

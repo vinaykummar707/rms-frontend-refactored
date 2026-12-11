@@ -5,6 +5,7 @@ type CatalogStop = Pick<IStop, "id" | "name" |
   "up_latitude" | "up_longitude" | "down_latitude" | "down_longitude">;
 
 export interface JourneyStop {
+  id?: string;
   name: string;
   role: "Source" | "Via" | "Destination";
   coordinates: Coordinates | null;
@@ -12,13 +13,15 @@ export interface JourneyStop {
 
 export interface JourneyStopsInput {
   source: string;
+  sourceId?: string;
   destination: string;
+  destinationId?: string;
   waypoints: ReadonlyArray<{ id: string; name: string }>;
   catalog: readonly CatalogStop[];
   isReturn: boolean;
 }
 
-export function buildJourneyStops({ source, destination, waypoints, catalog, isReturn }: JourneyStopsInput): JourneyStop[] {
+export function buildJourneyStops({ source, sourceId, destination, destinationId, waypoints, catalog, isReturn }: JourneyStopsInput): JourneyStop[] {
   const normalizeName = (name: string) => name.trim().toLowerCase();
   const byId = new Map<string, CatalogStop>();
   const byName = new Map<string, CatalogStop>();
@@ -33,11 +36,11 @@ export function buildJourneyStops({ source, destination, waypoints, catalog, isR
     const coordinates = isReturn
       ? parseCoordinatePair(catalogStop?.down_latitude, catalogStop?.down_longitude)
       : parseCoordinatePair(catalogStop?.up_latitude, catalogStop?.up_longitude);
-    return { name, role, coordinates };
+    return { ...(catalogStop?.id || id ? { id: catalogStop?.id || id } : {}), name, role, coordinates };
   }
 
   const stops = waypoints.filter(({ name }) => name.trim()).map(({ id, name }) => resolve(name, "Via", id));
-  if (source.trim()) stops.unshift(resolve(source, "Source"));
-  if (destination.trim()) stops.push(resolve(destination, "Destination"));
+  if (source.trim()) stops.unshift(resolve(source, "Source", sourceId));
+  if (destination.trim()) stops.push(resolve(destination, "Destination", destinationId));
   return stops;
 }

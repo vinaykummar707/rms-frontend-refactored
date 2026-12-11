@@ -3,6 +3,8 @@ import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pas
 export const stopStates = ["current", "next", "coming"] as const;
 export type StopState = (typeof stopStates)[number];
 
+export type ChainedStopStage = "current" | "next" | "arriving";
+
 export const SCROLL_TYPES = ["Left To Right", "Right To Left", "Fixed"] as const;
 export type ScrollType = (typeof SCROLL_TYPES)[number];
 
@@ -113,6 +115,7 @@ export interface Simulation {
   stopType?: StopState;
   stopTypeAudioFileUrl?: string | null;
   stopTypeAudioFileName?: string | null;
+  chainAfterStopStage?: ChainedStopStage | null;
 }
 
 export type Screen = Simulation;

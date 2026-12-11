@@ -147,6 +147,11 @@ import {
   generateRouteStopRecords,
   generateRouteStageAudioRecords,
 } from "@/features/routes/utils/routeAnnouncementTransliteration";
+import {
+  hasValidPasAnnouncementDistances,
+  normalizePasAnnouncementDistances,
+} from "@/features/routes/utils/pasAnnouncementDistances";
+import { fetchPasAnnouncementDistancesConfig } from "@/core/access/accessService";
 import type { IRouteStopRecord, IRouteStageAudioRecord } from "@/shared/types/routeConfigV2";
 import type { IStageAudio, StageType } from "@/shared/types/stageAudio";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
@@ -331,6 +336,18 @@ async function checkHasStageAudiosColumn(): Promise<boolean> {
   return hasStageAudiosColumnCache;
 }
 
+let hasAnnouncementDistancesColumnCache: boolean | null = null;
+async function checkHasAnnouncementDistancesColumn(): Promise<boolean> {
+  if (hasAnnouncementDistancesColumnCache !== null) return hasAnnouncementDistancesColumnCache;
+  try {
+    const { error } = await supabase.from("routes").select("announcement_distances").limit(1);
+    hasAnnouncementDistancesColumnCache = !error;
+  } catch {
+    hasAnnouncementDistancesColumnCache = false;
+  }
+  return hasAnnouncementDistancesColumnCache;
+}
+
 // Split-route number zones are half height, so icons render too small there and are not offered
 const isSplitRouteNumberZone = (key: string) => key === "routeNumber1" || key === "routeNumber2";
 
@@ -354,6 +371,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const selectedDepot = useDepotStore((state) => state.selectedDepot);
     const {
       user,
+      accessProfile,
       isSuperAdmin: checkSuperAdmin,
       canAccessModule,
       hasFeature,
@@ -374,6 +392,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
     const canUsePremadeAudios = useMemo(
       () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.PREMADE_AUDIOS)),
+      [checkSuperAdmin, canUsePAS, hasFeature]
+    );
+    const canUsePasDistances = useMemo(
+      () => checkSuperAdmin || (canUsePAS && hasFeature(FEATURES.PAS_ANNOUNCEMENT_DISTANCES)),
       [checkSuperAdmin, canUsePAS, hasFeature]
     );
     const visibleInternalSubTabs = useMemo(
@@ -405,6 +427,35 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       clearErrors,
       control,
     } = methods;
+
+    // Populate announcement_distances on editor open for new routes or legacy routes missing it
+    useEffect(() => {
+      if (!canUsePasDistances) return;
+      const current = getValues("announcement_distances" as any);
+      if (mode === "edit" && hasValidPasAnnouncementDistances(current)) return;
+
+      let cancelled = false;
+      fetchPasAnnouncementDistancesConfig()
+        .then(({ config }) => {
+          if (cancelled) return;
+          setValue("announcement_distances" as any, normalizePasAnnouncementDistances(config), {
+            shouldDirty: false,
+          });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          const fallbackProfileConfig = accessProfile?.feature_configs?.pas_announcement_distances;
+          setValue(
+            "announcement_distances" as any,
+            normalizePasAnnouncementDistances(fallbackProfileConfig),
+            { shouldDirty: false }
+          );
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [accessProfile?.feature_configs?.pas_announcement_distances, canUsePasDistances, getValues, mode, setValue]);
 
     const effectiveDepotId = useMemo(() => {
       return depotId || (watch("depot_id") as string) || selectedDepot?.id || "";
@@ -2186,7 +2237,25 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           setValue("stage_audios" as any, []);
         }
 
-        const hasStageAudiosCol = await checkHasStageAudiosColumn();
+        const [hasStageAudiosCol, hasAnnouncementDistancesCol] = await Promise.all([
+          checkHasStageAudiosColumn(),
+          checkHasAnnouncementDistancesColumn(),
+        ]);
+
+        let announcementDistancesPayload = null;
+        if (canUsePasDistances && hasAnnouncementDistancesCol) {
+          try {
+            const { config } = await fetchPasAnnouncementDistancesConfig();
+            announcementDistancesPayload = normalizePasAnnouncementDistances(config);
+            setValue("announcement_distances" as any, announcementDistancesPayload);
+          } catch (distErr) {
+            console.warn("Could not pull PAS announcement distances on submit:", distErr);
+            const fallbackProfileConfig = accessProfile?.feature_configs?.pas_announcement_distances;
+            announcementDistancesPayload = normalizePasAnnouncementDistances(
+              fallbackProfileConfig ?? getValues("announcement_distances" as any),
+            );
+          }
+        }
 
         const payload: Record<string, any> = {
           ...cleanedData,
@@ -2203,9 +2272,32 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           delete payload.stage_audios;
         }
 
-        const isStageAudiosSchemaCacheError = (err: any) => {
+        if (canUsePasDistances && hasAnnouncementDistancesCol && announcementDistancesPayload) {
+          payload.announcement_distances = announcementDistancesPayload;
+        } else {
+          delete payload.announcement_distances;
+        }
+
+        const isOptionalColSchemaCacheError = (err: any) => {
           const msg = String(err?.message || "").toLowerCase();
-          return msg.includes("stage_audios") && msg.includes("schema cache");
+          return (
+            msg.includes("schema cache") &&
+            (msg.includes("stage_audios") || msg.includes("announcement_distances"))
+          );
+        };
+
+        const stripUnsupportedOptionalColumns = (err: any, source: Record<string, any>) => {
+          const msg = String(err?.message || "").toLowerCase();
+          const next = { ...source };
+          if (msg.includes("stage_audios")) {
+            hasStageAudiosColumnCache = false;
+            delete next.stage_audios;
+          }
+          if (msg.includes("announcement_distances")) {
+            hasAnnouncementDistancesColumnCache = false;
+            delete next.announcement_distances;
+          }
+          return next;
         };
 
         if (mode === "edit") {
@@ -2220,10 +2312,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 navigate(-1);
               },
               onError: (err: any) => {
-                if (isStageAudiosSchemaCacheError(err) && "stage_audios" in payload) {
-                  hasStageAudiosColumnCache = false;
-                  const fallbackPayload = { ...payload };
-                  delete fallbackPayload.stage_audios;
+                if (isOptionalColSchemaCacheError(err)) {
+                  const fallbackPayload = stripUnsupportedOptionalColumns(err, payload);
                   updateRoute(
                     { id: data.id, payload: { ...fallbackPayload, id: data.id } },
                     {
@@ -2264,10 +2354,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               navigate(-1);
             },
             onError: (err: any) => {
-              if (isStageAudiosSchemaCacheError(err) && "stage_audios" in payload) {
-                hasStageAudiosColumnCache = false;
-                const fallbackPayload = { ...payload };
-                delete fallbackPayload.stage_audios;
+              if (isOptionalColSchemaCacheError(err)) {
+                const fallbackPayload = stripUnsupportedOptionalColumns(err, payload);
                 createRoute(fallbackPayload, {
                   onSuccess: () => {
                     notify.success("Route created successfully");

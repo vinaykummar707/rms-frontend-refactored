@@ -1,6 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { IRole } from "@/shared/types/user";
 import type { ThemeId } from "@/lib/theme/theme.types";
+import {
+  normalizePasAnnouncementDistances,
+  type PasAnnouncementDistancesConfig,
+} from "@/features/routes/utils/pasAnnouncementDistances";
 import type {
   AccessPermissionRow,
   AccessProfile,
@@ -255,4 +259,62 @@ export async function upsertUserFeatureOverride(params: {
       .update({ [col]: params.enabled })
       .eq("id", params.userId);
   }
+}
+
+/**
+ * Fetches the global Master PAS announcement distance configuration from public.feature_flags.
+ * Falls back cleanly to DEFAULT_PAS_ANNOUNCEMENT_DISTANCES if the migration has not run yet.
+ */
+export async function fetchPasAnnouncementDistancesConfig(): Promise<{
+  migrated: boolean;
+  config: PasAnnouncementDistancesConfig;
+}> {
+  const { data, error } = await supabase
+    .from("feature_flags")
+    .select("config")
+    .eq("key", "pas_announcement_distances")
+    .maybeSingle();
+
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    if (isMissingSchemaError(error) || msg.includes("config")) {
+      return { migrated: false, config: normalizePasAnnouncementDistances(null) };
+    }
+    throw error;
+  }
+
+  if (!data) {
+    return { migrated: false, config: normalizePasAnnouncementDistances(null) };
+  }
+
+  return {
+    migrated: true,
+    config: normalizePasAnnouncementDistances((data as { config?: unknown }).config),
+  };
+}
+
+/**
+ * Persists the global Master PAS announcement distance configuration via permission-gated RPC.
+ */
+export async function updatePasAnnouncementDistancesConfig(
+  config: PasAnnouncementDistancesConfig
+): Promise<PasAnnouncementDistancesConfig> {
+  const normalized = normalizePasAnnouncementDistances(config);
+  const { data, error } = await supabase.rpc("update_pas_announcement_distances", {
+    p_config: normalized,
+  });
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      const { error: updateErr } = await supabase
+        .from("feature_flags")
+        .update({ config: normalized })
+        .eq("key", "pas_announcement_distances");
+      if (updateErr) throw updateErr;
+      return normalized;
+    }
+    throw error;
+  }
+
+  return normalizePasAnnouncementDistances(data);
 }

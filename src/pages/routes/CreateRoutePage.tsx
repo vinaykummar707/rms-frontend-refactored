@@ -9,6 +9,10 @@ import { useSimulationStore } from "@/features/stores/useSimulationStore";
 import { useTabsStore, Tab } from "@/features/stores/useTabsStore";
 import { useRouteLanguagesStore } from "@/features/stores/useRouteLanguagesStore";
 import { defaultDisplayConfigPostRequest } from "@/config/constants/defaultRouteValues";
+import {
+  hasValidPasAnnouncementDistances,
+  normalizePasAnnouncementDistances,
+} from "@/features/routes/utils/pasAnnouncementDistances";
 import type { DisplayConfigPostRequest } from "@/shared/types/routeConfigV2";
 import type { IRoute } from "@/shared/types/route";
 import { RouteCreationLayout } from "./editor/RouteCreationLayout";
@@ -82,6 +86,9 @@ export const CreateRoutePage: React.FC = () => {
               side: parseConfig(data.side),
               internal: parseConfig(data.internal),
               stops: cleanStops,
+              announcement_distances: hasValidPasAnnouncementDistances(data.announcement_distances)
+                ? normalizePasAnnouncementDistances(data.announcement_distances)
+                : null,
             });
             setMode("edit");
           }

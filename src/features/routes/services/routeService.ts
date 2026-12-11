@@ -17,6 +17,13 @@ import { env } from "@/config/env";
 import axios from "axios";
 import type { IRoute, IRouteCreate } from "@/shared/types/route";
 import type { IRouteStopRecord, Simulation } from "@/shared/types/routeConfigV2";
+import {
+  hasValidPasAnnouncementDistances,
+  normalizePasAnnouncementDistances,
+  type PasAnnouncementDistancesConfig,
+} from "../utils/pasAnnouncementDistances";
+import { fetchPasAnnouncementDistancesConfig } from "@/core/access/accessService";
+import { useAuthStore } from "@/core/auth/authStore";
 
 export async function checkRouteNumberDuplicate(
   routeNumber: string,
@@ -402,21 +409,53 @@ export async function exportRoutes(
     downloadToComputer?: boolean;
     saveToIndexedDb?: boolean;
     manualStop?: 0 | 1 | 2;
+    pasEnabled?: boolean;
+    announcementDistances?: PasAnnouncementDistancesConfig | null;
   }
 ): Promise<{ blob: Blob; filename: string; warningCount?: number }> {
   if (!routes.length) {
     throw new Error("No routes provided for export");
   }
 
-  const rawRoutes = routes.map((r) => ({
-    ...r,
-    front: parseRouteSignboardField(r.front),
-    side: parseRouteSignboardField(r.side),
-    rear: parseRouteSignboardField(r.rear),
-    internal: parseRouteSignboardField(r.internal),
-    stops: parseRouteSignboardField(r.stops),
-    stage_audios: parseRouteSignboardField((r as any).stage_audios),
-  }));
+  const shouldEnsurePasDistances = format !== "v1" && (format === "pas" || Boolean(scope?.pasEnabled));
+  let fallbackPasDistances: PasAnnouncementDistancesConfig | null = null;
+  if (shouldEnsurePasDistances) {
+    if (scope?.announcementDistances && hasValidPasAnnouncementDistances(scope.announcementDistances)) {
+      fallbackPasDistances = normalizePasAnnouncementDistances(scope.announcementDistances);
+    } else {
+      const profileConfig = useAuthStore.getState().accessProfile?.feature_configs?.pas_announcement_distances;
+      if (hasValidPasAnnouncementDistances(profileConfig)) {
+        fallbackPasDistances = normalizePasAnnouncementDistances(profileConfig);
+      } else {
+        try {
+          const fetched = await fetchPasAnnouncementDistancesConfig();
+          fallbackPasDistances = fetched.config;
+        } catch {
+          fallbackPasDistances = normalizePasAnnouncementDistances(null);
+        }
+      }
+    }
+  }
+
+  const rawRoutes = routes.map((r) => {
+    const parsedDistances = parseRouteSignboardField(r.announcement_distances);
+    const resolvedDistances = shouldEnsurePasDistances
+      ? (hasValidPasAnnouncementDistances(parsedDistances)
+        ? normalizePasAnnouncementDistances(parsedDistances)
+        : fallbackPasDistances)
+      : parsedDistances;
+
+    return {
+      ...r,
+      front: parseRouteSignboardField(r.front),
+      side: parseRouteSignboardField(r.side),
+      rear: parseRouteSignboardField(r.rear),
+      internal: parseRouteSignboardField(r.internal),
+      stops: parseRouteSignboardField(r.stops),
+      stage_audios: parseRouteSignboardField((r as any).stage_audios),
+      ...(resolvedDistances ? { announcement_distances: resolvedDistances } : {}),
+    };
+  });
 
   const currentDate = new Date().toISOString().split("T")[0];
   const filePrefix = scope?.fileNamePrefix || "routes";

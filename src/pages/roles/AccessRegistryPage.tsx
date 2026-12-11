@@ -55,6 +55,7 @@ import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import { MaintenanceControlPanel } from "@/components/maintenance/MaintenanceControlPanel";
 import { useMaintenance } from "@/core/maintenance/useMaintenance";
 import { AgencyBrandingSection } from "@/components/branding/AgencyBrandingSection";
+import { PasAnnouncementDistancesPanel } from "@/components/access/PasAnnouncementDistancesPanel";
 import {
   ShieldCheck,
   Building2,
@@ -105,9 +106,9 @@ const FEATURE_CATEGORIES: Array<{
   {
     id: "pas-features",
     title: "PAS — Audio & Announcements",
-    description: "Premade audio libraries, Edge-TTS synthesis, stop simulation, and bus kiosk under PAS.",
+    description: "Premade audio libraries, Edge-TTS synthesis, stop simulation, bus kiosk, and announcement distance rules under PAS.",
     parentModule: "PAS",
-    keys: ["premade_audios", "tts_studio", "stop_simulator", "bus_kiosk"],
+    keys: ["premade_audios", "tts_studio", "stop_simulator", "bus_kiosk", "pas_announcement_distances"],
     icon: Volume2,
   },
   {
@@ -233,11 +234,13 @@ export function AccessRegistryPage() {
   const activeTab =
     requestedTab === "maintenance" && isSuperAdmin
       ? "maintenance"
-      : requestedTab === "org-features"
-        ? "org-features"
-        : requestedTab === "regular-features"
-          ? "regular-features"
-          : "roles";
+      : requestedTab === "pas-distances" && isSuperAdmin
+        ? "pas-distances"
+        : requestedTab === "org-features"
+          ? "org-features"
+          : requestedTab === "regular-features"
+            ? "regular-features"
+            : "roles";
 
   const { organizations = [], isLoading: isOrgsLoading } = useOrganizations();
 
@@ -682,6 +685,12 @@ export function AccessRegistryPage() {
             <Users className="size-3.5" />
             <span>Regular Customers</span>
           </TabsTrigger>
+          {isSuperAdmin && (
+            <TabsTrigger value="pas-distances" className="gap-1.5">
+              <Volume2 className="size-3.5" />
+              <span>PAS Distances</span>
+            </TabsTrigger>
+          )}
           {isSuperAdmin && (
             <TabsTrigger value="maintenance" className="gap-1.5">
               <Wrench className="size-3.5" />
@@ -1335,6 +1344,12 @@ export function AccessRegistryPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {isSuperAdmin && (
+          <TabsContent value="pas-distances" className="space-y-4">
+            <PasAnnouncementDistancesPanel />
+          </TabsContent>
+        )}
 
         {isSuperAdmin && (
           <TabsContent value="maintenance" className="space-y-4">

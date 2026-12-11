@@ -60,6 +60,7 @@ export const FEATURES = {
   FONT_CONFIGURATION: "font_configuration",
   EXCEL_IMPORT: "excel_import",
   BUS_KIOSK: "bus_kiosk",
+  PAS_ANNOUNCEMENT_DISTANCES: "pas_announcement_distances",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -158,6 +159,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: true,
     defaultForRegular: false,
     description: "Interactive in-bus passenger kiosk simulator with live map, PAS audio, and MP4 video ads",
+  },
+  pas_announcement_distances: {
+    key: "pas_announcement_distances",
+    label: "Announcement Distance Rules",
+    parentModule: "PAS",
+    defaultForOrg: true,
+    defaultForRegular: true,
+    description: "Distance-based trigger thresholds for current, next, and arriving stop PAS announcements",
   },
 };
 

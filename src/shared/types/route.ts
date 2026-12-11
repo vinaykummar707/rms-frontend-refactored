@@ -1,3 +1,5 @@
+import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pasAnnouncementDistances";
+
 export interface IRoute {
   id: string;
   route_number: string;
@@ -14,6 +16,7 @@ export interface IRoute {
   internal: string | any[];
   stops: string | any[];
   stage_audios?: string | any[];
+  announcement_distances?: PasAnnouncementDistancesConfig | string | null;
   created_at: string;
   updated_at?: string;
   organization_id?: string | null;

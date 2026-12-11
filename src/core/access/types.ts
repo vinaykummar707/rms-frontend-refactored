@@ -21,7 +21,8 @@ export type FeatureKey =
   | "premade_audios"
   | "font_configuration"
   | "excel_import"
-  | "bus_kiosk";
+  | "bus_kiosk"
+  | "pas_announcement_distances";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 
@@ -94,6 +95,7 @@ export interface FeatureFlagRow {
   default_for_org: boolean;
   default_for_regular: boolean;
   description?: string | null;
+  config?: Record<string, any> | null;
 }
 
 export interface OrgFeatureRow {
@@ -122,6 +124,7 @@ export interface AccessProfile {
   permissions: Record<string, RolePermissionEntry>;
   org_features: Record<string, boolean>;
   effective_features: Record<string, boolean>;
+  feature_configs?: Record<string, any>;
 }
 
 export interface PermissionDefinition {

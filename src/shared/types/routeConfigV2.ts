@@ -1,3 +1,5 @@
+import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pasAnnouncementDistances";
+
 export const stopStates = ["current", "next", "coming"] as const;
 export type StopState = (typeof stopStates)[number];
 
@@ -167,6 +169,7 @@ export interface DisplayConfigPostRequest {
   internal: Simulation[];
   stops?: Simulation[] | IRouteStopRecord[];
   stage_audios?: IRouteStageAudioRecord[];
+  announcement_distances?: PasAnnouncementDistancesConfig | null;
   version: string;
   depot_id: string;
   organization_id: string;

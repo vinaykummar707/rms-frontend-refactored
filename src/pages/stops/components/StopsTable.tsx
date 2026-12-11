@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/common/ActionTooltip";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { EmptyState } from "@/components/common/StateFeedback";
+import { StopCoordinatePreview } from "./StopCoordinatePreview";
 import { formatDate } from "@/shared/utils/dateUtils";
 import type { IStopWithAudio, IStopAudio } from "@/shared/types/stop";
 import {
@@ -209,10 +210,10 @@ export function StopsTable({
               <TableHead className="min-w-[170px] font-semibold text-xs text-foreground">
                 Stop Name
               </TableHead>
-              <TableHead className="hidden md:table-cell min-w-[150px] font-semibold text-xs text-foreground">
+              <TableHead className="hidden md:table-cell min-w-[180px] font-semibold text-xs text-foreground">
                 Downward (Lat, Long)
               </TableHead>
-              <TableHead className="hidden lg:table-cell min-w-[150px] font-semibold text-xs text-foreground">
+              <TableHead className="hidden lg:table-cell min-w-[180px] font-semibold text-xs text-foreground">
                 Upward (Lat, Long)
               </TableHead>
               <TableHead className="min-w-[210px] text-center font-semibold text-xs text-foreground">
@@ -243,11 +244,11 @@ export function StopsTable({
                   <TableCell className="min-w-[170px]">
                     <Skeleton className="h-4 w-32 rounded" />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell min-w-[150px]">
-                    <Skeleton className="h-4 w-28 rounded" />
+                  <TableCell className="hidden md:table-cell min-w-[180px]">
+                    <Skeleton className="h-[92px] w-[164px] rounded-md" />
                   </TableCell>
-                  <TableCell className="hidden lg:table-cell min-w-[150px]">
-                    <Skeleton className="h-4 w-28 rounded" />
+                  <TableCell className="hidden lg:table-cell min-w-[180px]">
+                    <Skeleton className="h-[92px] w-[164px] rounded-md" />
                   </TableCell>
                   <TableCell className="min-w-[210px] text-center">
                     <Skeleton className="h-7 w-28 mx-auto rounded-lg" />
@@ -313,24 +314,26 @@ export function StopsTable({
                       </span>
                     </TableCell>
 
-                    <TableCell className="hidden py-3 md:table-cell">
-                      {stop.down_latitude != null && stop.down_longitude != null ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
-                          {stop.down_latitude}, {stop.down_longitude}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground/60">—</span>
-                      )}
+                    <TableCell className="hidden py-2.5 md:table-cell">
+                      <StopCoordinatePreview
+                        latitude={stop.down_latitude}
+                        longitude={stop.down_longitude}
+                        oppositeLatitude={stop.up_latitude}
+                        oppositeLongitude={stop.up_longitude}
+                        direction="down"
+                        stopName={stop.name}
+                      />
                     </TableCell>
 
-                    <TableCell className="hidden py-3 lg:table-cell">
-                      {stop.up_latitude != null && stop.up_longitude != null ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
-                          {stop.up_latitude}, {stop.up_longitude}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground/60">—</span>
-                      )}
+                    <TableCell className="hidden py-2.5 lg:table-cell">
+                      <StopCoordinatePreview
+                        latitude={stop.up_latitude}
+                        longitude={stop.up_longitude}
+                        oppositeLatitude={stop.down_latitude}
+                        oppositeLongitude={stop.down_longitude}
+                        direction="up"
+                        stopName={stop.name}
+                      />
                     </TableCell>
 
                     <TableCell className="min-w-[210px] py-2 text-center">

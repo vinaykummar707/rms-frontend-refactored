@@ -577,6 +577,7 @@ export function RoutesPage() {
           format === "pas"
             ? (Number(pasManualStop) as 0 | 1 | 2)
             : undefined,
+        pasEnabled: canUsePAS,
       });
       if (canWifiTransfer) {
         await useWifiTransferStore.getState().loadPendingPackage();

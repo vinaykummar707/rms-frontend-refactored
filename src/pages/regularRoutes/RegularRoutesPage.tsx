@@ -25,6 +25,7 @@ import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { RouteTable } from "@/pages/routes/components/RouteTable";
 import { RouteExportButton } from "@/pages/routes/components/RouteExportButton";
 import { MixedVersionExportDialog } from "@/pages/routes/components/MixedVersionExportDialog";
+import { RoutePreviewMapDialog } from "@/pages/routes/components/RoutePreviewMapDialog";
 import {
   WifiTransferStatusBadge,
   WifiTransferDialog,
@@ -78,6 +79,7 @@ export function RegularRoutesPage() {
   const [pasManualStop, setPasManualStop] = useState<"0" | "1" | "2">("1");
 
   // Dialogs
+  const [previewRoute, setPreviewRoute] = useState<IRoute | null>(null);
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
@@ -633,12 +635,25 @@ export function RegularRoutesPage() {
           onSelectedChange={handleSelectedChange}
           onSelectAllChange={handleSelectAllChange}
           highlightedRouteId={highlightRouteId}
+          onPreviewMap={canUsePAS ? setPreviewRoute : undefined}
           onEdit={handleEditRoute}
           onDuplicate={handleDuplicateRoute}
           onReturn={handleReturnRoute}
           onDelete={handlePromptDeleteRoute}
           canManage={canManage}
           isLoading={isRoutesLoading}
+        />
+      )}
+
+      {canUsePAS && (
+        <RoutePreviewMapDialog
+          route={previewRoute}
+          open={Boolean(previewRoute)}
+          onOpenChange={(next) => {
+            if (!next) setPreviewRoute(null);
+          }}
+          allRoutes={rawRoutes}
+          onEditRoute={canManage ? handleEditRoute : undefined}
         />
       )}
 

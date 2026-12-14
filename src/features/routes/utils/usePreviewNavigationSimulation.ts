@@ -4,7 +4,6 @@ import { measureJourneyLeg } from "./journeyGeometry";
 import type { JourneyStop } from "./journeyStops";
 
 const DEFAULT_PREVIEW_SPEED_KMH = 40;
-const TICK_MS = 100;
 
 export interface PreviewSimulationControls {
   isPlaying: boolean;
@@ -63,27 +62,38 @@ export function usePreviewNavigationSimulation(params: {
   useEffect(() => {
     if (!enabled || !isPlaying || isFinished || stops.length < 2) return;
 
-    const timer = window.setInterval(() => {
-      setSegmentProgress((prev) => {
-        const legIdx = Math.min(effectiveStopIndex + 1, stops.length - 1);
-        const legMeters = Math.max(200, legMetersList[legIdx] ?? 1500);
-        const metersMoved = ((DEFAULT_PREVIEW_SPEED_KMH * 1000) / 3600) * (TICK_MS / 1000) * timeScale;
-        const next = prev + metersMoved / legMeters;
+    let previous = performance.now();
+    let rafId = 0;
 
-        if (next >= 1) {
-          if (effectiveStopIndex + 1 >= stops.length - 1) {
-            setIsFinished(true);
-            setIsPlaying(false);
-            return 1;
+    const step = (now: number) => {
+      const dtSec = Math.min(0.1, Math.max(0, (now - previous) / 1000));
+      previous = now;
+
+      if (dtSec > 0) {
+        setSegmentProgress((prev) => {
+          const legIdx = Math.min(effectiveStopIndex + 1, stops.length - 1);
+          const legMeters = Math.max(200, legMetersList[legIdx] ?? 1500);
+          const metersMoved = ((DEFAULT_PREVIEW_SPEED_KMH * 1000) / 3600) * dtSec * timeScale;
+          const next = prev + metersMoved / legMeters;
+
+          if (next >= 1) {
+            if (effectiveStopIndex + 1 >= stops.length - 1) {
+              setIsFinished(true);
+              setIsPlaying(false);
+              return 1;
+            }
+            setCurrentStopIndex(effectiveStopIndex + 1);
+            return 0;
           }
-          setCurrentStopIndex(effectiveStopIndex + 1);
-          return 0;
-        }
-        return next;
-      });
-    }, TICK_MS);
+          return next;
+        });
+      }
 
-    return () => window.clearInterval(timer);
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
   }, [effectiveStopIndex, enabled, isFinished, isPlaying, legMetersList, stops.length, timeScale]);
 
   const play = useCallback(() => {

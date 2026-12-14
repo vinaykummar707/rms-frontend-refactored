@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { fontSettingsCrud } from "../api/fontSettingsCrud";
+import { parseFontConfigStructure } from "../schemas/fontConfig.schema";
 import type { ITextConfig } from "@/shared/types/textConfig";
 
 type LanguageConfigContextType = {
@@ -23,7 +24,11 @@ export const LanguageConfigProvider: React.FC<{ children: React.ReactNode }> = (
     if (!data?.data) return [];
     return (data.data as ITextConfig[]).map((item) => ({
       ...item,
-      config: typeof item.config === "string" ? JSON.parse(item.config) : item.config,
+      config: parseFontConfigStructure(
+        typeof item.config === "string" || (item.config && typeof item.config === "object")
+          ? item.config
+          : undefined
+      ),
     }));
   }, [data]);
 

@@ -74,6 +74,7 @@ export type TripAction =
   | { type: "tick"; ms: number; speed: number; scale: number; plan: ReturnType<typeof buildTripPlan> }
   | { type: "audio" | "led" | "missing-audio" | "missing-led"; id: string }
   | { type: "command"; command: Command }
+  | { type: "trigger-manual"; stage: KioskPasStage; stop: number }
   | { type: "advance-internal"; run: number; position: number };
 
 export const initialTripState: TripState = {
@@ -163,6 +164,35 @@ export function tripReducer(state: TripState, action: TripAction): TripState {
     case "pause": return { ...state, phase: "paused" };
     case "resume": return startQueued({ ...state, phase: "playing" });
     case "command": return applyCommand(state, action.command);
+    case "trigger-manual": {
+      const cue: QueuedCue = {
+        id: `manual:${action.stop}:${action.stage}:${state.cueSequence}`,
+        stage: action.stage,
+        stop: action.stop,
+        leg: Math.max(0, action.stop - 1),
+        threshold: 0,
+        at: state.meters,
+        crossed: state.meters,
+      };
+      const base: TripState = state.phase === "idle"
+        ? {
+            ...initialTripState,
+            run: state.run + 1,
+            mode: "trip",
+            phase: "playing",
+            stop: action.stop,
+            atStop: action.stage === "current",
+          }
+        : {
+            ...state,
+            phase: state.phase === "paused" || state.phase === "finished" ? "playing" : state.phase,
+          };
+      return startQueued({
+        ...base,
+        queue: [...base.queue, cue],
+        log: [...base.log, { kind: "Triggered", stop: action.stop, cue }],
+      });
+    }
     case "advance-internal":
       if (state.phase !== "playing" || state.active || state.run !== action.run || state.internalPosition !== action.position) return state;
       return { ...state, internalPosition: state.internalPosition + 1, internalStartedAt: state.backgroundMs };

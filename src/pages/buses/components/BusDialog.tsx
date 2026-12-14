@@ -14,8 +14,17 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   busSchema,
   normalizeRegistrationNumber,
+  STREAM_PROTOCOLS,
 } from "@/shared/schemas/bus.schema";
 import { checkBusRegistrationDuplicate } from "@/features/buses/services/busService";
 import type {
@@ -23,8 +32,16 @@ import type {
   IBusCreate,
   IBusUpdate,
   IBusWithCameras,
+  StreamProtocol,
 } from "@/shared/types/bus";
-import { Bus, Camera, Plus, Trash2, Wifi } from "lucide-react";
+import { Bus, Camera, Cpu, Plus, Trash2, Video, Wifi } from "lucide-react";
+
+const STREAM_PROTOCOL_LABELS: Record<StreamProtocol, string> = {
+  hls: "HLS (.m3u8)",
+  mjpeg: "MJPEG Stream",
+  webrtc: "WebRTC Player",
+  iframe: "Embed / Iframe",
+};
 
 interface CameraDraft {
   key: string;
@@ -33,6 +50,8 @@ interface CameraDraft {
   label: string;
   serial_number: string;
   maker: string;
+  stream_url: string;
+  stream_protocol: StreamProtocol;
 }
 
 interface BusDialogProps {
@@ -44,6 +63,7 @@ interface BusDialogProps {
   depotId: string;
   depotName?: string;
   createdBy?: string | null;
+  canUseITMS?: boolean;
   onSave: (
     payload: IBusCreate | IBusUpdate,
     cameras: IBusCameraInput[],
@@ -58,6 +78,8 @@ function makeCameraDraft(partial?: Partial<CameraDraft>): CameraDraft {
     label: "",
     serial_number: "",
     maker: "",
+    stream_url: "",
+    stream_protocol: "hls",
     ...partial,
   };
 }
@@ -76,12 +98,14 @@ export function BusDialog({
   depotId,
   depotName,
   createdBy,
+  canUseITMS = false,
   onSave,
 }: BusDialogProps) {
   const isEdit = Boolean(bus);
 
   const [registrationNumber, setRegistrationNumber] = useState("");
   const [wifiIp, setWifiIp] = useState("");
+  const [deviceId, setDeviceId] = useState("");
   const [active, setActive] = useState(true);
   const [cameras, setCameras] = useState<CameraDraft[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -93,6 +117,7 @@ export function BusDialog({
     if (bus) {
       setRegistrationNumber(bus.registration_number || "");
       setWifiIp(bus.wifi_ip || "");
+      setDeviceId(bus.device_id || "");
       setActive(bus.active !== false);
       setCameras(
         (bus.bus_cameras || []).map((cam) =>
@@ -102,12 +127,15 @@ export function BusDialog({
             label: cam.label || "",
             serial_number: cam.serial_number || "",
             maker: cam.maker || "",
+            stream_url: cam.stream_url || "",
+            stream_protocol: (cam.stream_protocol as StreamProtocol) || "hls",
           })
         )
       );
     } else {
       setRegistrationNumber("");
       setWifiIp("");
+      setDeviceId("");
       setActive(true);
       setCameras([]);
     }
@@ -148,6 +176,7 @@ export function BusDialog({
 
     const normalizedReg = normalizeRegistrationNumber(registrationNumber);
     const trimmedWifi = wifiIp.trim();
+    const trimmedDeviceId = deviceId.trim();
 
     // Ignore completely blank trailing camera rows only if all fields are empty
     const nonEmptyCameras = cameras.filter(
@@ -155,7 +184,8 @@ export function BusDialog({
         c.camera_ip.trim() !== "" ||
         c.label.trim() !== "" ||
         c.serial_number.trim() !== "" ||
-        c.maker.trim() !== ""
+        c.maker.trim() !== "" ||
+        c.stream_url.trim() !== ""
     );
 
     const parsed = busSchema.safeParse({
@@ -164,6 +194,7 @@ export function BusDialog({
       depot_id: depotId,
       registration_number: normalizedReg,
       wifi_ip: trimmedWifi || null,
+      device_id: trimmedDeviceId || null,
       active,
       cameras: nonEmptyCameras.map((c, idx) => ({
         id: c.id,
@@ -171,6 +202,8 @@ export function BusDialog({
         label: c.label.trim() || null,
         serial_number: c.serial_number.trim() || null,
         maker: c.maker.trim() || null,
+        stream_url: c.stream_url.trim() || null,
+        stream_protocol: c.stream_url.trim() ? c.stream_protocol : null,
         display_order: idx,
       })),
     });
@@ -226,6 +259,8 @@ export function BusDialog({
         label: c.label || null,
         serial_number: c.serial_number || null,
         maker: c.maker || null,
+        stream_url: c.stream_url || null,
+        stream_protocol: c.stream_url ? c.stream_protocol || "hls" : undefined,
         display_order: idx,
       }));
 
@@ -233,6 +268,7 @@ export function BusDialog({
         const updatePayload: IBusUpdate = {
           registration_number: normalizedReg,
           wifi_ip: trimmedWifi || null,
+          device_id: trimmedDeviceId || null,
           active,
         };
         await onSave(updatePayload, cameraInputs, bus.id);
@@ -243,6 +279,7 @@ export function BusDialog({
           depot_id: depotId,
           registration_number: normalizedReg,
           wifi_ip: trimmedWifi || null,
+          device_id: trimmedDeviceId || null,
           active,
           created_by: createdBy || null,
         };
@@ -328,6 +365,28 @@ export function BusDialog({
                 <FieldErrorText message={errors.wifi_ip} />
               </Field>
             </div>
+
+            {canUseITMS && (
+              <Field data-invalid={Boolean(errors.device_id) || undefined}>
+                <FieldLabel htmlFor="bus-device-id" className="flex items-center gap-1.5">
+                  <Cpu className="size-3.5 text-muted-foreground" />
+                  <span>OBU / CAN Unit ID</span>
+                  <span className="font-normal text-muted-foreground">(Optional)</span>
+                </FieldLabel>
+                <Input
+                  id="bus-device-id"
+                  value={deviceId}
+                  onChange={(e) => {
+                    setDeviceId(e.target.value);
+                    clearError("device_id");
+                  }}
+                  placeholder="e.g. OBU-KA01-1234"
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.device_id)}
+                />
+                <FieldErrorText message={errors.device_id} />
+              </Field>
+            )}
 
             {/* Active Status */}
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3.5 py-2.5">
@@ -468,6 +527,74 @@ export function BusDialog({
                           <FieldErrorText message={errors[`cameras.${idx}.maker`]} />
                         </Field>
                       </div>
+
+                      {canUseITMS && (
+                        <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-3">
+                          <Field
+                            className="sm:col-span-2"
+                            data-invalid={
+                              Boolean(errors[`cameras.${idx}.stream_url`]) || undefined
+                            }
+                          >
+                            <FieldLabel className="flex items-center gap-1.5">
+                              <Video className="size-3.5 text-muted-foreground" />
+                              <span>Live Stream URL</span>
+                              <span className="font-normal text-muted-foreground">(Optional)</span>
+                            </FieldLabel>
+                            <Input
+                              value={cam.stream_url}
+                              onChange={(e) =>
+                                handleCameraFieldChange(idx, "stream_url", e.target.value)
+                              }
+                              placeholder="https://stream.example.com/cam1.m3u8"
+                              className="font-mono text-xs"
+                              aria-invalid={Boolean(errors[`cameras.${idx}.stream_url`])}
+                            />
+                            <FieldErrorText message={errors[`cameras.${idx}.stream_url`]} />
+                          </Field>
+
+                          <Field
+                            data-invalid={
+                              Boolean(errors[`cameras.${idx}.stream_protocol`]) || undefined
+                            }
+                          >
+                            <FieldLabel>Protocol</FieldLabel>
+                            <Select
+                              value={cam.stream_protocol}
+                              onValueChange={(val) => {
+                                if (!val) return;
+                                handleCameraFieldChange(
+                                  idx,
+                                  "stream_protocol",
+                                  val as StreamProtocol
+                                );
+                              }}
+                            >
+                              <SelectTrigger className="w-full">
+                                <SelectValue>
+                                  {(val) =>
+                                    val
+                                      ? STREAM_PROTOCOL_LABELS[val as StreamProtocol] || val
+                                      : "HLS (.m3u8)"
+                                  }
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  {STREAM_PROTOCOLS.map((proto) => (
+                                    <SelectItem key={proto} value={proto}>
+                                      {STREAM_PROTOCOL_LABELS[proto]}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                            <FieldErrorText
+                              message={errors[`cameras.${idx}.stream_protocol`]}
+                            />
+                          </Field>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

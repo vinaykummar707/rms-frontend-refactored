@@ -1,16 +1,21 @@
 import React, { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
+import { useDepotStore } from "@/features/stores/useDepotStore";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import {
   checkRegionNameDuplicate,
   getRegionDeleteImpactMessage,
 } from "@/features/regions/services/regionService";
+import { useDepotTerritoryStats } from "@/features/depots/hooks/useDepotTerritoryStats";
+import type { DepotTerritorySummary } from "@/features/depots/utils/depotTerritory";
 import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
+import type { IDepot } from "@/shared/types/depot";
 import type { IRegion } from "@/shared/types/region";
 import {
   Card,
@@ -39,6 +44,8 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { TerritoryCoverageMap } from "@/components/common/TerritoryCoverageMap";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { validateRegionImportRows } from "@/shared/utils/excelImport";
 import {
   Box,
@@ -50,15 +57,20 @@ import {
   RefreshCw,
   Warehouse,
   FileSpreadsheet,
+  LayoutGrid,
+  Map as MapIcon,
+  MapPin,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 
 export function RegionsPage() {
-  const { user, can, hasFeature, scopeOf } = useAccess();
+  const navigate = useNavigate();
+  const { user, isSuperAdmin, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
-  const { selectedRegion, setSelectedRegion } = useRegionStore();
+  const { selectedRegion, setSelectedRegion, setDepotsPageRegion } = useRegionStore();
+  const { setSelectedDepot } = useDepotStore();
 
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
@@ -67,11 +79,14 @@ export function RegionsPage() {
 
   const canManage = can(PERMISSIONS.REGIONS_MANAGE);
   const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
+  const canUsePAS = isSuperAdmin || hasFeature(FEATURES.PAS);
   const viewScope = scopeOf(PERMISSIONS.REGIONS_VIEW);
   const assignedRegionId = user?.region?.id || user?.region_id;
 
   // Search state
   const [searchTerm, setSearchTerm] = useState("");
+  const [viewMode, setViewMode] = useState<"cards" | "map">("cards");
+  const [mapRegionId, setMapRegionId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Dialog States
@@ -106,20 +121,20 @@ export function RegionsPage() {
   const { mutateAsync: updateRegion, isPending: isUpdating } = useUpdate();
   const { mutateAsync: deleteRegion, isPending: isDeleting } = useDelete();
 
-  // Query Depots to calculate live depot count per region
+  // Query Depots to calculate live depot count per region and power Territory Map
   const { data: depotsData, refetch: refetchDepots } = useQuery({
     queryKey: ["regions-depots-count", activeOrgId],
     queryFn: async () => {
-      if (!activeOrgId) return [];
+      if (!activeOrgId) return [] as IDepot[];
       const { data, error } = await supabase
         .from("depots")
-        .select("id, region_id")
+        .select("id, name, region_id, organization_id, created_at")
         .eq("organization_id", activeOrgId);
       if (error) {
         console.warn("Failed to fetch depots count for regions:", error);
-        return [];
+        return [] as IDepot[];
       }
-      return data || [];
+      return (data || []) as IDepot[];
     },
     enabled: !!activeOrgId,
   });
@@ -150,11 +165,46 @@ export function RegionsPage() {
     return rawRegions.filter((r) => r.name?.toLowerCase().includes(search));
   }, [rawRegions, searchTerm]);
 
+  const mapDepots = useMemo(() => {
+    const allowedRegionIds = new Set(filteredRegions.map((r) => r.id));
+    return (depotsData || []).filter((d) => allowedRegionIds.has(d.region_id));
+  }, [depotsData, filteredRegions]);
+
+  const {
+    summaries: territorySummaries,
+    isLoading: isTerritoryLoading,
+    isError: isTerritoryError,
+    refetch: refetchTerritory,
+  } = useDepotTerritoryStats({
+    organizationId: activeOrgId,
+    regions: rawRegions,
+    depots: mapDepots,
+    enabled: canUsePAS && viewMode === "map" && Boolean(activeOrgId),
+  });
+
+  const handleNavigateFromDepotPin = (
+    module: "routes" | "buses" | "stops" | "depots",
+    summary: DepotTerritorySummary
+  ) => {
+    const regionMatch = rawRegions.find((r) => r.id === summary.regionId);
+    const depotMatch = (depotsData || []).find((d) => d.id === summary.depotId);
+    if (regionMatch) {
+      setSelectedRegion(regionMatch);
+      setDepotsPageRegion(regionMatch);
+    }
+    if (depotMatch) setSelectedDepot(depotMatch);
+    navigate(`/home/${module}`);
+  };
+
   // Handle Refresh
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      await Promise.all([refetchRegions(), refetchDepots()]);
+      await Promise.all([
+        refetchRegions(),
+        refetchDepots(),
+        ...(viewMode === "map" ? [refetchTerritory()] : []),
+      ]);
       notify.info("Region list refreshed");
     } finally {
       setIsRefreshing(false);
@@ -338,13 +388,53 @@ export function RegionsPage() {
       />
 
       {/* Action Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          containerClassName="max-w-md"
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search regions by name..."
-        />
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <SearchInput
+            containerClassName="max-w-md flex-1 min-w-[200px]"
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search regions by name..."
+          />
+          {viewMode === "map" && mapRegionId && (
+            <Badge variant="brand" className="gap-1.5">
+              Region filter active
+              <button
+                type="button"
+                className="underline hover:no-underline"
+                onClick={() => setMapRegionId(null)}
+              >
+                Show all
+              </button>
+            </Badge>
+          )}
+        </div>
+
+        {canUsePAS && (
+          <ToggleGroup
+            value={[viewMode]}
+            onValueChange={(next) => {
+              const mode = next[0] as "cards" | "map" | undefined;
+              if (mode) {
+                setViewMode(mode);
+                if (mode === "cards") setMapRegionId(null);
+              }
+            }}
+            variant="outline"
+            size="sm"
+            spacing={0}
+            aria-label="Regions layout mode"
+          >
+            <ToggleGroupItem value="cards" aria-label="Cards view" className="gap-1.5 px-2.5">
+              <LayoutGrid className="size-3.5" />
+              Cards
+            </ToggleGroupItem>
+            <ToggleGroupItem value="map" aria-label="Territory map view" className="gap-1.5 px-2.5">
+              <MapIcon className="size-3.5" />
+              Territory Map
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
       </div>
 
       {/* No Active Organization Selected */}
@@ -403,6 +493,16 @@ export function RegionsPage() {
             ) : undefined
           }
         />
+      ) : canUsePAS && viewMode === "map" ? (
+        <TerritoryCoverageMap
+          summaries={territorySummaries}
+          isLoading={isRegionsLoading || isTerritoryLoading}
+          isError={isTerritoryError}
+          onRetry={() => refetchTerritory()}
+          activeRegionId={mapRegionId}
+          onFilterDepot={(summary) => handleNavigateFromDepotPin("depots", summary)}
+          onNavigateModule={handleNavigateFromDepotPin}
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredRegions.map((region) => {
@@ -449,27 +549,44 @@ export function RegionsPage() {
                   </CardContent>
                 </div>
 
-                {canManage && (
-                  <CardFooter className="justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenEdit(region)}
-                    >
-                      <Pencil data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePromptDelete(region)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      Delete
-                    </Button>
-                  </CardFooter>
-                )}
+                  {(canUsePAS || canManage) && (
+                    <CardFooter className={canUsePAS ? "justify-between gap-2" : "justify-end gap-2"}>
+                      {canUsePAS && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setMapRegionId(region.id);
+                            setViewMode("map");
+                          }}
+                        >
+                          <MapPin data-icon="inline-start" />
+                          Map
+                        </Button>
+                      )}
+                      {canManage && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenEdit(region)}
+                          >
+                            <Pencil data-icon="inline-start" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handlePromptDelete(region)}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 data-icon="inline-start" />
+                            Delete
+                          </Button>
+                        </div>
+                      )}
+                    </CardFooter>
+                  )}
               </Card>
             );
           })}

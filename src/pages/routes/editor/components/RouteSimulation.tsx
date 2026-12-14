@@ -1,20 +1,20 @@
 import { Suspense, useEffect, useId, useMemo, useReducer, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, History, ListOrdered, Map as MapIcon, Monitor, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, ChevronLeft, Download, Eye, EyeOff, History, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useGroupRef } from "react-resizable-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LazyJourneyRouteMap } from "@/features/routes/components/LazyJourneyRouteMap";
 import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingService";
 import { buildAnnouncementMarkerGroups } from "@/features/routes/utils/announcementMapMarkers";
 import { buildJourneyGeometry } from "@/features/routes/utils/journeyGeometry";
 import { getJourneyLegKeys } from "@/features/routes/utils/journeyPathEdits";
+import { resolvePasBucketForLegMeters } from "@/features/routes/utils/pasAnnouncementDistances";
 import { useJourneyRoadRoute } from "@/features/routes/utils/useJourneyRoadRoute";
 import {
   buildTripPlan, groupInternalSlides, initialTripState, internalRotation, STOP_DWELL_MS, timedSlide, tripReducer, type TripState,
@@ -23,7 +23,12 @@ import { prepareSimulationStops, resolveSnapshotLanguages, type RouteSimulationS
 import { SimulationBoard } from "./SimulationBoard";
 import { SimulationInternal } from "./SimulationInternal";
 import { SimulationMapHud } from "./SimulationMapHud";
-import { EXTERIOR_BOARDS, SimulationQueues } from "./SimulationQueues";
+import {
+  EXTERIOR_BOARDS,
+  type SimulationReadinessInfo,
+  SimulationQueues,
+  type SimulationTripMetrics,
+} from "./SimulationQueues";
 
 const desktopQuery = "(min-width: 64rem)";
 function subscribeToDesktop(onChange: () => void) {
@@ -46,10 +51,38 @@ const LOG_BADGE_VARIANT: Record<TripState["log"][number]["kind"], "info" | "bran
   Jumped: "outline",
 };
 
-function AnnouncementLog({ state, stops }: {
+type LogFilter = "all" | "warnings" | "skipped" | "played";
+
+function AnnouncementLog({
+  state,
+  stops,
+  routeNumber,
+  isReturn,
+  onExportQaLog,
+}: {
   state: TripState;
   stops: ReturnType<typeof prepareSimulationStops>;
+  routeNumber: string;
+  isReturn: boolean;
+  onExportQaLog: () => void;
 }) {
+  const [filter, setFilter] = useState<LogFilter>("all");
+
+  const filteredLog = useMemo(() => {
+    const reversed = state.log.slice(-150).reverse();
+    if (filter === "all") return reversed;
+    if (filter === "warnings") {
+      return reversed.filter((e) => e.kind === "Audio unavailable" || e.kind === "Display unavailable");
+    }
+    if (filter === "skipped") return reversed.filter((e) => e.kind === "Skipped");
+    return reversed.filter((e) => e.kind === "Playing" || e.kind === "Finished");
+  }, [filter, state.log]);
+
+  const warningCount = state.log.filter(
+    (e) => e.kind === "Audio unavailable" || e.kind === "Display unavailable",
+  ).length;
+  const skippedCount = state.log.filter((e) => e.kind === "Skipped").length;
+
   return (
     <details className="group rounded-xl border border-border/80 bg-surface-sunken/40">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-foreground select-none">
@@ -58,17 +91,55 @@ function AnnouncementLog({ state, stops }: {
           Announcement log
         </span>
         <span className="flex items-center gap-1.5">
+          {warningCount > 0 && (
+            <Badge variant="warning" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+              {warningCount} warn
+            </Badge>
+          )}
           <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
             {state.log.length}
           </Badge>
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <div className="border-t border-border/70 p-2">
-        {state.log.length ? (
+      <div className="space-y-2 border-t border-border/70 p-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            {([
+              ["all", "All"],
+              ["played", "Played"],
+              ["skipped", `Skipped (${skippedCount})`],
+              ["warnings", `Warnings (${warningCount})`],
+            ] as const).map(([key, label]) => (
+              <Button
+                key={key}
+                type="button"
+                size="xs"
+                variant={filter === key ? "secondary" : "ghost"}
+                className="h-6 px-2 text-[11px]"
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="h-6 px-2 text-[11px]"
+            aria-label={`Export QA log for ${routeNumber || "route"} ${isReturn ? "return" : "outbound"}`}
+            onClick={onExportQaLog}
+          >
+            <Download className="size-3" data-icon="inline-start" />
+            QA JSON
+          </Button>
+        </div>
+
+        {filteredLog.length ? (
           <ol className="flex max-h-48 flex-col gap-1.5 overflow-auto text-xs">
-            {state.log.slice(-100).reverse().map(({ kind, stop, cue, played }, index) => (
-              <li key={`${state.run}-${state.log.length - index}`} className="flex flex-col gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1.5">
+            {filteredLog.map(({ kind, stop, cue, played }, index) => (
+              <li key={`${state.run}-${state.log.length - index}-${kind}`} className="flex flex-col gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-foreground">{stops[stop]?.name ?? `Stop ${stop + 1}`}</span>
                   <Badge variant={LOG_BADGE_VARIANT[kind]} className="h-4 shrink-0 px-1.5 text-[10px]">
@@ -85,7 +156,9 @@ function AnnouncementLog({ state, stops }: {
             ))}
           </ol>
         ) : (
-          <p className="py-2 text-center text-xs text-muted-foreground">Stop announcement activity will appear here during the trip.</p>
+          <p className="py-2 text-center text-xs text-muted-foreground">
+            {state.log.length ? "No log entries match this filter." : "Stop announcement activity will appear here during the trip."}
+          </p>
         )}
       </div>
     </details>
@@ -101,7 +174,6 @@ export default function RouteSimulation({ snapshot, onExit }: {
   const [scale, setScale] = useState(1);
   const [sound, setSound] = useState(snapshot.canUsePAS);
   const availableLanguages = useMemo(() => resolveSnapshotLanguages(snapshot), [snapshot]);
-  const [jump, setJump] = useState("0");
   const [followBus, setFollowBus] = useState(true);
   const [is3D, setIs3D] = useState(false);
   const [voice, setVoice] = useState(false);
@@ -159,15 +231,6 @@ export default function RouteSimulation({ snapshot, onExit }: {
       ? [`${stops[index - 1].name} to ${stop.name}`] : [])
     : [];
   const invalidEndpoints = !stops.length || stops[0].role !== "Source" || stops.at(-1)?.role !== "Destination";
-  const hasPreflightNotices =
-    road.isRouting ||
-    !roadRoutingConfigured ||
-    invalidEndpoints ||
-    missingLocations.length > 0 ||
-    unrouted.length > 0 ||
-    missingAudio.length > 0 ||
-    missingPrefixes.length > 0 ||
-    Boolean(road.error);
   const queuedIds = useMemo(() => new Set(state.queue.map((cue) => cue.id)), [state.queue]);
   const announcementMarkers = useMemo(
     () => (snapshot.canUsePAS
@@ -193,17 +256,22 @@ export default function RouteSimulation({ snapshot, onExit }: {
   useEffect(() => {
     if (!needsClock) return;
     let previous = performance.now();
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      dispatch({ type: "tick", ms: now - previous, speed, scale, plan });
+    let rafId = 0;
+    const step = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - previous));
       previous = now;
-    }, 80);
+      if (dt > 0) {
+        dispatch({ type: "tick", ms: dt, speed, scale, plan });
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+    rafId = window.requestAnimationFrame(step);
     const pauseWhenHidden = () => {
       if (playing && document.hidden) dispatch({ type: "pause" });
     };
     document.addEventListener("visibilitychange", pauseWhenHidden);
     return () => {
-      window.clearInterval(timer);
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener("visibilitychange", pauseWhenHidden);
     };
   }, [needsClock, plan, playing, scale, speed]);
@@ -227,6 +295,16 @@ export default function RouteSimulation({ snapshot, onExit }: {
     isFinished: mapFinished,
     suppressVoice,
   }), [currentStopIndex, mapFinished, mapPosition, mapSpeed, moving, suppressVoice]);
+  const navigationControls = useMemo(() => ({
+    navEnabled: isTrip,
+    followBus,
+    onFollowBusChange: setFollowBus,
+    is3D,
+    showTurnHud: turnHud,
+    voiceEnabled: voice,
+    fitRequestKey,
+    zoomRequest,
+  }), [fitRequestKey, followBus, is3D, isTrip, turnHud, voice, zoomRequest]);
   const nextStop = stops[state.stop + 1];
   const showMap = snapshot.canUsePAS && stops.some((stop) => stop.coordinates);
   const showMapPanel = showMap && panels.map;
@@ -272,6 +350,82 @@ export default function RouteSimulation({ snapshot, onExit }: {
       ))}
     </ol>
   );
+
+  const totalTripMeters = useMemo(
+    () => plan.reduce((sum, leg) => sum + leg.length, 0),
+    [plan],
+  );
+  const coveredTripMeters = useMemo(() => {
+    if (state.phase === "finished") return totalTripMeters;
+    const completed = plan.slice(0, state.stop).reduce((sum, leg) => sum + leg.length, 0);
+    return Math.min(totalTripMeters, completed + (state.atStop ? 0 : state.meters));
+  }, [plan, state.atStop, state.meters, state.phase, state.stop, totalTripMeters]);
+  const tripProgressPercent = totalTripMeters > 0
+    ? Math.min(100, Math.round((coveredTripMeters / totalTripMeters) * 100))
+    : 0;
+  const remainingTripMeters = Math.max(0, totalTripMeters - coveredTripMeters);
+  const tripEtaSeconds = speed > 0 && remainingTripMeters > 0
+    ? remainingTripMeters / ((speed * 1000) / 3600)
+    : null;
+  const activeLegLength = plan[Math.min(state.stop, Math.max(0, plan.length - 1))]?.length ?? 0;
+  const activeDistanceRule = useMemo(
+    () => resolvePasBucketForLegMeters(snapshot.rules, activeLegLength),
+    [activeLegLength, snapshot.rules],
+  );
+  const legLengths = useMemo(() => plan.map((leg) => leg.length), [plan]);
+  const tripMetrics: SimulationTripMetrics = {
+    coveredMeters: coveredTripMeters,
+    totalMeters: totalTripMeters,
+    progressPercent: tripProgressPercent,
+    etaSeconds: tripEtaSeconds,
+    activeRule: plan.length > 0 ? activeDistanceRule : null,
+    legLengths,
+  };
+  const preflightNotices = [
+    ...(!roadRoutingConfigured ? ["Configure Geoapify to calculate the driving route."] : []),
+    ...(invalidEndpoints ? ["Set a source and destination to run a trip."] : []),
+    ...(missingLocations.length > 0 ? [`Missing coordinates for ${missingLocations.map((stop) => stop.name).join(", ")}`] : []),
+    ...(unrouted.length > 0 ? [`Unrouted legs include ${unrouted.join(", ")}`] : []),
+    ...(missingAudio.length > 0 ? [`${hasAnyPrefix ? "Stage-only audio" : "LED-only announcements"} for ${missingAudio.map((stop) => stop.name).join(", ")}`] : []),
+    ...(missingPrefixes.length > 0 ? [`Missing stage audio for ${missingPrefixes.join("; ")}`] : []),
+    ...(road.error ? [road.error.message] : []),
+  ];
+  const readinessInfo: SimulationReadinessInfo = {
+    isIdle: state.phase === "idle",
+    isRouting: road.isRouting,
+    hasRoad,
+    totalStops: stops.length,
+    mappedStops: stops.length - missingLocations.length,
+    audioStops: stops.length - missingAudio.length,
+    prefixesReady: missingPrefixes.length === 0,
+    notices: preflightNotices,
+    canRetryRoad: Boolean(road.error),
+    onRetryRoad: road.retry,
+  };
+
+  function handleExportQaLog() {
+    const payload = {
+      routeNumber: snapshot.routeNumber,
+      direction: snapshot.isReturn ? "return" : "outbound",
+      exportedAt: new Date().toISOString(),
+      rules: snapshot.rules,
+      readiness: {
+        totalStops: stops.length,
+        mappedStops: stops.length - missingLocations.length,
+        audioStops: stops.length - missingAudio.length,
+        missingPrefixes,
+        unroutedLegs: unrouted,
+      },
+      log: state.log,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(snapshot.routeNumber || "route").replaceAll(/[^a-zA-Z0-9_-]/g, "_")}_qa_log.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   const tripStatus = state.phase === "finished"
     ? (state.active || state.queue.length ? "At destination · Announcements finishing" : "Trip complete")
@@ -372,23 +526,28 @@ export default function RouteSimulation({ snapshot, onExit }: {
                       <SelectValue>{`${speed} km/h`}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {[10, 20, 30, 40, 50, 60, 80].map((value) => (
-                        <SelectItem key={value} value={String(value)}>{value} km/h</SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {[10, 20, 30, 40, 50, 60, 80].map((value) => (
+                          <SelectItem key={value} value={String(value)}>{value} km/h</SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="font-medium" id={`${ids}-scale-label`}>Speed</span>
-                  <Tabs value={String(scale)} onValueChange={(value) => { if (value) setScale(Number(value)); }}>
-                    <TabsList aria-labelledby={`${ids}-scale-label`} className="h-7">
-                      {[1, 2, 5, 10, 20].map((value) => (
-                        <TabsTrigger key={value} value={String(value)} className="h-5.5 px-2 text-xs">
-                          {value}×
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  </Tabs>
+                  <Select value={String(scale)} onValueChange={(value) => { if (value) setScale(Number(value)); }}>
+                    <SelectTrigger size="sm" id={`${ids}-scale`} aria-labelledby={`${ids}-scale-label`} className="w-[72px] text-xs">
+                      <SelectValue>{`${scale}×`}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {[1, 2, 5, 10, 20].map((value) => (
+                          <SelectItem key={value} value={String(value)}>{value}×</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <Tooltip>
                   <TooltipTrigger
@@ -411,26 +570,6 @@ export default function RouteSimulation({ snapshot, onExit }: {
                   </TooltipContent>
                 </Tooltip>
               </div>
-              {isTrip && (
-                <>
-                  <Separator orientation="vertical" className="hidden h-5 sm:block" />
-                  <div className="flex items-center gap-1">
-                    <Select value={jump} onValueChange={(value) => { if (value !== null) setJump(value); }}>
-                      <SelectTrigger size="sm" aria-label="Jump destination" className="max-w-36 text-xs">
-                        <SelectValue>{stops[Number(jump)]?.name ?? "Select stop"}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {stops.map((stop, index) => (
-                          <SelectItem key={index} value={String(index)}>{stop.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button type="button" size="sm" variant="outline" onClick={() => dispatch({ type: "command", command: { kind: "jump", stop: Number(jump) } })}>
-                      Jump
-                    </Button>
-                  </div>
-                </>
-              )}
             </>
           )}
 
@@ -449,7 +588,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                       disabled={showMapPanel && visiblePanelCount <= 1}
                       onClick={() => togglePanel("map")}
                     >
-                      <MapIcon aria-hidden="true" data-icon="inline-start" />
+                      {showMapPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
                       Map
                     </Button>
                   }
@@ -471,7 +610,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     disabled={showBoardsPanel && visiblePanelCount <= 1}
                     onClick={() => togglePanel("boards")}
                   >
-                    <Monitor aria-hidden="true" data-icon="inline-start" />
+                    {showBoardsPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
                     Boards
                   </Button>
                 }
@@ -492,7 +631,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     disabled={showQueuesPanel && visiblePanelCount <= 1}
                     onClick={() => togglePanel("queues")}
                   >
-                    <ListOrdered aria-hidden="true" data-icon="inline-start" />
+                    {showQueuesPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
                     Queues
                   </Button>
                 }
@@ -506,22 +645,6 @@ export default function RouteSimulation({ snapshot, onExit }: {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
-        {snapshot.canUsePAS && state.phase === "idle" && hasPreflightNotices && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-surface-tinted px-3 py-2 text-xs" aria-label="Trip preflight">
-            {road.isRouting && <p role="status">Calculating driving route…</p>}
-            {!roadRoutingConfigured && <p>Configure Geoapify to calculate the driving route.</p>}
-            {invalidEndpoints && <p>Set a source and destination to run a trip.</p>}
-            {missingLocations.length > 0 && <p>Missing coordinates for {missingLocations.map((stop) => stop.name).join(", ")}</p>}
-            {unrouted.length > 0 && <p>Unrouted legs include {unrouted.join(", ")}</p>}
-            {missingAudio.length > 0 && (
-              <p>
-                {hasAnyPrefix ? "Stage-only audio" : "LED-only announcements"} for {missingAudio.map((stop) => stop.name).join(", ")}
-              </p>
-            )}
-            {missingPrefixes.length > 0 && <p>Missing stage audio for {missingPrefixes.join("; ")}</p>}
-            {road.error && <p role="status">{road.error.message} <Button type="button" size="xs" variant="secondary" onClick={road.retry}>Retry routing</Button></p>}
-          </div>
-        )}
         <ResizablePanelGroup
           groupRef={panelGroupRef}
           orientation={horizontal ? "horizontal" : "vertical"}
@@ -546,7 +669,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                         timeline={mapFallback}
                         resolvedRoadRoute={activeRoad}
                         headless
-                        navigationControls={{ navEnabled: isTrip, followBus, onFollowBusChange: setFollowBus, is3D, showTurnHud: turnHud, voiceEnabled: voice, fitRequestKey, zoomRequest }}
+                        navigationControls={navigationControls}
                         announcementMarkers={announcementMarkers}
                         showAnnouncementMarkers={showAnnouncements}
                         bottomLeftOverlay={tripStatus ? (
@@ -657,7 +780,17 @@ export default function RouteSimulation({ snapshot, onExit }: {
               state={state}
               stops={stops}
               canUsePAS={snapshot.canUsePAS}
-              announcementLog={<AnnouncementLog state={state} stops={stops} />}
+              tripMetrics={tripMetrics}
+              readiness={readinessInfo}
+              announcementLog={
+                <AnnouncementLog
+                  state={state}
+                  stops={stops}
+                  routeNumber={snapshot.routeNumber}
+                  isReturn={snapshot.isReturn}
+                  onExportQaLog={handleExportQaLog}
+                />
+              }
             />
           </ResizablePanel>
         </ResizablePanelGroup>

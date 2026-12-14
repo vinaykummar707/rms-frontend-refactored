@@ -21,6 +21,7 @@ import { OrganizationsPage } from "@/pages/organizations/OrganizationsPage";
 import { RegionsPage } from "@/pages/regions/RegionsPage";
 import { DepotsPage } from "@/pages/depots/DepotsPage";
 import { BusRegistryPage } from "@/pages/buses/BusRegistryPage";
+import { BusLiveTelemetryPage } from "@/pages/buses/BusLiveTelemetryPage";
 import { RoutesPage } from "@/pages/routes/RoutesPage";
 import { RegularRoutesPage } from "@/pages/regularRoutes/RegularRoutesPage";
 import { UsersPage } from "@/pages/users/UsersPage";
@@ -30,6 +31,7 @@ import { BusKioskPage } from "@/pages/busKiosk/BusKioskPage";
 import { PremadeAudiosPage } from "@/pages/premadeAudios/PremadeAudiosPage";
 import { StageAudiosPage } from "@/pages/stageAudios/StageAudiosPage";
 import { AccessRegistryPage } from "@/pages/roles/AccessRegistryPage";
+import { FontConfigurationPage } from "@/pages/fonts";
 import { CreateRoutePage } from "@/pages/routes/CreateRoutePage";
 import { RoutePlaceholder } from "./RoutePlaceholder";
 import { ROUTES } from "@/navigation/routes";
@@ -183,6 +185,36 @@ export function AppRouter() {
           }
         />
 
+        {/* Bus Live CAN Telemetry & Stream Console */}
+        <Route
+          path="buses/telemetry"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("buses")?.permission}
+              roles={getProtectedMeta("buses")?.roles || []}
+              features={getProtectedMeta("buses")?.features || []}
+            >
+              <MaintenanceGuard pageKey="buses">
+                <BusLiveTelemetryPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="buses/:busId/telemetry"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("buses")?.permission}
+              roles={getProtectedMeta("buses")?.roles || []}
+              features={getProtectedMeta("buses")?.features || []}
+            >
+              <MaintenanceGuard pageKey="buses">
+                <BusLiveTelemetryPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+
         {/* Routes Page */}
         <Route
           path="routes"
@@ -327,6 +359,22 @@ export function AppRouter() {
           }
         />
 
+        {/* Global Display Font Configuration Page */}
+        <Route
+          path="fonts"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("fonts")?.permission}
+              roles={getProtectedMeta("fonts")?.roles || []}
+              features={getProtectedMeta("fonts")?.features || []}
+            >
+              <MaintenanceGuard pageKey="fonts">
+                <FontConfigurationPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+
         {/* Other Protected Route Boundaries */}
         {PROTECTED_ROUTES_METADATA.filter(
           (routeMeta) =>
@@ -341,7 +389,8 @@ export function AppRouter() {
             routeMeta.path !== "stops" &&
             routeMeta.path !== "premade-audios" &&
             routeMeta.path !== "stage-audios" &&
-            routeMeta.path !== "roles"
+            routeMeta.path !== "roles" &&
+            routeMeta.path !== "fonts"
         ).map((routeMeta) => (
           <Route
             key={routeMeta.path}

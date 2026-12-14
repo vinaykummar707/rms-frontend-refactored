@@ -122,6 +122,8 @@ export function JourneyRouteMap({
   const mapRef = useRef<MapRef>(null);
   const smoothedBearingRef = useRef<number | null>(null);
   const justEnteredNavRef = useRef(false);
+  const lastCamTickRef = useRef<number | null>(null);
+  const entryEaseUntilRef = useRef(0);
   const prevNavEnabledRef = useRef<boolean>(false);
   const prevFollowBusRef = useRef<boolean>(true);
   const lastFitKeyRef = useRef<number>(navigationControls?.fitRequestKey ?? 0);
@@ -421,30 +423,52 @@ export function JourneyRouteMap({
   }, [fitRoute, followBus, navMode, status]);
 
   useEffect(() => {
-    if (status !== "ready" || !followBus) return;
+    if (status !== "ready" || !followBus) {
+      lastCamTickRef.current = null;
+      entryEaseUntilRef.current = 0;
+      return;
+    }
     const map = mapRef.current;
     if (!map) return;
 
+    const now = performance.now();
+    const dtSec = lastCamTickRef.current === null
+      ? 1 / 60
+      : Math.min(0.1, Math.max(0.001, (now - lastCamTickRef.current) / 1000));
+    lastCamTickRef.current = now;
+
     if (navMode && navSnapshot) {
+      const alpha = 1 - Math.exp(-dtSec * 6);
       const nextBearing = smoothedBearingRef.current === null
         ? navSnapshot.bearing
-        : smoothBearingDegrees(smoothedBearingRef.current, navSnapshot.bearing, 0.35);
+        : smoothBearingDegrees(smoothedBearingRef.current, navSnapshot.bearing, alpha);
       smoothedBearingRef.current = nextBearing;
       const enteredNow = justEnteredNavRef.current;
       justEnteredNavRef.current = false;
-      map.easeTo({
+      const cameraTarget = {
         center: navSnapshot.busPosition,
         bearing: nextBearing,
         pitch: is3D ? 55 : 0,
         zoom: Math.max(16.8, map.getZoom()),
-        duration: enteredNow ? 550 : 180,
-        ...(!enteredNow && { easing: (t: number) => t }),
-      });
+      };
+      if (enteredNow) {
+        entryEaseUntilRef.current = now + 550;
+        map.easeTo({ ...cameraTarget, duration: 550 });
+      } else if (now >= entryEaseUntilRef.current) {
+        map.jumpTo(cameraTarget);
+      }
       return;
     }
 
     if (busPosition && (busStopIndex > 0 || busProgress > 0)) {
-      map.easeTo({ center: busPosition, bearing: 0, pitch: 0, duration: 180 });
+      const enteredNow = justEnteredNavRef.current;
+      justEnteredNavRef.current = false;
+      if (enteredNow) {
+        entryEaseUntilRef.current = now + 300;
+        map.easeTo({ center: busPosition, bearing: 0, pitch: 0, duration: 300 });
+      } else if (now >= entryEaseUntilRef.current) {
+        map.jumpTo({ center: busPosition, bearing: 0, pitch: 0 });
+      }
     }
   }, [busPosition, busProgress, busStopIndex, followBus, is3D, navMode, navSnapshot, status]);
 

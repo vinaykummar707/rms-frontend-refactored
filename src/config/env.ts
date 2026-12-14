@@ -22,6 +22,11 @@ const envSchema = z.object({
   VITE_V1_APP_URL: z
     .string()
     .default("http://31.97.228.29:9091"),
+  VITE_TTS_API_URL: z
+    .string()
+    .trim()
+    .optional()
+    .default(""),
   VITE_SARVAM_API_KEY: z
     .string()
     .optional()
@@ -72,6 +77,7 @@ const parsedEnv = envSchema.safeParse({
   VITE_CONTROLLER_API_URL: import.meta.env.VITE_CONTROLLER_API_URL,
   VITE_BITMAP_API_URL: import.meta.env.VITE_BITMAP_API_URL,
   VITE_V1_APP_URL: import.meta.env.VITE_V1_APP_URL,
+  VITE_TTS_API_URL: emptyToUndefined(import.meta.env.VITE_TTS_API_URL),
   VITE_SARVAM_API_KEY: import.meta.env.VITE_SARVAM_API_KEY,
   VITE_GEOAPIFY_API_KEY: import.meta.env.VITE_GEOAPIFY_API_KEY,
   VITE_MAP_DEFAULT_LATITUDE: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_LATITUDE),

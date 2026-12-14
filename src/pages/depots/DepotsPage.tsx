@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
@@ -49,6 +49,10 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { TerritoryCoverageMap } from "@/components/common/TerritoryCoverageMap";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDepotTerritoryStats } from "@/features/depots/hooks/useDepotTerritoryStats";
+import type { DepotTerritorySummary } from "@/features/depots/utils/depotTerritory";
 import { validateDepotImportRows } from "@/shared/utils/excelImport";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -62,19 +66,23 @@ import {
   Compass,
   Box,
   FileSpreadsheet,
+  LayoutGrid,
+  Map as MapIcon,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 
 export function DepotsPage() {
-  const { user, can, hasFeature, scopeOf } = useAccess();
+  const navigate = useNavigate();
+  const { user, isSuperAdmin, can, hasFeature, scopeOf } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore(
     (state) => state.depotsPageRegion ?? state.selectedRegion
   );
   const setDepotsPageRegion = useRegionStore((state) => state.setDepotsPageRegion);
+  const setGlobalSelectedRegion = useRegionStore((state) => state.setSelectedRegion);
 
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
@@ -85,9 +93,11 @@ export function DepotsPage() {
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const canManage = can(PERMISSIONS.DEPOTS_MANAGE);
   const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
+  const canUsePAS = isSuperAdmin || hasFeature(FEATURES.PAS);
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState("");
+  const [viewMode, setViewMode] = useState<"cards" | "map">("cards");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Dialog States
@@ -199,11 +209,48 @@ export function DepotsPage() {
     );
   }, [rawDepots, searchTerm, regionMap]);
 
+  const {
+    summaries: territorySummaries,
+    isLoading: isTerritoryLoading,
+    isError: isTerritoryError,
+    refetch: refetchTerritory,
+  } = useDepotTerritoryStats({
+    organizationId: activeOrgId,
+    regions,
+    depots: filteredDepots,
+    enabled: canUsePAS && viewMode === "map" && Boolean(activeOrgId),
+  });
+
+  const handleFilterToDepot = (summary: DepotTerritorySummary) => {
+    const match = rawDepots.find((d) => d.id === summary.depotId);
+    if (match) {
+      setSelectedDepot(match);
+    }
+    setSearchTerm(summary.depotName);
+    setViewMode("cards");
+    notify.info(`Filtered to depot "${summary.depotName}"`);
+  };
+
+  const handleNavigateModule = (
+    module: "routes" | "buses" | "stops" | "depots",
+    summary: DepotTerritorySummary
+  ) => {
+    const regionMatch = regions.find((r) => r.id === summary.regionId);
+    const depotMatch = rawDepots.find((d) => d.id === summary.depotId);
+    if (regionMatch) setGlobalSelectedRegion(regionMatch);
+    if (depotMatch) setSelectedDepot(depotMatch);
+    navigate(`/home/${module}`);
+  };
+
   // Handle Refresh
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      await Promise.all([refetchDepots(), refetchRegions()]);
+      await Promise.all([
+        refetchDepots(),
+        refetchRegions(),
+        ...(viewMode === "map" ? [refetchTerritory()] : []),
+      ]);
       notify.info("Depot list refreshed");
     } finally {
       setIsRefreshing(false);
@@ -471,6 +518,29 @@ export function DepotsPage() {
             </div>
           )}
         </div>
+
+        {canUsePAS && (
+          <ToggleGroup
+            value={[viewMode]}
+            onValueChange={(next) => {
+              const mode = next[0] as "cards" | "map" | undefined;
+              if (mode) setViewMode(mode);
+            }}
+            variant="outline"
+            size="sm"
+            spacing={0}
+            aria-label="Depots layout mode"
+          >
+            <ToggleGroupItem value="cards" aria-label="Cards view" className="gap-1.5 px-2.5">
+              <LayoutGrid className="size-3.5" />
+              Cards
+            </ToggleGroupItem>
+            <ToggleGroupItem value="map" aria-label="Territory map view" className="gap-1.5 px-2.5">
+              <MapIcon className="size-3.5" />
+              Territory Map
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
       </div>
 
       {/* No Active Organization Selected */}
@@ -541,6 +611,17 @@ export function DepotsPage() {
               </Button>
             ) : undefined
           }
+        />
+      ) : canUsePAS && viewMode === "map" ? (
+        <TerritoryCoverageMap
+          summaries={territorySummaries}
+          isLoading={isLoading || isTerritoryLoading}
+          isError={isTerritoryError}
+          onRetry={() => refetchTerritory()}
+          activeRegionId={selectedRegion?.id ?? null}
+          activeDepotId={selectedDepot?.id ?? null}
+          onFilterDepot={handleFilterToDepot}
+          onNavigateModule={handleNavigateModule}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

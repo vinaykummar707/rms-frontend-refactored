@@ -72,6 +72,7 @@ export function useBuses(depotId?: string, organizationId?: string) {
     return buses.filter((bus) => {
       if (bus.registration_number.toLowerCase().includes(search)) return true;
       if (bus.wifi_ip && bus.wifi_ip.toLowerCase().includes(search)) return true;
+      if (bus.device_id && bus.device_id.toLowerCase().includes(search)) return true;
       return (bus.bus_cameras || []).some(
         (cam) =>
           cam.camera_ip.toLowerCase().includes(search) ||

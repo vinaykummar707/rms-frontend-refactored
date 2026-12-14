@@ -16,6 +16,7 @@ import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
 import { routeCrud } from "@/features/routes/api/routeCrud";
+import { stopCrud } from "@/features/stops/api/stopCrud";
 import {
   createReturnRoute,
   duplicateRoute,
@@ -27,6 +28,7 @@ import { notify } from "@/core/notifications/notificationService";
 import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
 import type { IRoute } from "@/shared/types/route";
+import type { IStop } from "@/shared/types/stop";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -45,6 +47,7 @@ import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { RouteTable } from "./components/RouteTable";
 import { RouteExportButton } from "./components/RouteExportButton";
 import { MixedVersionExportDialog } from "./components/MixedVersionExportDialog";
+import { RoutePreviewMapDialog } from "./components/RoutePreviewMapDialog";
 import {
   WifiTransferStatusBadge,
   WifiTransferDialog,
@@ -118,6 +121,7 @@ export function RoutesPage() {
   const [pasManualStop, setPasManualStop] = useState<"0" | "1" | "2">("1");
 
   // Dialog States
+  const [previewRoute, setPreviewRoute] = useState<IRoute | null>(null);
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
@@ -192,6 +196,16 @@ export function RoutesPage() {
     const list = (routesData?.data as IRoute[]) || [];
     return sortByLatestCreated(list);
   }, [routesData]);
+
+  // Depot Stops Catalog for Route Map Preview (lazy-loaded on demand under PAS)
+  const { data: depotStopsData } = stopCrud.useList({
+    filters: { depot_id: selectedDepot?.id || "" },
+    skip: !selectedDepot?.id || !canUsePAS || !previewRoute,
+  });
+  const depotStops = useMemo(
+    () => ((depotStopsData?.data as IStop[]) || []),
+    [depotStopsData]
+  );
 
   const userRegionId = user?.region?.id || (user as any)?.region_id;
   const userDepotId = user?.depot?.id || (user as any)?.depot_id;
@@ -923,12 +937,27 @@ export function RoutesPage() {
           onSelectedChange={handleSelectedChange}
           onSelectAllChange={handleSelectAllChange}
           highlightedRouteId={highlightRouteId}
+          onPreviewMap={canUsePAS ? setPreviewRoute : undefined}
           onEdit={handleEditRoute}
           onDuplicate={handleDuplicateRoute}
           onReturn={handleReturnRoute}
           onDelete={handlePromptDeleteRoute}
           canManage={canManage}
           isLoading={isRoutesLoading}
+        />
+      )}
+
+      {/* Route Quick-Preview Map Dialog (PAS module) */}
+      {canUsePAS && (
+        <RoutePreviewMapDialog
+          route={previewRoute}
+          open={Boolean(previewRoute)}
+          onOpenChange={(next) => {
+            if (!next) setPreviewRoute(null);
+          }}
+          allRoutes={rawRoutes}
+          catalogStops={depotStops}
+          onEditRoute={canManage ? handleEditRoute : undefined}
         />
       )}
 

@@ -16,13 +16,32 @@ import { DataTablePagination } from "@/components/common/DataTablePagination";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { formatDate } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
-import type { IBusWithCameras } from "@/shared/types/bus";
-import { Bus, Camera, Copy, Pencil, Trash2, Wifi } from "lucide-react";
+import {
+  formatPacketAge,
+  getBusTelemetryStatus,
+  type BusTelemetryStatus,
+} from "@/features/buses/services/busTelemetryService";
+import type { IBusTelemetryLatest, IBusWithCameras } from "@/shared/types/bus";
+import { Activity, Bus, Camera, Copy, Gauge, Pencil, Trash2, Wifi } from "lucide-react";
+
+const TELEMETRY_BADGE_MAP: Record<
+  BusTelemetryStatus,
+  { label: string; variant: "success" | "info" | "destructive" | "warning" | "secondary" }
+> = {
+  moving: { label: "Moving", variant: "success" },
+  idle: { label: "Idle", variant: "info" },
+  fault: { label: "Fault", variant: "destructive" },
+  offline: { label: "Offline", variant: "warning" },
+  none: { label: "No Signal", variant: "secondary" },
+};
 
 interface BusTableProps {
   buses: IBusWithCameras[];
   isLoading?: boolean;
   canManage?: boolean;
+  canUseITMS?: boolean;
+  telemetryByBusId?: Map<string, IBusTelemetryLatest>;
+  onOpenTelemetry?: (bus: IBusWithCameras) => void;
   onEdit: (bus: IBusWithCameras) => void;
   onDelete: (bus: IBusWithCameras) => void;
   selectedBusIds?: string[];
@@ -34,6 +53,9 @@ export function BusTable({
   buses,
   isLoading = false,
   canManage = false,
+  canUseITMS = false,
+  telemetryByBusId,
+  onOpenTelemetry,
   onEdit,
   onDelete,
   selectedBusIds = [],
@@ -42,6 +64,17 @@ export function BusTable({
 }: BusTableProps) {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!canUseITMS) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [canUseITMS]);
+
+  const showActions = canManage || (canUseITMS && Boolean(onOpenTelemetry));
 
   const showSelection = Boolean(onToggleSelect);
   const allSelected =
@@ -106,9 +139,10 @@ export function BusTable({
             <TableHead className="w-[200px]">Registration Number</TableHead>
             <TableHead className="w-[180px]">Wi-Fi IP Address</TableHead>
             <TableHead>Attached Cameras</TableHead>
+            {canUseITMS && <TableHead className="w-[190px]">Live CAN &amp; GPS</TableHead>}
             <TableHead className="w-[100px]">Status</TableHead>
             <TableHead className="w-[130px]">Registered</TableHead>
-            {canManage && <TableHead className="w-[100px] text-right">Actions</TableHead>}
+            {showActions && <TableHead className="w-[130px] text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -131,9 +165,16 @@ export function BusTable({
                     <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-brand-border/60 bg-brand-subtle text-brand-subtle-foreground">
                       <Bus className="size-3.5" />
                     </div>
-                    <span className="font-mono text-xs font-semibold text-foreground">
-                      {bus.registration_number}
-                    </span>
+                    <div className="min-w-0">
+                      <span className="block font-mono text-xs font-semibold text-foreground">
+                        {bus.registration_number}
+                      </span>
+                      {canUseITMS && bus.device_id && (
+                        <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                          OBU: {bus.device_id}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
 
@@ -219,6 +260,50 @@ export function BusTable({
                   )}
                 </TableCell>
 
+                {canUseITMS && (
+                  <TableCell className="py-3 align-top">
+                    {(() => {
+                      const latest = telemetryByBusId?.get(bus.id);
+                      const status = getBusTelemetryStatus(latest, nowMs);
+                      const badgeMeta = TELEMETRY_BADGE_MAP[status];
+                      const dtcCount = latest?.dtc_codes?.length ?? 0;
+
+                      if (!latest) {
+                        return (
+                          <div className="space-y-1">
+                            <Badge variant={badgeMeta.variant}>{badgeMeta.label}</Badge>
+                            <p className="text-[11px] text-muted-foreground">
+                              Awaiting packet
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={badgeMeta.variant}>{badgeMeta.label}</Badge>
+                            {dtcCount > 0 && (
+                              <Badge variant="destructive" className="text-[10px]">
+                                {dtcCount} DTC
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+                            {latest.speed_kmh != null && (
+                              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                                <Gauge className="size-3 text-primary" />
+                                {Math.round(latest.speed_kmh)} km/h
+                              </span>
+                            )}
+                            <span>{formatPacketAge(latest.recorded_at, nowMs)}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </TableCell>
+                )}
+
                 <TableCell className="py-3 align-top">
                   <Badge variant={bus.active !== false ? "success" : "secondary"}>
                     {bus.active !== false ? "Active" : "Inactive"}
@@ -229,29 +314,45 @@ export function BusTable({
                   {formatDate(bus.created_at)}
                 </TableCell>
 
-                {canManage && (
+                {showActions && (
                   <TableCell className="py-3 text-right align-top">
                     <div className="inline-flex items-center justify-end gap-1">
-                      <ActionTooltip label="Edit bus">
-                        <Button
-                          variant="soft"
-                          size="icon-xs"
-                          onClick={() => onEdit(bus)}
-                          aria-label={`Edit bus ${bus.registration_number}`}
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                      </ActionTooltip>
-                      <ActionTooltip label="Delete bus">
-                        <Button
-                          variant="destructive"
-                          size="icon-xs"
-                          onClick={() => onDelete(bus)}
-                          aria-label={`Delete bus ${bus.registration_number}`}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </ActionTooltip>
+                      {canUseITMS && onOpenTelemetry && (
+                        <ActionTooltip label="Live Telemetry & Cameras">
+                          <Button
+                            variant="soft"
+                            size="icon-xs"
+                            onClick={() => onOpenTelemetry(bus)}
+                            aria-label={`Open live telemetry for ${bus.registration_number}`}
+                          >
+                            <Activity className="size-3.5" />
+                          </Button>
+                        </ActionTooltip>
+                      )}
+                      {canManage && (
+                        <>
+                          <ActionTooltip label="Edit bus">
+                            <Button
+                              variant="soft"
+                              size="icon-xs"
+                              onClick={() => onEdit(bus)}
+                              aria-label={`Edit bus ${bus.registration_number}`}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          </ActionTooltip>
+                          <ActionTooltip label="Delete bus">
+                            <Button
+                              variant="destructive"
+                              size="icon-xs"
+                              onClick={() => onDelete(bus)}
+                              aria-label={`Delete bus ${bus.registration_number}`}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </ActionTooltip>
+                        </>
+                      )}
                     </div>
                   </TableCell>
                 )}

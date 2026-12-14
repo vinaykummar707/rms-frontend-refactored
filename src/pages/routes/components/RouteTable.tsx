@@ -38,6 +38,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Route as RouteIcon,
+  Map as MapIcon,
 } from "lucide-react";
 
 const PAGE_SIZE_OPTIONS = [
@@ -66,6 +67,7 @@ export interface RouteTableProps {
   onSelectedChange?: (routeId: string, selected: boolean) => void;
   onSelectAllChange?: (checked: boolean, pageRouteIds?: string[]) => void;
   highlightedRouteId?: string | null;
+  onPreviewMap?: (route: IRoute) => void;
   onEdit?: (routeId: string) => void;
   onDuplicate?: (routeId: string, suffix: string) => void;
   onReturn?: (routeId: string, suffix: string) => void;
@@ -83,6 +85,7 @@ export function RouteTable({
   onSelectedChange,
   onSelectAllChange,
   highlightedRouteId,
+  onPreviewMap,
   onEdit,
   onDuplicate,
   onReturn,
@@ -381,52 +384,69 @@ export function RouteTable({
                     </TableCell>
 
                     {/* Actions Column */}
-                    <TableCell className="w-[148px] min-w-[148px] py-2 pr-4 text-right">
-                      {canManage && (
+                    <TableCell className="w-[178px] min-w-[178px] py-2 pr-4 text-right">
+                      {(canManage || onPreviewMap) && (
                         <div className="flex items-center justify-end gap-1">
-                          <ActionTooltip label="Edit Route" side="top">
-                            <Button
-                              variant="soft"
-                              size="icon-xs"
-                              onClick={() => onEdit?.(route.id)}
-                              aria-label={`Edit route ${route.route_number}`}
-                            >
-                              <Pencil className="size-3.5" />
-                            </Button>
-                          </ActionTooltip>
+                          {onPreviewMap && (
+                            <ActionTooltip label="Preview Route Map" side="top">
+                              <Button
+                                variant="outline"
+                                size="icon-xs"
+                                onClick={() => onPreviewMap(route)}
+                                aria-label={`Preview map for route ${route.route_number}`}
+                              >
+                                <MapIcon className="size-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                          )}
 
-                          <ActionTooltip label="Duplicate Route" side="top">
-                            <Button
-                              variant="secondary"
-                              size="icon-xs"
-                              onClick={() => onDuplicate?.(route.id, "D")}
-                              aria-label={`Duplicate route ${route.route_number}`}
-                            >
-                              <Copy className="size-3.5" />
-                            </Button>
-                          </ActionTooltip>
+                          {canManage && (
+                            <>
+                              <ActionTooltip label="Edit Route" side="top">
+                                <Button
+                                  variant="soft"
+                                  size="icon-xs"
+                                  onClick={() => onEdit?.(route.id)}
+                                  aria-label={`Edit route ${route.route_number}`}
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                              </ActionTooltip>
 
-                          <ActionTooltip label="Create Return Route" side="top">
-                            <Button
-                              variant="outline"
-                              size="icon-xs"
-                              onClick={() => onReturn?.(route.id, "(Return)")}
-                              aria-label={`Create return route for ${route.route_number}`}
-                            >
-                              <ArrowLeftRight className="size-3.5" />
-                            </Button>
-                          </ActionTooltip>
+                              <ActionTooltip label="Duplicate Route" side="top">
+                                <Button
+                                  variant="secondary"
+                                  size="icon-xs"
+                                  onClick={() => onDuplicate?.(route.id, "D")}
+                                  aria-label={`Duplicate route ${route.route_number}`}
+                                >
+                                  <Copy className="size-3.5" />
+                                </Button>
+                              </ActionTooltip>
 
-                          <ActionTooltip label="Delete Route" side="top">
-                            <Button
-                              variant="destructive"
-                              size="icon-xs"
-                              onClick={() => onDelete?.(route)}
-                              aria-label={`Delete route ${route.route_number}`}
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          </ActionTooltip>
+                              <ActionTooltip label="Create Return Route" side="top">
+                                <Button
+                                  variant="outline"
+                                  size="icon-xs"
+                                  onClick={() => onReturn?.(route.id, "(Return)")}
+                                  aria-label={`Create return route for ${route.route_number}`}
+                                >
+                                  <ArrowLeftRight className="size-3.5" />
+                                </Button>
+                              </ActionTooltip>
+
+                              <ActionTooltip label="Delete Route" side="top">
+                                <Button
+                                  variant="destructive"
+                                  size="icon-xs"
+                                  onClick={() => onDelete?.(route)}
+                                  aria-label={`Delete route ${route.route_number}`}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </ActionTooltip>
+                            </>
+                          )}
                         </div>
                       )}
                     </TableCell>

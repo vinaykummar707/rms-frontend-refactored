@@ -5,8 +5,12 @@ import {
   DEFAULT_VOICE,
   resolveVoice,
   createSyntheticWavBlob,
+  getTtsSynthesizeUrl,
 } from "../services/edgeTtsService";
-import { normalizeStopNameForSpeech } from "../../../../server/ttsServer";
+import {
+  isAllowedTtsOrigin,
+  normalizeStopNameForSpeech,
+} from "../../../../server/ttsServer";
 
 describe("Edge-TTS Service & Voice Catalog", () => {
   it("should have English (India) as the default language and Neerja as default voice", () => {
@@ -70,6 +74,22 @@ describe("Edge-TTS Service & Voice Catalog", () => {
     // Regional Indic scripts preserved without corruption
     expect(normalizeStopNameForSpeech("ಕೆಂಪೇಗೌಡ ಬಸ್ ನಿಲ್ದಾಣ")).toBe("ಕೆಂಪೇಗೌಡ ಬಸ್ ನಿಲ್ದಾಣ");
     expect(normalizeStopNameForSpeech("शिवाजी नगर")).toBe("शिवाजी नगर");
+  });
+
+  it("allows TTS requests from https://app.navitronix.in and builds synthesis URLs", () => {
+    expect(isAllowedTtsOrigin("https://app.navitronix.in")).toBe(true);
+    expect(isAllowedTtsOrigin("https://www.app.navitronix.in")).toBe(true);
+    expect(isAllowedTtsOrigin("http://31.97.228.29:5173")).toBe(true);
+    expect(isAllowedTtsOrigin("http://localhost:9092")).toBe(true);
+    expect(isAllowedTtsOrigin("https://evil.example.com")).toBe(false);
+
+    expect(getTtsSynthesizeUrl("")).toBe("/api/tts/synthesize");
+    expect(getTtsSynthesizeUrl("https://tts.navitronix.in/")).toBe(
+      "https://tts.navitronix.in/api/tts/synthesize"
+    );
+    expect(getTtsSynthesizeUrl("https://api.navitronix.in/api/tts")).toBe(
+      "https://api.navitronix.in/api/tts/synthesize"
+    );
   });
 });
 

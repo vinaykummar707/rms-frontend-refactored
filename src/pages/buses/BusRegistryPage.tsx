@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
@@ -29,23 +29,30 @@ import { EmptyState } from "@/components/common/StateFeedback";
 import { BusTable } from "./components/BusTable";
 import { BusDialog } from "./components/BusDialog";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
+import { BusLiveTelemetryMap } from "./components/BusLiveTelemetryMap";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDepotBusLiveTelemetry } from "@/features/buses/hooks/useBusLiveTelemetry";
 import { validateBusImportRows } from "@/shared/utils/excelImport";
 import { downloadCsvFile } from "@/shared/utils/csvExport";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  Activity,
   Box,
   Building2,
   Bus,
   Download,
   FileSpreadsheet,
+  Map as MapIcon,
   Plus,
   RefreshCw,
+  Table2,
   Warehouse,
 } from "lucide-react";
 
 export function BusRegistryPage() {
-  const { user, can, hasFeature, scopeOf } = useAccess();
+  const navigate = useNavigate();
+  const { user, can, hasFeature, scopeOf, isSuperAdmin } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
@@ -61,6 +68,7 @@ export function BusRegistryPage() {
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.BUSES_MANAGE);
   const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
+  const canUseITMS = isSuperAdmin || hasFeature(FEATURES.ITMS);
 
   const userRegionId = user?.region?.id || user?.region_id;
   const userDepotId = user?.depot?.id || user?.depot_id;
@@ -68,6 +76,7 @@ export function BusRegistryPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBus, setEditingBus] = useState<IBusWithCameras | null>(null);
   const [deletingBus, setDeletingBus] = useState<IBusWithCameras | null>(null);
+  const [viewMode, setViewMode] = useState<"table" | "map">("table");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -217,10 +226,25 @@ export function BusRegistryPage() {
     isDeleting,
   } = useBuses(selectedDepot?.id, activeOrgId);
 
+  const {
+    telemetryByBusId,
+    isLoading: isTelemetryLoading,
+    refetch: refetchTelemetry,
+  } = useDepotBusLiveTelemetry({
+    depotId: selectedDepot?.id,
+    organizationId: activeOrgId,
+    enabled: canUseITMS && Boolean(selectedDepot?.id),
+  });
+
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      await Promise.all([refetchRegions(), refetchDepots(), refetchBuses()]);
+      await Promise.all([
+        refetchRegions(),
+        refetchDepots(),
+        refetchBuses(),
+        ...(canUseITMS && selectedDepot?.id ? [refetchTelemetry()] : []),
+      ]);
       notify.success("Bus registry refreshed");
     } catch {
       notify.error("Failed to refresh bus registry");
@@ -337,6 +361,16 @@ export function BusRegistryPage() {
                 Import Excel
               </Button>
             )}
+            {canUseITMS && selectedDepot && buses.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/home/buses/${buses[0].id}/telemetry`)}
+              >
+                <Activity data-icon="inline-start" />
+                Live Telemetry Hub
+              </Button>
+            )}
             {canManage && selectedDepot && (
               <Button
                 size="sm"
@@ -432,6 +466,37 @@ export function BusRegistryPage() {
             </Field>
           )}
         </div>
+
+        {canUseITMS && selectedDepot && (
+          <div className="flex items-center justify-between gap-2 lg:justify-end">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground lg:hidden">
+              <Activity className="size-3.5 text-primary" />
+              ITMS Live View
+            </span>
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[viewMode]}
+              onValueChange={(nextValues) => {
+                const next = nextValues[0];
+                if (next === "table" || next === "map") {
+                  setViewMode(next);
+                }
+              }}
+              aria-label="Bus registry view mode"
+            >
+              <ToggleGroupItem value="table" aria-label="Table view">
+                <Table2 className="size-3.5" data-icon="inline-start" />
+                Table
+              </ToggleGroupItem>
+              <ToggleGroupItem value="map" aria-label="Live fleet map view">
+                <MapIcon className="size-3.5" data-icon="inline-start" />
+                Live Fleet Map
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        )}
       </div>
 
       {/* Main Content */}
@@ -473,11 +538,21 @@ export function BusRegistryPage() {
             </Button>
           }
         />
+      ) : canUseITMS && viewMode === "map" ? (
+        <BusLiveTelemetryMap
+          buses={filteredBuses}
+          telemetryByBusId={telemetryByBusId}
+          isLoading={isBusesLoading || isTelemetryLoading}
+          onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
+        />
       ) : (
         <BusTable
           buses={filteredBuses}
           isLoading={isBusesLoading || isRegionsLoading || isDepotsLoading}
           canManage={canManage}
+          canUseITMS={canUseITMS}
+          telemetryByBusId={telemetryByBusId}
+          onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
           selectedBusIds={selectedBusIds}
           onToggleSelect={handleToggleBusSelect}
           onSelectAll={handleSelectAllBuses}
@@ -500,6 +575,7 @@ export function BusRegistryPage() {
           depotId={selectedDepot.id}
           depotName={selectedDepot.name}
           createdBy={user?.user_id || user?.id}
+          canUseITMS={canUseITMS}
           onSave={handleSaveBus}
         />
       )}

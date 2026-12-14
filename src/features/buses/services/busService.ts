@@ -56,6 +56,9 @@ function normalizeCameraRows(busId: string, cameras: IBusCameraInput[]) {
       label: cam.label?.trim() || null,
       serial_number: cam.serial_number?.trim() || null,
       maker: cam.maker?.trim() || null,
+      stream_url: cam.stream_url?.trim() || null,
+      stream_protocol: cam.stream_protocol || "hls",
+      stream_status: cam.stream_status || (cam.stream_url?.trim() ? "online" : "unknown"),
       display_order: typeof cam.display_order === "number" ? cam.display_order : index,
     }));
 }
@@ -68,6 +71,7 @@ export async function createBusWithCameras(
     ...payload,
     registration_number: normalizeRegistrationNumber(payload.registration_number),
     wifi_ip: payload.wifi_ip?.trim() || null,
+    device_id: payload.device_id?.trim() || null,
     active: payload.active ?? true,
   };
 
@@ -121,6 +125,9 @@ export async function updateBusWithCameras(
   if (payload.wifi_ip !== undefined) {
     normalizedUpdate.wifi_ip = payload.wifi_ip?.trim() || null;
   }
+  if (payload.device_id !== undefined) {
+    normalizedUpdate.device_id = payload.device_id?.trim() || null;
+  }
 
   const { data: updatedRows, error: busError } = await supabase
     .from("buses")
@@ -140,7 +147,7 @@ export async function updateBusWithCameras(
   // Snapshot existing cameras for rollback if re-insert fails
   const { data: previousCameras, error: prevError } = await supabase
     .from("bus_cameras")
-    .select("bus_id, camera_ip, label, serial_number, maker, display_order")
+    .select("bus_id, camera_ip, label, serial_number, maker, stream_url, stream_protocol, stream_status, display_order")
     .eq("bus_id", id)
     .order("display_order", { ascending: true });
 

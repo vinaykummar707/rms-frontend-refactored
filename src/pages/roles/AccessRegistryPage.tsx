@@ -112,6 +112,14 @@ const FEATURE_CATEGORIES: Array<{
     icon: Volume2,
   },
   {
+    id: "itms-features",
+    title: "ITMS — Live Telemetry & Video",
+    description: "Real-time vehicle GPS map, CAN bus telemetry inspector, and live camera stream playback under ITMS.",
+    parentModule: "ITMS",
+    keys: ["itms_live_telemetry"],
+    icon: Bus,
+  },
+  {
     id: "system-tools",
     title: "System & Display Configuration",
     description: "Specialized hardware display, font configuration, and bulk import tools.",
@@ -487,6 +495,7 @@ export function AccessRegistryPage() {
       map.set("stop_simulator", Boolean(activeOrg.PAS));
       map.set("premade_audios", Boolean(activeOrg.PAS));
       map.set("bus_kiosk", Boolean(activeOrg.PAS));
+      map.set("itms_live_telemetry", Boolean(activeOrg.ITMS));
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -508,6 +517,7 @@ export function AccessRegistryPage() {
       map.set("stop_simulator", Boolean(activeRegularCustomer.PAS));
       map.set("premade_audios", Boolean(activeRegularCustomer.PAS));
       map.set("bus_kiosk", Boolean(activeRegularCustomer.PAS));
+      map.set("itms_live_telemetry", Boolean(activeRegularCustomer.ITMS));
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }

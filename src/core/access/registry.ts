@@ -61,6 +61,7 @@ export const FEATURES = {
   EXCEL_IMPORT: "excel_import",
   BUS_KIOSK: "bus_kiosk",
   PAS_ANNOUNCEMENT_DISTANCES: "pas_announcement_distances",
+  ITMS_LIVE_TELEMETRY: "itms_live_telemetry",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -167,6 +168,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: true,
     defaultForRegular: true,
     description: "Distance-based trigger thresholds for current, next, and arriving stop PAS announcements",
+  },
+  itms_live_telemetry: {
+    key: "itms_live_telemetry",
+    label: "Live GPS, CAN & Camera Streams",
+    parentModule: "ITMS",
+    defaultForOrg: true,
+    defaultForRegular: false,
+    description: "Real-time bus location map, CAN bus telemetry packets, and live camera stream viewer",
   },
 };
 

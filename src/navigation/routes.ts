@@ -12,6 +12,8 @@ export const ROUTES = {
   REGIONS: "/home/regions",
   DEPOTS: "/home/depots",
   BUSES: "/home/buses",
+  BUS_TELEMETRY: "/home/buses/telemetry",
+  BUS_TELEMETRY_DETAIL: "/home/buses/:busId/telemetry",
   USERS: "/home/users",
   ROLES: "/home/roles",
   FONTS: "/home/fonts",

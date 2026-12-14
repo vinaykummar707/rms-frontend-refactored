@@ -22,7 +22,8 @@ export type FeatureKey =
   | "font_configuration"
   | "excel_import"
   | "bus_kiosk"
-  | "pas_announcement_distances";
+  | "pas_announcement_distances"
+  | "itms_live_telemetry";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 

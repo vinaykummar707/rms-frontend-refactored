@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { uploadStopAudioFile } from "@/integrations/supabase/storage";
 import { slugifyAudioText } from "@/shared/utils/ttsOptions";
+import { env } from "@/config/env";
 import {
   INDIAN_LANGUAGES,
   DEFAULT_LANGUAGE,
@@ -12,6 +13,14 @@ import {
 
 export { INDIAN_LANGUAGES, DEFAULT_LANGUAGE, DEFAULT_VOICE, DEFAULT_RATE, resolveVoice };
 export type { ILanguageOption };
+
+export function getTtsSynthesizeUrl(baseUrl: string = env.VITE_TTS_API_URL): string {
+  const trimmed = baseUrl.trim().replace(/\/+$/, "");
+  if (!trimmed) return "/api/tts/synthesize";
+  if (trimmed.endsWith("/api/tts/synthesize")) return trimmed;
+  if (trimmed.endsWith("/api/tts")) return `${trimmed}/synthesize`;
+  return `${trimmed}/api/tts/synthesize`;
+}
 
 export interface SynthesizeOptions {
   voice?: string;
@@ -70,7 +79,7 @@ export async function synthesizeEdgeTts(
   }
 
   try {
-    const response = await fetch("/api/tts/synthesize", {
+    const response = await fetch(getTtsSynthesizeUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -93,6 +102,13 @@ export async function synthesizeEdgeTts(
         errorJson?.details ||
         `TTS server returned error status ${response.status}`;
       throw new Error(message);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/html")) {
+      throw new Error(
+        "TTS endpoint returned HTML instead of audio. Configure an /api/tts reverse proxy or set VITE_TTS_API_URL."
+      );
     }
 
     const blob = await response.blob();

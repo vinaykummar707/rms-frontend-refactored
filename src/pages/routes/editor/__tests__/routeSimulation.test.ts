@@ -357,4 +357,32 @@ describe("simulation media resolution", () => {
     expect(getChainedSlidesForStage(allSlides, "current")).toEqual([]);
     expect(getChainedSlidesForStage(allSlides, "arriving")).toEqual([chainedSlogan, chainedSpecial]);
   });
+
+  it("triggers manual stop announcements from idle and during an active trip", () => {
+    const fromIdle = tripReducer(initialTripState, {
+      type: "trigger-manual",
+      stage: "next",
+      stop: 1,
+    });
+    expect(fromIdle.phase).toBe("playing");
+    expect(fromIdle.active?.cue.stage).toBe("next");
+    expect(fromIdle.active?.cue.stop).toBe(1);
+    expect(
+      fromIdle.log.some((entry) => entry.kind === "Triggered" && entry.cue?.stage === "next"),
+    ).toBe(true);
+
+    const running = start();
+    const duringTrip = tripReducer(running, {
+      type: "trigger-manual",
+      stage: "arriving",
+      stop: 2,
+    });
+    expect(duringTrip.phase).toBe("playing");
+    expect(
+      duringTrip.queue.some((cue) => cue.stage === "arriving" && cue.stop === 2),
+    ).toBe(true);
+    expect(
+      duringTrip.log.some((entry) => entry.kind === "Triggered" && entry.cue?.stage === "arriving"),
+    ).toBe(true);
+  });
 });

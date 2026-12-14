@@ -15,8 +15,70 @@ import {
 
 const app = express();
 const PORT = Number(process.env.PORT || process.env.TTS_PORT || 5050);
+const HOST = process.env.HOST || "0.0.0.0";
 
-app.use(cors());
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://app.navitronix.in",
+  "https://www.app.navitronix.in",
+  "https://navitronix.in",
+  "https://www.navitronix.in",
+];
+
+const EXTRA_ALLOWED_ORIGINS = (process.env.TTS_ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((item) => item.trim())
+  .filter(Boolean);
+
+export function isAllowedTtsOrigin(origin?: string | null): boolean {
+  if (!origin) return true;
+  const trimmed = origin.trim();
+  if (
+    DEFAULT_ALLOWED_ORIGINS.includes(trimmed) ||
+    EXTRA_ALLOWED_ORIGINS.includes(trimmed)
+  ) {
+    return true;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "navitronix.in" ||
+      host.endsWith(".navitronix.in") ||
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "31.97.228.29"
+    ) {
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+const corsOptions: cors.CorsOptions = {
+  origin(origin, callback) {
+    if (isAllowedTtsOrigin(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error(`Origin not allowed by TTS CORS: ${origin}`));
+  },
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  credentials: true,
+  optionsSuccessStatus: 204,
+};
+
+app.use((req, res, next) => {
+  if (req.headers["access-control-request-private-network"] === "true") {
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
+  }
+  next();
+});
+app.use(cors(corsOptions));
 app.use(express.json());
 
 /**
@@ -192,6 +254,7 @@ app.post("/api/tts/synthesize", async (req: Request, res: Response) => {
         "Content-Length": totalBuffer.length,
         "Content-Disposition": 'inline; filename="announcement.mp3"',
         "Cache-Control": "public, max-age=3600",
+        "Cross-Origin-Resource-Policy": "cross-origin",
       });
 
       res.end(totalBuffer);
@@ -229,8 +292,8 @@ if (fs.existsSync(distPath)) {
 }
 
 if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
-  app.listen(PORT, () => {
-    console.log(`\n🎧 Edge-TTS Relay Server running on http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`\n🎧 Edge-TTS Relay Server running on http://${HOST}:${PORT}`);
     console.log(`👉 Health check: http://localhost:${PORT}/api/tts/health`);
     console.log(`👉 Voices catalog: http://localhost:${PORT}/api/tts/voices\n`);
   });

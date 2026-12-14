@@ -11,6 +11,19 @@ export function isValidIpv4(value: string): boolean {
   return IPV4_REGEX.test(value.trim());
 }
 
+export function isValidStreamUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const STREAM_PROTOCOLS = ["hls", "mjpeg", "webrtc", "iframe"] as const;
+
 export const busCameraSchema = z.object({
   id: z.string().optional(),
   camera_ip: z
@@ -36,6 +49,17 @@ export const busCameraSchema = z.object({
     .max(80, "Maker must be 80 characters or less")
     .optional()
     .nullable(),
+  stream_url: z
+    .string()
+    .trim()
+    .max(500, "Stream URL must be 500 characters or less")
+    .optional()
+    .nullable()
+    .refine(
+      (val) => !val || isValidStreamUrl(val),
+      "Enter a valid http:// or https:// stream URL"
+    ),
+  stream_protocol: z.enum(STREAM_PROTOCOLS).nullable().optional().default("hls"),
   display_order: z.number().int().nonnegative().optional(),
 });
 
@@ -58,6 +82,12 @@ export const busSchema = z
         (val) => !val || isValidIpv4(val),
         "Enter a valid IPv4 address (e.g. 192.168.4.1)"
       ),
+    device_id: z
+      .string()
+      .trim()
+      .max(80, "Device ID must be 80 characters or less")
+      .optional()
+      .nullable(),
     active: z.boolean().default(true),
     cameras: z.array(busCameraSchema).default([]),
   })

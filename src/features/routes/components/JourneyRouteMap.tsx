@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LngLat } from "maplibre-gl";
 import { Layer, Marker, NavigationControl, Source, type MapRef } from "react-map-gl/maplibre";
-import { BusFront, CircleAlert, LocateFixed, Maximize2, Move, Navigation, Pencil } from "lucide-react";
+import { CircleAlert, LocateFixed, Maximize2, Move, Navigation, Pencil } from "lucide-react";
 import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { BusMapMarker } from "@/components/common/BusMapMarker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,9 +171,19 @@ export function JourneyRouteMap({
   const { bounds, legs, legSeconds, legSteps, legLines, line, totalMeters, isRouting, error, retry } =
     resolvedRoadRoute ?? localRoadRoute;
 
+  const onRoadLegsResolvedRef = useRef(onRoadLegsResolved);
+  const lastEmittedLegsKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    onRoadLegsResolved?.(legs);
-  }, [legs, onRoadLegsResolved]);
+    onRoadLegsResolvedRef.current = onRoadLegsResolved;
+  }, [onRoadLegsResolved]);
+
+  useEffect(() => {
+    const nextKey = legs.map((v) => (v === null ? "n" : String(v))).join(",");
+    if (lastEmittedLegsKeyRef.current === nextKey) return;
+    lastEmittedLegsKeyRef.current = nextKey;
+    onRoadLegsResolvedRef.current?.(legs);
+  }, [legs]);
 
   const hasNavigableRoute = mappedCount >= 2 && stops.length >= 2;
   const previewSim = usePreviewNavigationSimulation({
@@ -653,34 +664,23 @@ export function JourneyRouteMap({
           </Marker>
         )}
         {busPosition && (
-          navMode && navSnapshot ? (
-            <Marker
-              longitude={busPosition.lng}
-              latitude={busPosition.lat}
-              anchor="center"
-              rotation={navSnapshot.bearing}
-              rotationAlignment="map"
-              pitchAlignment="map"
-            >
-              <div
-                role="img"
-                aria-label="Simulated bus heading"
-                className="relative grid size-9 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/25"
-              >
-                <Navigation aria-hidden="true" className="size-4 -rotate-45 fill-current" />
-              </div>
-            </Marker>
-          ) : (
-            <Marker longitude={busPosition.lng} latitude={busPosition.lat} anchor="bottom" offset={[0, -14]}>
-              <div
-                role="img"
-                aria-label="Simulated bus location"
-                className="grid size-8 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md"
-              >
-                <BusFront aria-hidden="true" className="size-4" />
-              </div>
-            </Marker>
-          )
+          <Marker
+            longitude={busPosition.lng}
+            latitude={busPosition.lat}
+            anchor="center"
+            rotation={navMode && navSnapshot ? navSnapshot.bearing : undefined}
+            rotationAlignment={navMode && navSnapshot ? "map" : "viewport"}
+            pitchAlignment={navMode && navSnapshot ? "map" : "viewport"}
+          >
+            <BusMapMarker
+              size="md"
+              bearing={navMode && navSnapshot ? 0 : null}
+              activePulse={Boolean(navMode && navSnapshot)}
+              ariaLabel={
+                navMode && navSnapshot ? "Simulated bus heading" : "Simulated bus location"
+              }
+            />
+          </Marker>
         )}
         {activeKey && (
           <RouteGuideMarker

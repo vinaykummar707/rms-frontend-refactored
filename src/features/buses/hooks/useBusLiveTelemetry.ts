@@ -23,14 +23,19 @@ export function useDepotBusLiveTelemetry(params: {
 
   const query = useQuery({
     queryKey,
-    enabled: Boolean(enabled && depotId),
+    enabled: Boolean(enabled && (depotId || organizationId)),
     staleTime: 15_000,
     refetchOnWindowFocus: true,
-    queryFn: () => fetchDepotBusTelemetryLatest(depotId!, organizationId),
+    queryFn: () => fetchDepotBusTelemetryLatest(depotId, organizationId),
   });
 
   useEffect(() => {
-    if (!enabled || !depotId) return;
+    const realtimeFilter = depotId
+      ? `depot_id=eq.${depotId}`
+      : organizationId
+        ? `organization_id=eq.${organizationId}`
+        : null;
+    if (!enabled || !realtimeFilter) return;
 
     const unsubscribe = subscribeToTableChanges<
       IBusTelemetryLatest & Record<string, unknown>
@@ -38,7 +43,7 @@ export function useDepotBusLiveTelemetry(params: {
       {
         table: "bus_telemetry_latest",
         event: "*",
-        filter: `depot_id=eq.${depotId}`,
+        filter: realtimeFilter,
       },
       ({ eventType, new: nextRow, old }) => {
         queryClient.setQueryData<IBusTelemetryLatest[]>(queryKey, (prev = []) => {
@@ -58,7 +63,7 @@ export function useDepotBusLiveTelemetry(params: {
     );
 
     return unsubscribe;
-  }, [depotId, enabled, queryClient, queryKey]);
+  }, [depotId, enabled, organizationId, queryClient, queryKey]);
 
   const telemetryByBusId = useMemo(() => {
     const map = new Map<string, IBusTelemetryLatest>();

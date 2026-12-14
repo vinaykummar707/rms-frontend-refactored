@@ -24,6 +24,7 @@ import { getMapSemanticColors } from "@/lib/theme/mapColors";
 import { notify } from "@/core/notifications/notificationService";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { BusMapMarker } from "@/components/common/BusMapMarker";
 import { AccessRestrictedState, EmptyState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,6 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
-  Navigation,
   Power,
   Radio,
   RefreshCw,
@@ -1466,19 +1466,14 @@ export function BusLiveTelemetryPage() {
                       latitude={activeTelemetry!.latitude!}
                       anchor="center"
                     >
-                      <div className="flex flex-col items-center gap-1">
-                        <div className="flex size-11 items-center justify-center rounded-full border-2 border-primary-foreground bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/25">
-                          <Navigation
-                            className="size-4"
-                            style={{
-                              transform: `rotate(${activeTelemetry?.heading_deg ?? 0}deg)`,
-                            }}
-                          />
-                        </div>
-                        <span className="rounded-md border border-border bg-card/95 px-2 py-0.5 font-mono text-[11px] font-bold text-foreground shadow-xs">
-                          {activeBus.registration_number}
-                        </span>
-                      </div>
+                      <BusMapMarker
+                        label={activeBus.registration_number}
+                        bearing={activeTelemetry?.heading_deg}
+                        hasFault={(activeTelemetry?.dtc_codes?.length ?? 0) > 0}
+                        activePulse={status === "moving"}
+                        size="lg"
+                        ariaLabel={`Live position of ${activeBus.registration_number}`}
+                      />
                     </Marker>
                   </OpenFreeMap>
                 ) : (

@@ -233,6 +233,25 @@ export function BusKioskPage() {
     ? roadLegsByRoute.legMeters
     : undefined;
 
+  const activeParsedRouteId = parsedRoute?.routeId;
+  const handleRoadLegsResolved = useCallback(
+    (legMeters: Array<number | null>) => {
+      if (!activeParsedRouteId) return;
+      setRoadLegsByRoute((prev) => {
+        if (
+          prev &&
+          prev.routeId === activeParsedRouteId &&
+          prev.legMeters.length === legMeters.length &&
+          prev.legMeters.every((v, i) => v === legMeters[i])
+        ) {
+          return prev;
+        }
+        return { routeId: activeParsedRouteId, legMeters };
+      });
+    },
+    [activeParsedRouteId]
+  );
+
   const {
     state: sim,
     configuredSpeedKmh,
@@ -318,6 +337,18 @@ export function BusKioskPage() {
     vid.muted = adMuted;
     vid.volume = sim.isPasSpeaking ? 0.15 : 0.85;
   }, [sim.isPasSpeaking, adMuted, currentAdSrc]);
+
+  // Abort active video media buffers cleanly on unmount / source swap
+  useEffect(() => {
+    const vid = videoRef.current;
+    return () => {
+      if (vid) {
+        vid.pause();
+        vid.removeAttribute("src");
+        vid.load();
+      }
+    };
+  }, [currentAdSrc]);
 
   // Fullscreen listener
   useEffect(() => {
@@ -1012,9 +1043,7 @@ export function BusKioskPage() {
                 isFinished={sim.isFinished}
                 suppressVoice={sim.isPasSpeaking || sim.pasMuted}
                 navigationControls={mapNavigationControls}
-                onRoadLegsResolved={(legMeters) =>
-                  setRoadLegsByRoute({ routeId: parsedRoute.routeId, legMeters })
-                }
+                onRoadLegsResolved={handleRoadLegsResolved}
               />
             )}
 

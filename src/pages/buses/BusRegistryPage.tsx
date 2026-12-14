@@ -8,6 +8,7 @@ import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 import { regionCrud } from "@/features/regions/api/regionCrud";
 import { depotCrud } from "@/features/depots/api/depotCrud";
+import { busCrud } from "@/features/buses/api/busCrud";
 import { useBuses } from "@/features/buses/hooks/useBuses";
 import { notify } from "@/core/notifications/notificationService";
 import type { IRegion } from "@/shared/types/region";
@@ -77,6 +78,7 @@ export function BusRegistryPage() {
   const [editingBus, setEditingBus] = useState<IBusWithCameras | null>(null);
   const [deletingBus, setDeletingBus] = useState<IBusWithCameras | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "map">("table");
+  const [fleetScope, setFleetScope] = useState<"depot" | "org">("depot");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -226,14 +228,50 @@ export function BusRegistryPage() {
     isDeleting,
   } = useBuses(selectedDepot?.id, activeOrgId);
 
+  const isOrgFleetMap =
+    canUseITMS && viewMode === "map" && fleetScope === "org" && !isDepotAdmin;
+
+  const {
+    data: orgBusData,
+    isLoading: isOrgBusesLoading,
+    refetch: refetchOrgBuses,
+  } = busCrud.useList({
+    columns: "*, bus_cameras(*)",
+    filters: {
+      organization_id: activeOrgId || "",
+      ...(isRegionOrDepotAdmin && userRegionId ? { region_id: userRegionId } : {}),
+    },
+    orderBy: { column: "created_at", ascending: false },
+    skip: !isOrgFleetMap || !activeOrgId,
+  });
+
+  const orgFilteredBuses = useMemo(() => {
+    const list = (orgBusData?.data as IBusWithCameras[]) || [];
+    if (!searchTerm.trim()) return list;
+    const q = searchTerm.toLowerCase();
+    return list.filter(
+      (b) =>
+        b.registration_number.toLowerCase().includes(q) ||
+        (b.wifi_ip || "").toLowerCase().includes(q) ||
+        (b.device_id || "").toLowerCase().includes(q) ||
+        (b.bus_cameras || []).some(
+          (c) =>
+            c.camera_ip.toLowerCase().includes(q) ||
+            (c.label || "").toLowerCase().includes(q) ||
+            (c.maker || "").toLowerCase().includes(q) ||
+            (c.serial_number || "").toLowerCase().includes(q)
+        )
+    );
+  }, [orgBusData, searchTerm]);
+
   const {
     telemetryByBusId,
     isLoading: isTelemetryLoading,
     refetch: refetchTelemetry,
   } = useDepotBusLiveTelemetry({
-    depotId: selectedDepot?.id,
+    depotId: isOrgFleetMap ? undefined : selectedDepot?.id,
     organizationId: activeOrgId,
-    enabled: canUseITMS && Boolean(selectedDepot?.id),
+    enabled: canUseITMS && (isOrgFleetMap ? Boolean(activeOrgId) : Boolean(selectedDepot?.id)),
   });
 
   const handleRefresh = async () => {
@@ -243,7 +281,8 @@ export function BusRegistryPage() {
         refetchRegions(),
         refetchDepots(),
         refetchBuses(),
-        ...(canUseITMS && selectedDepot?.id ? [refetchTelemetry()] : []),
+        ...(isOrgFleetMap ? [refetchOrgBuses()] : []),
+        ...(canUseITMS && (isOrgFleetMap || selectedDepot?.id) ? [refetchTelemetry()] : []),
       ]);
       notify.success("Bus registry refreshed");
     } catch {
@@ -540,10 +579,15 @@ export function BusRegistryPage() {
         />
       ) : canUseITMS && viewMode === "map" ? (
         <BusLiveTelemetryMap
-          buses={filteredBuses}
+          buses={isOrgFleetMap ? orgFilteredBuses : filteredBuses}
           telemetryByBusId={telemetryByBusId}
-          isLoading={isBusesLoading || isTelemetryLoading}
+          isLoading={
+            (isOrgFleetMap ? isOrgBusesLoading : isBusesLoading) || isTelemetryLoading
+          }
           onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
+          fleetScope={isDepotAdmin ? "depot" : fleetScope}
+          onFleetScopeChange={setFleetScope}
+          canToggleScope={!isDepotAdmin}
         />
       ) : (
         <BusTable

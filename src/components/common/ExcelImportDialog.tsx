@@ -138,7 +138,7 @@ export function ExcelImportDialog<TPayload>({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl overflow-hidden">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col overflow-hidden sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="size-4 text-primary" />
@@ -147,7 +147,7 @@ export function ExcelImportDialog<TPayload>({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="min-w-0 space-y-4">
+        <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {/* Column Spec & Template Download */}
           <div className="min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border bg-surface-tinted/50 p-3">
             <div className="min-w-0 space-y-1 text-xs">

@@ -9,6 +9,84 @@ import {
 } from "./edgeTtsService";
 import type { IStop, IStopWithAudio, IStopCreate, IStopAudio } from "@/shared/types/stop";
 
+export interface StopScopeOptions {
+  depotId?: string | null;
+  organizationId?: string | null;
+  createdBy?: string | null;
+  isPersonalScope?: boolean;
+}
+
+const STOP_SELECT_COLUMNS = `*,
+  stop_audios (
+    id,
+    url,
+    file_name,
+    file_size
+  )`;
+
+export function isMissingStopPersonalSchemaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown }).code || "");
+  const message = String((error as { message?: unknown }).message || "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    message.includes("created_by")
+  );
+}
+
+/**
+ * Fetches transit stops for either a depot scope or a standalone regular customer's personal scope.
+ */
+export async function fetchScopedStops(
+  scope: StopScopeOptions
+): Promise<IStopWithAudio[]> {
+  const { depotId, organizationId, createdBy, isPersonalScope } = scope;
+
+  if (depotId) {
+    let query = supabase
+      .from("stops")
+      .select(STOP_SELECT_COLUMNS)
+      .eq("depot_id", depotId)
+      .order("created_at", { ascending: false });
+
+    if (organizationId) {
+      query = query.eq("organization_id", organizationId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []) as IStopWithAudio[];
+  }
+
+  if (!isPersonalScope || !createdBy) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("stops")
+    .select(STOP_SELECT_COLUMNS)
+    .is("depot_id", null)
+    .is("organization_id", null)
+    .eq("created_by", createdBy)
+    .order("created_at", { ascending: false });
+
+  if (error && isMissingStopPersonalSchemaError(error)) {
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from("stops")
+      .select(STOP_SELECT_COLUMNS)
+      .is("depot_id", null)
+      .is("organization_id", null)
+      .order("created_at", { ascending: false });
+
+    if (fallbackError) throw fallbackError;
+    return (fallbackData || []) as IStopWithAudio[];
+  }
+
+  if (error) throw error;
+  return (data || []) as IStopWithAudio[];
+}
+
 /**
  * Generates an audio announcement file for a stop using Microsoft Edge TTS and saves it in Supabase
  */
@@ -126,6 +204,18 @@ export async function deleteAllStopsForDepot(depotId: string): Promise<void> {
   }
 }
 
+export async function deleteAllStopsForUser(createdBy: string): Promise<void> {
+  const { error } = await supabase
+    .from("stops")
+    .delete()
+    .is("depot_id", null)
+    .is("organization_id", null)
+    .eq("created_by", createdBy);
+  if (error) {
+    throw new Error(`Failed to delete all stops: ${error.message}`);
+  }
+}
+
 /**
  * Bulk deletes selected stops by their IDs and cleans up any linked audio files
  */
@@ -184,8 +274,9 @@ export function exportStopsToCSV(stops: IStop[]): string {
  */
 export function parseStopsFromCSV(
   csvText: string,
-  depotId: string,
-  organizationId: string
+  depotId: string | null,
+  organizationId: string | null,
+  createdBy?: string | null
 ): IStopCreate[] {
   const lines = csvText.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (lines.length < 2) {
@@ -221,6 +312,7 @@ export function parseStopsFromCSV(
       up_longitude: upLonIndex !== -1 && row[upLonIndex] ? row[upLonIndex] : undefined,
       depot_id: depotId,
       organization_id: organizationId,
+      ...(createdBy ? { created_by: createdBy } : {}),
     });
   }
 
@@ -236,10 +328,11 @@ export function parseStopsFromCSV(
  */
 export async function importStopsFromCSV(
   csvText: string,
-  depotId: string,
-  organizationId: string
+  depotId: string | null,
+  organizationId: string | null,
+  createdBy?: string | null
 ): Promise<number> {
-  const stopsToInsert = parseStopsFromCSV(csvText, depotId, organizationId);
+  const stopsToInsert = parseStopsFromCSV(csvText, depotId, organizationId, createdBy);
   const { error } = await supabase.from("stops").insert(stopsToInsert);
   if (error) throw error;
   return stopsToInsert.length;
@@ -285,16 +378,28 @@ export async function uploadStopAudio(
  */
 export async function checkStopNameDuplicate(
   name: string,
-  depotId: string,
+  depotIdOrScope: string | { depotId?: string | null; createdBy?: string | null },
   excludeId?: string
 ): Promise<boolean> {
   const trimmed = name.trim().toLowerCase();
-  if (!trimmed || !depotId) return false;
+  if (!trimmed) return false;
 
-  let query = supabase
-    .from("stops")
-    .select("id, name")
-    .eq("depot_id", depotId);
+  const scope =
+    typeof depotIdOrScope === "string"
+      ? { depotId: depotIdOrScope }
+      : depotIdOrScope;
+
+  if (!scope.depotId && !scope.createdBy) return false;
+
+  let query = supabase.from("stops").select("id, name");
+  if (scope.depotId) {
+    query = query.eq("depot_id", scope.depotId);
+  } else if (scope.createdBy) {
+    query = query
+      .is("depot_id", null)
+      .is("organization_id", null)
+      .eq("created_by", scope.createdBy);
+  }
 
   if (excludeId) {
     query = query.neq("id", excludeId);
@@ -307,7 +412,7 @@ export async function checkStopNameDuplicate(
   }
 
   return (data || []).some(
-    (s: any) => s.name?.trim().toLowerCase() === trimmed
+    (s: { name?: string | null }) => s.name?.trim().toLowerCase() === trimmed
   );
 }
 

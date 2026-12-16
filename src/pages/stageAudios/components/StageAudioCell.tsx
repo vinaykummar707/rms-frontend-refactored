@@ -18,6 +18,7 @@ export interface StageAudioCellProps {
   stageType: StageType;
   audio: IStageAudio | null;
   isPlaying: boolean;
+  canManage?: boolean;
   onPlay: (url: string) => void;
   onAdd: (language: ILanguageOption, stageType: StageType) => void;
   onEdit: (audio: IStageAudio, language: ILanguageOption) => void;
@@ -29,6 +30,7 @@ export function StageAudioCell({
   stageType,
   audio,
   isPlaying,
+  canManage = true,
   onPlay,
   onAdd,
   onEdit,
@@ -40,15 +42,17 @@ export function StageAudioCell({
         <span className="text-center text-xs font-medium text-muted-foreground">
           Not configured
         </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="soft"
-          onClick={() => onAdd(language, stageType)}
-        >
-          <Plus data-icon="inline-start" />
-          <span>Add Audio</span>
-        </Button>
+        {canManage && (
+          <Button
+            type="button"
+            size="sm"
+            variant="soft"
+            onClick={() => onAdd(language, stageType)}
+          >
+            <Plus data-icon="inline-start" />
+            <span>Add Audio</span>
+          </Button>
+        )}
       </div>
     );
   }
@@ -103,33 +107,35 @@ export function StageAudioCell({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <ActionTooltip label="Edit / Regenerate audio" side="top">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => onEdit(audio, language)}
-              aria-label={`Edit audio ${audio.reference_text}`}
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-          </ActionTooltip>
+        {canManage && (
+          <div className="flex shrink-0 items-center gap-1">
+            <ActionTooltip label="Edit / Regenerate audio" side="top">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => onEdit(audio, language)}
+                aria-label={`Edit audio ${audio.reference_text}`}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </ActionTooltip>
 
-          <ActionTooltip label="Delete audio" side="top">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => onDelete(audio)}
-              aria-label={`Delete audio ${audio.reference_text}`}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </ActionTooltip>
-        </div>
+            <ActionTooltip label="Delete audio" side="top">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onDelete(audio)}
+                aria-label={`Delete audio ${audio.reference_text}`}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </ActionTooltip>
+          </div>
+        )}
       </div>
     </div>
   );

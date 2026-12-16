@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { busCrud } from "../api/busCrud";
-import { createBusWithCameras, updateBusWithCameras } from "../services/busService";
+import {
+  createBusWithCameras,
+  fetchScopedBuses,
+  updateBusWithCameras,
+} from "../services/busService";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type {
@@ -11,23 +15,47 @@ import type {
   IBusWithCameras,
 } from "@/shared/types/bus";
 
-export function useBuses(depotId?: string, organizationId?: string) {
+export interface UseBusesOptions {
+  createdByIds?: string[];
+  isRegular?: boolean;
+  skip?: boolean;
+}
+
+export function useBuses(
+  depotId?: string | null,
+  organizationId?: string | null,
+  options: UseBusesOptions = {}
+) {
+  const { createdByIds = [], isRegular = false, skip = false } = options;
+  const isPersonalScope = Boolean(isRegular && !depotId);
+  const ownerIdsKey = createdByIds.filter(Boolean).join(",");
+  const queryEnabled =
+    !skip && (isPersonalScope ? ownerIdsKey.length > 0 : Boolean(depotId));
+
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
 
   const {
-    data: busData,
+    data: rawBuses = [],
     isLoading,
     isError,
     refetch,
-  } = busCrud.useList({
-    columns: "*, bus_cameras(*)",
-    filters: {
-      depot_id: depotId || "",
-      ...(organizationId ? { organization_id: organizationId } : {}),
-    },
-    orderBy: { column: "created_at", ascending: false },
-    skip: !depotId,
+  } = useQuery<IBusWithCameras[]>({
+    queryKey: [
+      "scoped-buses",
+      isPersonalScope ? "personal" : "depot",
+      depotId || null,
+      organizationId || null,
+      isPersonalScope ? ownerIdsKey : null,
+    ],
+    queryFn: () =>
+      fetchScopedBuses({
+        depotId,
+        organizationId,
+        createdByIds,
+        isPersonalScope,
+      }),
+    enabled: queryEnabled,
   });
 
   const { mutateAsync: deleteBus, isPending: isDeleting } = busCrud.useDelete();
@@ -40,6 +68,7 @@ export function useBuses(depotId?: string, organizationId?: string) {
     mutationFn: ({ payload, cameras }) => createBusWithCameras(payload, cameras),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["buses"] });
+      queryClient.invalidateQueries({ queryKey: ["scoped-buses"] });
     },
   });
 
@@ -51,20 +80,20 @@ export function useBuses(depotId?: string, organizationId?: string) {
     mutationFn: ({ id, payload, cameras }) => updateBusWithCameras(id, payload, cameras),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["buses"] });
+      queryClient.invalidateQueries({ queryKey: ["scoped-buses"] });
     },
   });
 
   const buses = useMemo<IBusWithCameras[]>(() => {
-    if (!depotId) return [];
-    const list = (busData?.data as IBusWithCameras[]) || [];
-    const sorted = sortByLatestCreated(list);
+    if (!queryEnabled) return [];
+    const sorted = sortByLatestCreated(rawBuses);
     return sorted.map((bus) => ({
       ...bus,
       bus_cameras: [...(bus.bus_cameras || [])].sort(
         (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
       ),
     }));
-  }, [busData, depotId]);
+  }, [rawBuses, queryEnabled]);
 
   const filteredBuses = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
@@ -115,6 +144,7 @@ export function useBuses(depotId?: string, organizationId?: string) {
   const handleDelete = async (bus: IBusWithCameras) => {
     try {
       await deleteBus(bus.id);
+      queryClient.invalidateQueries({ queryKey: ["scoped-buses"] });
       notify.success(`Bus "${bus.registration_number}" removed`);
     } catch (err: any) {
       notify.error(err?.message || "Failed to delete bus");

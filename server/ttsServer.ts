@@ -22,6 +22,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "https://www.app.navitronix.in",
   "https://navitronix.in",
   "https://www.navitronix.in",
+  "http://localhost:9092",
 ];
 
 const EXTRA_ALLOWED_ORIGINS = (process.env.TTS_ALLOWED_ORIGINS || "")

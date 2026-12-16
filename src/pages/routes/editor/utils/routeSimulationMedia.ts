@@ -4,7 +4,13 @@ import { buildJourneyStops, type JourneyStopsInput } from "@/features/routes/uti
 import { computeSyncAnnouncementText } from "@/features/routes/utils/routeAnnouncementTransliteration";
 import type { JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pasAnnouncementDistances";
-import type { IRouteStageAudioRecord, IRouteStopRecord, Simulation } from "@/shared/types/routeConfigV2";
+import type {
+  IRouteStageAudioRecord,
+  IRouteStopRecord,
+  Position,
+  ScrollType,
+  Simulation,
+} from "@/shared/types/routeConfigV2";
 import type { IStageAudio } from "@/shared/types/stageAudio";
 import type { IStopWithAudio } from "@/shared/types/stop";
 
@@ -43,6 +49,13 @@ export interface RouteSimulationSnapshot extends JourneyStopsInput {
     height: Simulation["height"];
     fontHeight: number;
     fontWeight: "Regular" | "Bold";
+    position?: Position;
+    scrollType?: ScrollType;
+    scrollSpeed?: number;
+    vAlign?: "Top" | "Center" | "Bottom";
+    autoFit?: boolean;
+    threshold?: number;
+    spaceWidth?: number;
   };
 }
 
@@ -93,7 +106,9 @@ export function prepareSimulationStops(snapshot: RouteSimulationSnapshot) {
     const stages = Object.fromEntries(PAS_STAGES.map((stage) => {
       const entries: StageLanguageMedia[] = prefixesByLang.map(({ language, prefixes }) => {
         const langKey = language.toLowerCase();
-        const stopText = saved?.languages?.find((entry) => entry.language.toLowerCase() === langKey)?.translitaratedtext;
+        const stopText =
+          saved?.languages?.find((entry) => entry.language.toLowerCase() === langKey)?.translitaratedtext ||
+          saved?.stopName;
         const configuredStage = snapshot.stageRecords.find((entry) => entry.stage === stage)
           ?.languages?.find((entry) => entry.language.toLowerCase() === langKey)?.text;
         const text = configuredStage && stopText
@@ -103,12 +118,37 @@ export function prepareSimulationStops(snapshot: RouteSimulationSnapshot) {
               stage,
               language,
             );
-        const { width, height, fontHeight, fontWeight } = snapshot.announcementDisplay;
+        const {
+          width,
+          height,
+          fontHeight,
+          fontWeight,
+          position,
+          scrollType,
+          scrollSpeed,
+          vAlign,
+          autoFit,
+          threshold,
+          spaceWidth,
+        } = snapshot.announcementDisplay;
         const slide = getDefaultSingleSimulation(text, "stop");
         slide.width = width;
         slide.height = height;
         if ("text" in slide.texts) {
-          slide.texts.text = { ...slide.texts.text, text, fontHeight, fontWeight, language, scrollType: "Right To Left" };
+          slide.texts.text = {
+            ...slide.texts.text,
+            text,
+            fontHeight,
+            fontWeight,
+            language,
+            position: position ?? slide.texts.text.position,
+            scrollType: scrollType ?? "Right To Left",
+            scrollSpeed: scrollSpeed ?? slide.texts.text.scrollSpeed,
+            vAlign,
+            autoFit,
+            threshold,
+            spaceWidth,
+          };
         }
         return {
           language,

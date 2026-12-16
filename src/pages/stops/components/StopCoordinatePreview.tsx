@@ -1,6 +1,8 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, Maximize2 } from "lucide-react";
 import { cn } from "cn";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { googleMapsConfigured } from "@/lib/maps/googleMapsConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatCoordinate,
@@ -47,6 +49,28 @@ export function StopCoordinatePreview({
   const thumbnailUrl = useMemo(() => (coords ? buildStaticMapUrl(coords) : null), [coords]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isVisible, setIsVisible] = useState(
+    () => typeof IntersectionObserver === "undefined"
+  );
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   if (!coords) {
     return <span className="text-xs text-muted-foreground/60">—</span>;
@@ -60,6 +84,7 @@ export function StopCoordinatePreview({
   return (
     <>
       <div
+        ref={containerRef}
         className="w-[164px] overflow-hidden rounded-md border border-border/70 bg-card shadow-2xs"
       >
         <button
@@ -70,9 +95,25 @@ export function StopCoordinatePreview({
           className="group relative block h-[68px] w-full cursor-pointer overflow-hidden bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {hasFailed ? (
-            <div className="flex h-full w-full items-end justify-center pb-2 text-[10px] text-muted-foreground">
-              Click to open map
-            </div>
+            googleMapsConfigured && isVisible ? (
+              <div className="pointer-events-none relative h-full w-full">
+                <GoogleMapView
+                  key={`thumb-${coords.latitude.toFixed(6)}-${coords.longitude.toFixed(6)}`}
+                  defaultCenter={{ lat: coords.latitude, lng: coords.longitude }}
+                  defaultZoom={16}
+                  gestureHandling="none"
+                  zoomControl={false}
+                  rotateTiltEnabled={false}
+                  clickableIcons={false}
+                  renderingType="RASTER"
+                  className="h-full w-full"
+                />
+              </div>
+            ) : (
+              <div className="flex h-full w-full items-end justify-center pb-2 text-[10px] text-muted-foreground">
+                Click to open map
+              </div>
+            )
           ) : (
             <>
               <Skeleton className="absolute inset-0 rounded-none" />
@@ -87,7 +128,7 @@ export function StopCoordinatePreview({
             </>
           )}
 
-          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
             <span
               className={cn(
                 "grid size-5 place-items-center rounded-full border border-background shadow-sm",

@@ -23,6 +23,7 @@ import { Radio, RefreshCw, Download } from "lucide-react";
 export function StageAudiosPage() {
   const { user: loggedInUser, can } = useAccess();
   const canViewStageAudios = can(PERMISSIONS.STAGE_AUDIOS_VIEW);
+  const canManageStageAudios = can(PERMISSIONS.STAGE_AUDIOS_MANAGE);
 
   const {
     matrixRows,
@@ -240,6 +241,7 @@ export function StageAudiosPage() {
         isLoading={isLoading}
         searchQuery={searchQuery}
         playingAudioUrl={playingAudioUrl}
+        canManage={canManageStageAudios}
         onPlay={togglePlayAudio}
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}

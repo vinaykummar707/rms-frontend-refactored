@@ -5,7 +5,7 @@ import { routeCrud } from "@/features/routes/api/routeCrud";
 import { useStops } from "@/features/stops/hooks/useStops";
 import { stageAudioCrud } from "@/features/stageAudios/api/stageAudioCrud";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
-import { useAuthStore } from "@/core/auth/authStore";
+import { useAccess } from "@/core/access/useAccess";
 import { notify } from "@/core/notifications/notificationService";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
@@ -83,14 +83,17 @@ const STOP_STATUS_META: Record<
 
 export function BusKioskPage() {
   const { selectedOrganization } = useOrganizationStore();
-  const user = useAuthStore((s) => s.user);
-  const resolvedOrgId = selectedOrganization?.id || user?.organization_id || "";
+  const { user, isRegularCustomer } = useAccess();
+  const isPersonalMode = isRegularCustomer;
+  const resolvedOrgId = isPersonalMode
+    ? ""
+    : selectedOrganization?.id || user?.organization_id || "";
 
   // 1. Regions for active organization
   const { data: regionData, isLoading: isLoadingRegions } = regionCrud.useList({
     filters: { organization_id: resolvedOrgId || "" },
     orderBy: { column: "created_at", ascending: true },
-    skip: !resolvedOrgId,
+    skip: isPersonalMode || !resolvedOrgId,
   });
   const regions = useMemo(
     () => (regionData?.data as IRegion[]) || [],
@@ -109,7 +112,7 @@ export function BusKioskPage() {
   const { data: depotData, isLoading: isLoadingDepots } = depotCrud.useList({
     filters: { region_id: effectiveRegionId || "" },
     orderBy: { column: "created_at", ascending: true },
-    skip: !effectiveRegionId,
+    skip: isPersonalMode || !effectiveRegionId,
   });
   const depots = useMemo(
     () => (depotData?.data as IDepot[]) || [],
@@ -124,17 +127,21 @@ export function BusKioskPage() {
     return depots[0]?.id || "";
   }, [selectedDepotId, depots]);
 
-  // 3. Routes filtered by Depot / Organization
+  // 3. Routes filtered by Regular Customer ownership or Depot / Organization
   const routeFilters = useMemo(() => {
+    if (isPersonalMode) {
+      return { created_by: user?.id || "" };
+    }
     const f: Record<string, string> = {};
     if (resolvedOrgId) f.organization_id = resolvedOrgId;
     if (effectiveDepotId) f.depot_id = effectiveDepotId;
     return f;
-  }, [resolvedOrgId, effectiveDepotId]);
+  }, [isPersonalMode, user?.id, resolvedOrgId, effectiveDepotId]);
 
   const { data: routesData, isLoading: isLoadingRoutes } = routeCrud.useList({
     filters: routeFilters,
     orderBy: { column: "created_at", ascending: false },
+    skip: isPersonalMode ? !user?.id : false,
   });
   const routes = useMemo(
     () => sortByLatestCreated((routesData?.data as IRoute[]) || []),
@@ -155,8 +162,13 @@ export function BusKioskPage() {
   );
 
   const { stops: directoryStops } = useStops(
-    selectedRoute?.depot_id || effectiveDepotId || undefined,
-    resolvedOrgId || undefined
+    isPersonalMode ? null : selectedRoute?.depot_id || effectiveDepotId || undefined,
+    isPersonalMode ? null : resolvedOrgId || undefined,
+    {
+      isRegular: isPersonalMode,
+      createdBy: selectedRoute?.created_by || user?.id || null,
+      skip: isPersonalMode ? !user?.id : false,
+    }
   );
   const { data: stageAudiosRes } = stageAudioCrud.useList({
     orderBy: { column: "created_at", ascending: true },
@@ -505,76 +517,86 @@ export function BusKioskPage() {
       <Card>
         <CardContent className="pt-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-            <div className="lg:col-span-3 space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Region
-              </label>
-              <Select
-                value={effectiveRegionId}
-                onValueChange={(val) => {
-                  if (val) {
-                    setSelectedRegionId(val);
-                    setSelectedDepotId("");
-                    setSelectedRouteId("");
-                  }
-                }}
-                items={regionItems}
-                disabled={isLoadingRegions || regions.length === 0}
-              >
-                <SelectTrigger className="w-full" aria-label="Select region">
-                  <SelectValue
-                    placeholder={
-                      isLoadingRegions ? "Loading regions..." : "Select region..."
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} className="max-h-72">
-                  <SelectGroup>
-                    {regionItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+            {!isPersonalMode && (
+              <>
+                <div className="lg:col-span-3 space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Region
+                  </label>
+                  <Select
+                    value={effectiveRegionId}
+                    onValueChange={(val) => {
+                      if (val) {
+                        setSelectedRegionId(val);
+                        setSelectedDepotId("");
+                        setSelectedRouteId("");
+                      }
+                    }}
+                    items={regionItems}
+                    disabled={isLoadingRegions || regions.length === 0}
+                  >
+                    <SelectTrigger className="w-full" aria-label="Select region">
+                      <SelectValue
+                        placeholder={
+                          isLoadingRegions ? "Loading regions..." : "Select region..."
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false} className="max-h-72">
+                      <SelectGroup>
+                        {regionItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="lg:col-span-3 space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Depot
-              </label>
-              <Select
-                value={effectiveDepotId}
-                onValueChange={(val) => {
-                  if (val) {
-                    setSelectedDepotId(val);
-                    setSelectedRouteId("");
-                  }
-                }}
-                items={depotItems}
-                disabled={isLoadingDepots || depots.length === 0}
-              >
-                <SelectTrigger className="w-full" aria-label="Select depot">
-                  <SelectValue
-                    placeholder={
-                      isLoadingDepots ? "Loading depots..." : "Select depot..."
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} className="max-h-72">
-                  <SelectGroup>
-                    {depotItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+                <div className="lg:col-span-3 space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Depot
+                  </label>
+                  <Select
+                    value={effectiveDepotId}
+                    onValueChange={(val) => {
+                      if (val) {
+                        setSelectedDepotId(val);
+                        setSelectedRouteId("");
+                      }
+                    }}
+                    items={depotItems}
+                    disabled={isLoadingDepots || depots.length === 0}
+                  >
+                    <SelectTrigger className="w-full" aria-label="Select depot">
+                      <SelectValue
+                        placeholder={
+                          isLoadingDepots ? "Loading depots..." : "Select depot..."
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false} className="max-h-72">
+                      <SelectGroup>
+                        {depotItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
 
-            <div className="sm:col-span-2 lg:col-span-6 space-y-1.5">
+            <div
+              className={
+                isPersonalMode
+                  ? "sm:col-span-2 lg:col-span-12 space-y-1.5"
+                  : "sm:col-span-2 lg:col-span-6 space-y-1.5"
+              }
+            >
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Route
               </label>
@@ -596,7 +618,9 @@ export function BusKioskPage() {
                       isLoadingRoutes
                         ? "Loading routes..."
                         : routes.length === 0
-                          ? "No routes in this depot"
+                          ? isPersonalMode
+                            ? "No personal routes created yet"
+                            : "No routes in this depot"
                           : "Select a route..."
                     }
                   />

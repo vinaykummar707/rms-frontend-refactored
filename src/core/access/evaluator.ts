@@ -173,25 +173,44 @@ export function resolveFeatureEnabled(
   if (!user && !accessProfile) return false;
   if (isSuperAdminUser(user, accessProfile)) return true;
 
+  const catalogDef = FEATURE_CATALOG[feature as FeatureKey];
+
   if (
     accessProfile?.effective_features &&
     typeof accessProfile.effective_features[feature] === "boolean"
   ) {
+    if (
+      catalogDef?.parentModule &&
+      !resolveFeatureEnabled(user, catalogDef.parentModule, accessProfile)
+    ) {
+      return false;
+    }
     return accessProfile.effective_features[feature];
   }
 
-  const catalogDef = FEATURE_CATALOG[feature as FeatureKey];
   const orgFlag = readBooleanFlag(user?.organization, feature);
   const userFlag = readBooleanFlag(user, feature);
 
-  // Regular customers have no parent org; govern via user flags + defaults
+  // Regular customers have no parent org; govern via user flags + defaults (bounded by parent module)
   if (isRegularCustomerUser(user, accessProfile)) {
+    if (
+      catalogDef?.parentModule &&
+      !resolveFeatureEnabled(user, catalogDef.parentModule, accessProfile)
+    ) {
+      return false;
+    }
     if (userFlag !== undefined) return userFlag;
     return catalogDef?.defaultForRegular ?? false;
   }
 
   // STU tier: inherit directly from organization entitlement when organization is loaded
   if (user?.organization) {
+    if (
+      catalogDef?.parentModule &&
+      !resolveFeatureEnabled(user, catalogDef.parentModule, null)
+    ) {
+      return false;
+    }
     let orgAllowed: boolean | undefined = orgFlag;
     if (orgAllowed === undefined) {
       // Derived sub-features fallback to parent module when not explicitly stored in legacy columns

@@ -20,6 +20,7 @@ export interface StageAudiosMatrixTableProps {
   isLoading: boolean;
   searchQuery: string;
   playingAudioUrl: string | null;
+  canManage?: boolean;
   onPlay: (url: string) => void;
   onAdd: (language: ILanguageOption, stageType: StageType) => void;
   onEdit: (audio: IStageAudio, language: ILanguageOption) => void;
@@ -34,6 +35,7 @@ export function StageAudiosMatrixTable({
   isLoading,
   searchQuery,
   playingAudioUrl,
+  canManage = true,
   onPlay,
   onAdd,
   onEdit,
@@ -203,6 +205,7 @@ export function StageAudiosMatrixTable({
                       stageType={stage.type}
                       audio={cellAudio}
                       isPlaying={isPlaying}
+                      canManage={canManage}
                       onPlay={onPlay}
                       onAdd={onAdd}
                       onEdit={onEdit}

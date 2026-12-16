@@ -203,6 +203,9 @@ export function UsersPage() {
       if (selectedOrganization?.id) {
         f.organization_id = selectedOrganization.id;
       }
+    } else if (usersViewScope === "depot") {
+      const depotId = loggedInUser?.depot_id || loggedInUser?.depot?.id;
+      if (depotId) f.depot_id = depotId;
     } else if (usersViewScope === "region") {
       const regionId = loggedInUser?.region_id || loggedInUser?.region?.id;
       if (regionId) f.region_id = regionId;
@@ -491,7 +494,8 @@ export function UsersPage() {
       const clampedPAS = orgAllowsPAS;
       const clampedITMS = orgAllowsITMS;
       const clampedV1 = clampedPIS ? orgAllowsV1 : false;
-      const clampedV2 = clampedPIS ? orgAllowsV2 : false;
+      const clampedV2 =
+        clampedPIS || clampedPAS || clampedITMS ? orgAllowsV2 : false;
 
       const payload: Record<string, any> = {
         role_id: toNullableUuid(formRoleId)!,

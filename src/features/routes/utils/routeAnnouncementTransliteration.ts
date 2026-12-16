@@ -1,6 +1,9 @@
 import { fetchTransliteration } from "@/shared/utils/transliteration";
 import { getStagePreset } from "@/features/stageAudios/services/stageAudioPresets";
-import { fetchBitmapMatrix } from "@/features/bitmap/services/bitmapService";
+import {
+  buildZoneBitmapParams,
+  fetchBitmapMatrix,
+} from "@/features/bitmap/services/bitmapService";
 import { AVAILABLE_LANGUAGES } from "@/config/constants/languages";
 import type {
   IRouteStopRecord,
@@ -85,8 +88,10 @@ export async function transliterateStopText(
 export function computeSyncAnnouncementText(
   stop: RouteSimStopOption,
   stage: SimStageType,
-  lang: string
+  lang: string,
+  customStopText?: string
 ): string {
+  const override = customStopText?.trim();
   const baseLang = getBaseLanguageCode(lang);
 
   if (baseLang === "en" || !baseLang) {
@@ -96,7 +101,7 @@ export function computeSyncAnnouncementText(
         : stage === "next"
         ? "NEXT STOP IS"
         : "ARRIVING AT";
-    return `${prefix} ${(stop.name || "").toUpperCase()}`;
+    return `${prefix} ${(override || stop.name || "").toUpperCase()}`;
   }
 
   const stagePresetKey =
@@ -106,6 +111,10 @@ export function computeSyncAnnouncementText(
       ? "next_stop"
       : "arriving_stop";
   const stagePreset = getStagePreset(lang, stagePresetKey);
+
+  if (override) {
+    return `${stagePreset} ${override}`;
+  }
 
   if (baseLang === "kn" && stop.name_kn && stop.name_kn.trim()) {
     return `${stagePreset} ${stop.name_kn.trim()}`;
@@ -124,8 +133,13 @@ export function computeSyncAnnouncementText(
 export async function getTransliteratedAnnouncementText(
   stop: RouteSimStopOption,
   stage: SimStageType,
-  lang: string
+  lang: string,
+  customStopText?: string
 ): Promise<string> {
+  if (customStopText?.trim()) {
+    return computeSyncAnnouncementText(stop, stage, lang, customStopText);
+  }
+
   const baseLang = getBaseLanguageCode(lang);
 
   if (baseLang === "en" || !baseLang) {
@@ -160,6 +174,11 @@ export async function generateRouteStopRecords({
   getFontFamily,
   fontHeight = 16,
   fontWeight = "Bold",
+  vAlign = "Center",
+  autoFit = false,
+  threshold,
+  spaceWidth,
+  customTexts = {},
 }: {
   stops: RouteSimStopOption[];
   languages: string[];
@@ -167,6 +186,11 @@ export async function generateRouteStopRecords({
   getFontFamily?: (lang: string, key: string, height?: number) => string;
   fontHeight?: number;
   fontWeight?: "" | "Bold" | "Regular";
+  vAlign?: "Top" | "Center" | "Bottom";
+  autoFit?: boolean;
+  threshold?: number;
+  spaceWidth?: number;
+  customTexts?: Record<string, string>;
 }): Promise<IRouteStopRecord[]> {
   const targetLanguages = Array.from(new Set(languages.filter(Boolean)));
   if (targetLanguages.length === 0) {
@@ -204,9 +228,17 @@ export async function generateRouteStopRecords({
 
     for (const lang of targetLanguages) {
       const baseLang = getBaseLanguageCode(lang);
+      const customKeyById = `${stopId}::${lang.toLowerCase()}`;
+      const customKeyByName = `${cleanName.toLowerCase()}::${lang.toLowerCase()}`;
+      const customOverride =
+        customTexts[customKeyById]?.trim() ||
+        customTexts[customKeyByName]?.trim();
+
       let transliteratedText = stopName;
 
-      if (baseLang === "en") {
+      if (customOverride) {
+        transliteratedText = customOverride;
+      } else if (baseLang === "en") {
         transliteratedText = stopName;
       } else if (baseLang === "kn" && (matched?.name_kn || stop.name_kn)) {
         transliteratedText = (matched?.name_kn || stop.name_kn || "").trim();
@@ -218,17 +250,25 @@ export async function generateRouteStopRecords({
       let bitmapStr = "";
       try {
         const fontFamily = getFontFamily ? getFontFamily(lang, "text", fontHeight) : undefined;
-        const bitmapKey = `${baseLang}:${fontHeight}:${fontWeight}:${fontFamily || "default"}:${transliteratedText}`;
+        const bitmapKey = `${baseLang}:${fontHeight}:${fontWeight}:${fontFamily || "default"}:${vAlign}:${autoFit ? 1 : 0}:${threshold ?? ""}:${spaceWidth ?? ""}:${transliteratedText}`;
 
         if (bitmapCache.has(bitmapKey)) {
           bitmapStr = bitmapCache.get(bitmapKey) || "";
         } else {
-          bitmapStr = await fetchBitmapMatrix({
-            text: transliteratedText,
-            height: fontHeight,
-            weight: fontWeight,
-            family: fontFamily,
-          });
+          const bitmapParams = buildZoneBitmapParams(
+            {
+              text: transliteratedText,
+              fontHeight,
+              fontWeight: fontWeight || "Bold",
+              language: lang,
+              vAlign,
+              autoFit,
+              threshold,
+              spaceWidth,
+            },
+            { rows: fontHeight, fontFamily, isRouteNumber: false }
+          );
+          bitmapStr = await fetchBitmapMatrix(bitmapParams);
           if (bitmapStr) {
             bitmapCache.set(bitmapKey, bitmapStr);
           }

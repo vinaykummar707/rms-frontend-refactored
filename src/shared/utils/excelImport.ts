@@ -462,13 +462,15 @@ export function validateDepotImportRows(params: {
 export function validateStopImportRows(params: {
   headers: string[];
   rawRows: Record<string, unknown>[];
-  organizationId: string;
-  depotId: string;
+  organizationId: string | null;
+  depotId: string | null;
+  createdBy?: string | null;
   existingStopNames?: string[];
 }): ExcelValidationResult<{
   name: string;
-  depot_id: string;
-  organization_id: string;
+  depot_id: string | null;
+  organization_id: string | null;
+  created_by?: string | null;
   up_latitude: string | null;
   up_longitude: string | null;
   down_latitude: string | null;
@@ -490,8 +492,9 @@ export function validateStopImportRows(params: {
 
   type StopPayload = {
     name: string;
-    depot_id: string;
-    organization_id: string;
+    depot_id: string | null;
+    organization_id: string | null;
+    created_by?: string | null;
     up_latitude: string | null;
     up_longitude: string | null;
     down_latitude: string | null;
@@ -523,6 +526,7 @@ export function validateStopImportRows(params: {
       name,
       depot_id: params.depotId,
       organization_id: params.organizationId,
+      created_by: params.createdBy ?? null,
       up_latitude: upLat.value,
       up_longitude: upLng.value,
       down_latitude: downLat.value,
@@ -548,8 +552,9 @@ export function validateStopImportRows(params: {
       errors.length === 0 && parsed.success
         ? {
             name: parsed.data.name,
-            depot_id: parsed.data.depot_id,
-            organization_id: parsed.data.organization_id,
+            depot_id: parsed.data.depot_id ?? null,
+            organization_id: parsed.data.organization_id ?? null,
+            ...(params.createdBy ? { created_by: params.createdBy } : {}),
             up_latitude: parsed.data.up_latitude ?? null,
             up_longitude: parsed.data.up_longitude ?? null,
             down_latitude: parsed.data.down_latitude ?? null,
@@ -752,11 +757,11 @@ export function validateBusImportRows(params: {
     }
 
     const payload: BatchBusImportItem | null =
-      errors.length === 0 && parsed.success
+      errors.length === 0 && parsed.success && regionId && depotId
         ? {
-            organization_id: parsed.data.organization_id,
-            region_id: parsed.data.region_id,
-            depot_id: parsed.data.depot_id,
+            organization_id: parsed.data.organization_id || params.organizationId,
+            region_id: parsed.data.region_id || regionId,
+            depot_id: parsed.data.depot_id || depotId,
             registration_number: normalizeRegistrationNumber(
               parsed.data.registration_number
             ),

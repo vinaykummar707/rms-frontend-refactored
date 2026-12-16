@@ -61,16 +61,18 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 
 const GROUP_LABELS: Record<NavGroupKey, string | null> = {
   overview: null,
-  operations: "OPERATIONS",
-  audio: "AUDIO STUDIO",
+  routes: "TRANSIT & ROUTES",
+  pas: "PAS & AUDIO",
+  fleet: "BUS FLEET",
   administration: "ADMINISTRATION",
   system: "SYSTEM",
 };
 
 const GROUP_ORDER: NavGroupKey[] = [
   "overview",
-  "operations",
-  "audio",
+  "routes",
+  "pas",
+  "fleet",
   "administration",
   "system",
 ];

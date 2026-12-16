@@ -33,6 +33,7 @@ import {
   Square,
   FileAudio,
   Languages,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,23 +139,26 @@ import { Controller, type SubmitHandler, useFormContext } from "react-hook-form"
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { IRoute } from "@/shared/types/route";
-import type { IStopWithAudio } from "@/shared/types/stop";
 import { routeCrud } from "@/features/routes/api/routeCrud";
-import { stopCrud } from "@/features/stops/api/stopCrud";
+import { useStops } from "@/features/stops/hooks/useStops";
 import { stageAudioCrud } from "@/features/stageAudios/api/stageAudioCrud";
 import { usePremadeAudios } from "@/features/premadeAudios/hooks/usePremadeAudios";
 import {
-  computeSyncAnnouncementText,
-  getTransliteratedAnnouncementText,
+  getBaseLanguageCode,
   generateRouteStopRecords,
   generateRouteStageAudioRecords,
 } from "@/features/routes/utils/routeAnnouncementTransliteration";
+import { getStagePreset } from "@/features/stageAudios/services/stageAudioPresets";
 import {
   hasValidPasAnnouncementDistances,
   normalizePasAnnouncementDistances,
 } from "@/features/routes/utils/pasAnnouncementDistances";
 import { fetchPasAnnouncementDistancesConfig } from "@/core/access/accessService";
-import type { IRouteStopRecord, IRouteStageAudioRecord } from "@/shared/types/routeConfigV2";
+import type {
+  IRouteStopRecord,
+  IRouteStopLanguageRecord,
+  IRouteStageAudioRecord,
+} from "@/shared/types/routeConfigV2";
 import type { IStageAudio, StageType } from "@/shared/types/stageAudio";
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import { checkActiveDuplicate } from "@/shared/hooks/useCrud";
@@ -322,6 +326,287 @@ const SCROLL_SPEED_TOGGLES = [
 
 // Maps any stored speed onto the nearest of the three UI presets (lower value = faster)
 const toSpeedPreset = (speed: number) => (speed <= 2 ? 1 : speed <= 5 ? 4 : 6);
+
+interface TypographyAndScrollSettingsProps {
+  fontHeight: number;
+  maxAllowedFontHeight: number;
+  onFontHeightChange: (val: number) => void;
+  fontWeight: FontWeight | "" | undefined;
+  onFontWeightChange: (val: FontWeight) => void;
+  position: Position | undefined;
+  onPositionChange: (val: Position) => void;
+  scrollType: ScrollType | undefined;
+  onScrollTypeChange: (val: ScrollType) => void;
+  scrollSpeed: number;
+  onScrollSpeedChange: (val: number) => void;
+  vAlign: "Top" | "Center" | "Bottom" | undefined;
+  onVAlignChange: (val: "Top" | "Center" | "Bottom") => void;
+  autoFit: boolean | undefined;
+  onAutoFitChange: (val: boolean) => void;
+  threshold: number | undefined;
+  onThresholdChange: (val: number | undefined) => void;
+  spaceWidth: number | undefined;
+  onSpaceWidthChange: (val: number | undefined) => void;
+  ariaPrefix?: string;
+  extraTypographyContent?: React.ReactNode;
+}
+
+const TypographyAndScrollSettings: React.FC<TypographyAndScrollSettingsProps> = ({
+  fontHeight,
+  maxAllowedFontHeight,
+  onFontHeightChange,
+  fontWeight,
+  onFontWeightChange,
+  position,
+  onPositionChange,
+  scrollType,
+  onScrollTypeChange,
+  scrollSpeed,
+  onScrollSpeedChange,
+  vAlign,
+  onVAlignChange,
+  autoFit,
+  onAutoFitChange,
+  threshold,
+  onThresholdChange,
+  spaceWidth,
+  onSpaceWidthChange,
+  ariaPrefix = "",
+  extraTypographyContent,
+}) => {
+  const sizes = Array.from(new Set([...FONT_HEIGHT_GRID, fontHeight]))
+    .filter((size) => size <= maxAllowedFontHeight || size === fontHeight)
+    .sort((a, b) => a - b);
+  const resolvedScrollType = scrollType || "Right To Left";
+
+  return (
+    <>
+      <div className="space-y-2.5 border-t border-border/60 pt-2.5">
+        <SettingRow label="Text Height">
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            spacing={1}
+            className="w-full flex flex-wrap"
+            value={[String(fontHeight)]}
+            onValueChange={(val) => {
+              if (val.length > 0) onFontHeightChange(Number(val[0]));
+            }}
+          >
+            {sizes.map((size) => (
+              <ToggleGroupItem
+                key={size}
+                value={String(size)}
+                aria-label={`${ariaPrefix}Font height ${size}`}
+                className="flex-1 min-w-[28px] text-xs px-1.5"
+              >
+                {size}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </SettingRow>
+
+        <SettingRow label="Text Weight">
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            spacing={2}
+            className="w-full flex"
+            value={[fontWeight || "Regular"]}
+            onValueChange={(val) => {
+              if (val.length > 0) onFontWeightChange(val[0] as FontWeight);
+            }}
+          >
+            {FONT_WEIGHTS.map((w) => (
+              <ToggleGroupItem
+                key={w}
+                value={w}
+                aria-label={`${ariaPrefix}Font weight ${w}`}
+                className="flex-1 text-xs"
+              >
+                {w}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </SettingRow>
+
+        <SettingRow label="Text Alignment">
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            spacing={2}
+            className="w-full flex"
+            value={[position || "Center"]}
+            onValueChange={(val) => {
+              if (val.length > 0) onPositionChange(val[0] as Position);
+            }}
+          >
+            <ActionTooltip content="Align left" side="top">
+              <ToggleGroupItem value="Left" aria-label={`${ariaPrefix}Align left`} className="flex-1">
+                <AlignLeft className="size-3.5" />
+              </ToggleGroupItem>
+            </ActionTooltip>
+            <ActionTooltip content="Align center" side="top">
+              <ToggleGroupItem value="Center" aria-label={`${ariaPrefix}Align center`} className="flex-1">
+                <AlignCenter className="size-3.5" />
+              </ToggleGroupItem>
+            </ActionTooltip>
+            <ActionTooltip content="Align right" side="top">
+              <ToggleGroupItem value="Right" aria-label={`${ariaPrefix}Align right`} className="flex-1">
+                <AlignRight className="size-3.5" />
+              </ToggleGroupItem>
+            </ActionTooltip>
+          </ToggleGroup>
+        </SettingRow>
+
+        <SettingRow label="Scroll Direction">
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            spacing={2}
+            className="w-full flex"
+            value={[resolvedScrollType]}
+            onValueChange={(val) => {
+              if (val.length > 0) onScrollTypeChange(val[0] as ScrollType);
+            }}
+          >
+            <ActionTooltip content="Scroll right to left" side="top">
+              <ToggleGroupItem
+                value="Right To Left"
+                aria-label={`${ariaPrefix}Scroll right to left`}
+                className="flex-1"
+              >
+                <span className="text-sm leading-none">«</span>
+              </ToggleGroupItem>
+            </ActionTooltip>
+            <ActionTooltip content="Fixed (no scrolling)" side="top">
+              <ToggleGroupItem
+                value="Fixed"
+                aria-label={`${ariaPrefix}Fixed (no scrolling)`}
+                className="flex-1"
+              >
+                <span className="text-sm leading-none tracking-tighter">⠿</span>
+              </ToggleGroupItem>
+            </ActionTooltip>
+            <ActionTooltip content="Scroll left to right" side="top">
+              <ToggleGroupItem
+                value="Left To Right"
+                aria-label={`${ariaPrefix}Scroll left to right`}
+                className="flex-1"
+              >
+                <span className="text-sm leading-none">»</span>
+              </ToggleGroupItem>
+            </ActionTooltip>
+          </ToggleGroup>
+        </SettingRow>
+
+        <SettingRow label="Scroll Speed">
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            spacing={2}
+            className="w-full flex"
+            value={[String(toSpeedPreset(scrollSpeed))]}
+            onValueChange={(val) => {
+              if (val.length > 0) onScrollSpeedChange(Number(val[0]));
+            }}
+            disabled={resolvedScrollType === "Fixed"}
+          >
+            {SCROLL_SPEED_TOGGLES.map((s) => (
+              <ToggleGroupItem
+                key={s.value}
+                value={String(s.value)}
+                aria-label={`${ariaPrefix}Scroll speed ${s.label}`}
+                disabled={resolvedScrollType === "Fixed"}
+                className="flex-1 text-xs"
+              >
+                {s.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </SettingRow>
+
+        {extraTypographyContent}
+      </div>
+
+      <Collapsible defaultOpen={false} className="pt-2 border-t border-border/60">
+        <CollapsibleTrigger className="flex w-full items-center justify-between text-xs font-semibold text-foreground cursor-pointer select-none py-1 [&[data-panel-open]>svg]:rotate-180">
+          <span>Advanced Rendering</span>
+          <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-2.5 pt-2.5">
+          <SettingRow label="Vertical Align">
+            <ToggleGroup
+              size="sm"
+              variant="outline"
+              spacing={2}
+              className="w-full flex"
+              value={[vAlign || "Center"]}
+              onValueChange={(val) => {
+                if (val.length > 0) {
+                  onVAlignChange(val[0] as "Center" | "Top" | "Bottom");
+                }
+              }}
+            >
+              {["Top", "Center", "Bottom"].map((v) => (
+                <ToggleGroupItem
+                  key={v}
+                  value={v}
+                  aria-label={`${ariaPrefix}Vertical align ${v}`}
+                  className="flex-1 text-xs"
+                >
+                  {v}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </SettingRow>
+
+          <SettingRow label="Auto Fit">
+            <ToggleGroup
+              size="sm"
+              variant="outline"
+              spacing={2}
+              className="w-full flex"
+              value={[autoFit ? "on" : "off"]}
+              onValueChange={(val) => {
+                if (val.length > 0) onAutoFitChange(val[0] === "on");
+              }}
+            >
+              <ToggleGroupItem value="off" aria-label={`${ariaPrefix}Auto fit off`} className="flex-1 text-xs">
+                Off
+              </ToggleGroupItem>
+              <ActionTooltip content="Shrink text to fit the zone width" side="top">
+                <ToggleGroupItem value="on" aria-label={`${ariaPrefix}Auto fit on`} className="flex-1 text-xs">
+                  On
+                </ToggleGroupItem>
+              </ActionTooltip>
+            </ToggleGroup>
+          </SettingRow>
+
+          <SettingRow label="Threshold">
+            <NumberField
+              min={0}
+              max={255}
+              placeholder="Auto (0–255)"
+              value={threshold}
+              onChange={onThresholdChange}
+            />
+          </SettingRow>
+
+          <SettingRow label="Space Width">
+            <NumberField
+              min={0}
+              max={16}
+              placeholder="Auto (px)"
+              value={spaceWidth}
+              onChange={onSpaceWidthChange}
+            />
+          </SettingRow>
+        </CollapsibleContent>
+      </Collapsible>
+    </>
+  );
+};
 
 const SLIDE_BOARDS = ["front", "side", "rear", "internal"] as const;
 const ROUTE_SYNC_FIELDS: string[] = [
@@ -586,6 +871,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const [stopsBoardWidth, setStopsBoardWidth] = useState<(typeof WIDTH_OPTIONS)[number]>(160);
     const [stopsFontHeight, setStopsFontHeight] = useState<number>(16);
     const [stopsFontWeight, setStopsFontWeight] = useState<FontWeight>("Bold");
+    const [stopsPosition, setStopsPosition] = useState<Position>("Center");
+    const [stopsScrollType, setStopsScrollType] = useState<ScrollType>("Right To Left");
+    const [stopsScrollSpeed, setStopsScrollSpeed] = useState<number>(4);
+    const [stopsVAlign, setStopsVAlign] = useState<"Top" | "Center" | "Bottom">("Center");
+    const [stopsAutoFit, setStopsAutoFit] = useState<boolean>(false);
+    const [stopsThreshold, setStopsThreshold] = useState<number | undefined>(undefined);
+    const [stopsSpaceWidth, setStopsSpaceWidth] = useState<number | undefined>(undefined);
+    const [stopsCustomTexts, setStopsCustomTexts] = useState<Record<string, string>>({});
+    const [showStopsAutoText, setShowStopsAutoText] = useState(false);
     const [playbackPhase, setPlaybackPhase] = useState<"idle" | "playing_stage" | "playing_stop">("idle");
     const [playingStopAnnouncementKey, setPlayingStopAnnouncementKey] = useState<string | null>(null);
     const [playingSlideAudioUrl, setPlayingSlideAudioUrl] = useState<string | null>(null);
@@ -882,15 +1176,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const currentText = pathBase ? (watch(`${pathBase}.text` as any) as string) || "" : "";
     const currentLanguage = pathBase ? (watch(`${pathBase}.language` as any) as string) || "en" : "en";
     const currentFontHeight = pathBase ? Number(watch(`${pathBase}.fontHeight` as any)) || 14 : 14;
-    const currentWeight = pathBase
-      ? (watch(`${pathBase}.fontWeight` as any) as string) || "Regular"
-      : "Regular";
-    const currentPosition = pathBase
-      ? (watch(`${pathBase}.position` as any) as string) || "Center"
-      : "Center";
-    const currentScrollType = pathBase
-      ? (watch(`${pathBase}.scrollType` as any) as string) || "Fixed"
-      : "Fixed";
+    const currentWeight = watchZoneField("fontWeight") || "Regular";
+    const currentPosition = watchZoneField("position") || "Center";
+    const currentScrollType = watchZoneField("scrollType") || "Fixed";
     const currentSpeed = pathBase ? Number(watch(`${pathBase}.scrollSpeed` as any)) || 4 : 4;
 
     const activeWidth = isInternalStopsMode
@@ -921,33 +1209,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     const getDefaultFontHeightForLanguage = useFontHeightForLanguage();
     const getFontFileByLanguage = useFontFileByLanguage();
 
-    const stopFilters = useMemo(
-      () => ({
-        depot_id: effectiveDepotId,
-        ...(effectiveOrganizationId ? { organization_id: effectiveOrganizationId } : {}),
-      }),
-      [effectiveDepotId, effectiveOrganizationId]
-    );
+    const routeCreatedBy = watch("created_by" as any) as string | undefined;
+    const effectiveOwnerId = routeCreatedBy || user?.id || "";
 
-    const { data: stopsData } = stopCrud.useList({
-      filters: stopFilters,
-      orderBy: { column: "created_at", ascending: false },
-      custom(query) {
-        return query.select(
-          `*,
-           stop_audios (
-             id,
-             url,
-             file_name,
-             file_size
-           )`
-        );
-      },
-      skip: !effectiveDepotId || !canSelectStops,
-    });
-    const depotStops = useMemo(
-      () => (stopsData?.data as IStopWithAudio[] | undefined) ?? [],
-      [stopsData?.data]
+    const { stops: depotStops } = useStops(
+      effectiveDepotId || undefined,
+      effectiveOrganizationId || undefined,
+      {
+        isRegular: !effectiveDepotId,
+        createdBy: effectiveOwnerId || undefined,
+        skip: !canSelectStops,
+      }
     );
 
     const { data: stageAudiosResponse } = stageAudioCrud.useList({
@@ -1322,12 +1594,20 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
 
     const watchedStops = watch("stops" as any);
+    const watchedStageAudios = watch("stage_audios" as any);
     const stopsRecords: IRouteStopRecord[] = useMemo(() => {
       const raw = Array.isArray(watchedStops)
         ? watchedStops.filter((s: any): s is IRouteStopRecord => Boolean(s && s.stopId))
         : [];
       return orderStopRecordsByRoute(raw, simulationRouteStops);
     }, [watchedStops, simulationRouteStops]);
+    const stageAudioRecords: IRouteStageAudioRecord[] = useMemo(
+      () =>
+        Array.isArray(watchedStageAudios)
+          ? watchedStageAudios.filter((s: any): s is IRouteStageAudioRecord => Boolean(s && s.stage))
+          : [],
+      [watchedStageAudios]
+    );
 
     useEffect(() => {
       if (isInternalStopsMode) {
@@ -1392,6 +1672,91 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         return preset?.coming || null;
       },
       [stageAudios]
+    );
+
+    const resolveStageText = useCallback(
+      (stage: "none" | "current" | "next" | "arriving", lang: string): string => {
+        if (stage === "none" || !lang) return "";
+        const langLower = lang.toLowerCase();
+        const baseLower = getBaseLanguageCode(lang);
+
+        // 1. Check route stage_audios item for this stage & language
+        const stageRec = stageAudioRecords.find((s) => s.stage === stage);
+        const stageLangRec = stageRec?.languages?.find((l) => {
+          const lLower = (l.language || "").toLowerCase();
+          return lLower === langLower || getBaseLanguageCode(lLower) === baseLower;
+        });
+        if (stageLangRec?.text?.trim()) {
+          return stageLangRec.text.trim();
+        }
+
+        // 2. Check configured PAS stage audios table
+        const targetType = stageTypeMap[stage];
+        const dbMatch = stageAudios.find((a) => {
+          if (a.stage_type !== targetType) return false;
+          const aLang = (a.language || "").toLowerCase();
+          return (
+            aLang === langLower ||
+            aLang === baseLower ||
+            aLang.startsWith(baseLower + "-") ||
+            baseLower.startsWith(aLang + "-")
+          );
+        });
+        if (dbMatch?.announcement_text?.trim()) {
+          return dbMatch.announcement_text.trim();
+        }
+
+        // 3. Fallback localized stage preset
+        return getStagePreset(lang, targetType);
+      },
+      [stageAudioRecords, stageAudios]
+    );
+
+    const getCombinedStopDisplayText = useCallback(
+      (
+        stop: IRouteStopRecord | null,
+        langRec: IRouteStopLanguageRecord | null,
+        stage: "none" | "current" | "next" | "arriving",
+        lang: string
+      ) => {
+        if (!stop) {
+          return {
+            baseKey: "",
+            editKey: "",
+            stageText: "",
+            stopText: "",
+            autoCombinedText: "",
+            hasCustomOverride: false,
+            displayText: "",
+          };
+        }
+        const langLower = lang.toLowerCase();
+        const baseKey = `${stop.stopId}::${langLower}`;
+        const editKey = stage === "none" ? baseKey : `${baseKey}::${stage}`;
+        const customBase = stopsCustomTexts[baseKey];
+        const stopText =
+          customBase !== undefined
+            ? customBase
+            : langRec?.translitaratedtext || stop.stopName || "";
+        const stageText = stage === "none" ? "" : resolveStageText(stage, lang);
+        const autoCombinedText =
+          stage === "none"
+            ? stopText
+            : [stageText, stopText.trim()].filter(Boolean).join(" ");
+        const customStage = stage === "none" ? customBase : stopsCustomTexts[editKey];
+        const hasCustomOverride = customStage !== undefined;
+        const displayText = hasCustomOverride ? customStage : autoCombinedText;
+        return {
+          baseKey,
+          editKey,
+          stageText,
+          stopText,
+          autoCombinedText,
+          hasCustomOverride,
+          displayText,
+        };
+      },
+      [resolveStageText, stopsCustomTexts]
     );
 
     const stopChainedAudio = useCallback(() => {
@@ -1518,12 +1883,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           texts: {
             text: {
               text,
-              scrollType: "Right To Left",
-              scrollSpeed: 4,
+              scrollType: stopsScrollType,
+              scrollSpeed: stopsScrollSpeed,
               fontHeight: stopsFontHeight,
               fontWidth: bitmap ? getBitmapColumns(bitmap) : (stopsFontHeight === 32 ? 24 : 12),
               fontWeight: stopsFontWeight,
-              position: "Center",
+              position: stopsPosition,
+              vAlign: stopsVAlign,
+              autoFit: stopsAutoFit,
+              threshold: stopsThreshold,
+              spaceWidth: stopsSpaceWidth,
               language: lang,
               bitmap,
               icon: "",
@@ -1544,7 +1913,20 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         setSelectedSimulationIndex(0);
         setIsPaused(false);
       },
-      [setSelectedSimulationIndex, stopsBoardHeight, stopsBoardWidth, stopsFontHeight, stopsFontWeight]
+      [
+        setSelectedSimulationIndex,
+        stopsBoardHeight,
+        stopsBoardWidth,
+        stopsFontHeight,
+        stopsFontWeight,
+        stopsPosition,
+        stopsScrollType,
+        stopsScrollSpeed,
+        stopsVAlign,
+        stopsAutoFit,
+        stopsThreshold,
+        stopsSpaceWidth,
+      ]
     );
 
     const prevSimTriggerRef = useRef<string>("");
@@ -1557,7 +1939,34 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       const activeLang = selectedStopLangRecord.language;
       const stageAudio = resolveStageAudioUrl(simStage, activeLang);
       const stopAudio = selectedStopRecord.audioFileUrl || null;
-      const triggerKey = `${selectedStopRecord.stopId}_${simStage}_${activeLang}_${stopsBoardHeight}_${stopsBoardWidth}_${stopsFontHeight}_${stopsFontWeight}_${selectedStopLangRecord.bitmap?.length || 0}`;
+      const { displayText, hasCustomOverride } = getCombinedStopDisplayText(
+        selectedStopRecord,
+        selectedStopLangRecord,
+        simStage,
+        activeLang
+      );
+      const isCustomPending =
+        hasCustomOverride &&
+        simStage === "none" &&
+        displayText !== (selectedStopLangRecord.translitaratedtext || "");
+      const triggerKey = [
+        selectedStopRecord.stopId,
+        simStage,
+        activeLang,
+        stopsBoardHeight,
+        stopsBoardWidth,
+        stopsFontHeight,
+        stopsFontWeight,
+        stopsPosition,
+        stopsScrollType,
+        stopsScrollSpeed,
+        stopsVAlign,
+        stopsAutoFit,
+        stopsThreshold ?? "",
+        stopsSpaceWidth ?? "",
+        displayText,
+        selectedStopLangRecord.bitmap?.length || 0,
+      ].join("_");
       if (prevSimTriggerRef.current === triggerKey) {
         return;
       }
@@ -1567,7 +1976,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         try {
           const fontFamily = getFontFileByLanguage(activeLang, "text", stopsFontHeight);
           const params = buildZoneBitmapParams(
-            { text: textToRender, fontHeight: stopsFontHeight, fontWeight: stopsFontWeight, language: activeLang },
+            {
+              text: textToRender,
+              fontHeight: stopsFontHeight,
+              fontWeight: stopsFontWeight,
+              language: activeLang,
+              vAlign: stopsVAlign,
+              autoFit: stopsAutoFit,
+              threshold: stopsThreshold,
+              spaceWidth: stopsSpaceWidth,
+            },
             { rows: stopsBoardHeight, fontFamily, isRouteNumber: false }
           );
           return await fetchBitmapMatrix(params);
@@ -1577,69 +1995,34 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         }
       };
 
-      if (simStage === "none") {
-        const directText = selectedStopLangRecord.translitaratedtext || selectedStopRecord.stopName;
-        const directBmp = selectedStopLangRecord.bitmap || "";
-        syncStopAnnouncementSimulation(directText, "none", activeLang, null, stopAudio, directBmp);
-        let isCancelled = false;
-        if (!directBmp && directText) {
-          fetchBitmapForText(directText).then((bmp) => {
-            if (!isCancelled && bmp) {
-              syncStopAnnouncementSimulation(directText, "none", activeLang, null, stopAudio, bmp);
-            }
-          });
-        }
-        return () => {
-          isCancelled = true;
-        };
-      }
-
-      const stopOpt = simulationRouteStops.find((s) => s.id === selectedStopRecord.stopId) || {
-        id: selectedStopRecord.stopId,
-        name: selectedStopRecord.stopName,
-        name_kn:
-          selectedStopRecord.languages.find((l) => l.language.toLowerCase() === "kn")
-            ?.translitaratedtext || undefined,
-        group: "via" as const,
-        label: selectedStopRecord.stopName,
-      };
-
-      const initialText = computeSyncAnnouncementText(stopOpt, simStage, activeLang);
-      syncStopAnnouncementSimulation(initialText, simStage, activeLang, stageAudio, stopAudio);
+      const directBmp =
+        simStage === "none" && !isCustomPending
+          ? selectedStopLangRecord.bitmap || ""
+          : "";
+      syncStopAnnouncementSimulation(
+        displayText,
+        simStage,
+        activeLang,
+        simStage === "none" ? null : stageAudio,
+        stopAudio,
+        directBmp
+      );
 
       let isCancelled = false;
-      fetchBitmapForText(initialText).then((initialBmp) => {
-        if (!isCancelled && initialBmp) {
-          syncStopAnnouncementSimulation(
-            initialText,
-            simStage,
-            activeLang,
-            stageAudio,
-            stopAudio,
-            initialBmp
-          );
-        }
-      });
-
-      getTransliteratedAnnouncementText(stopOpt, simStage, activeLang)
-        .then(async (resolvedText) => {
-          if (!isCancelled && resolvedText) {
-            const resolvedBmp = await fetchBitmapForText(resolvedText);
-            if (!isCancelled) {
-              syncStopAnnouncementSimulation(
-                resolvedText,
-                simStage,
-                activeLang,
-                stageAudio,
-                stopAudio,
-                resolvedBmp
-              );
-            }
+      if (!directBmp && displayText) {
+        fetchBitmapForText(displayText).then((bmp) => {
+          if (!isCancelled && bmp) {
+            syncStopAnnouncementSimulation(
+              displayText,
+              simStage,
+              activeLang,
+              simStage === "none" ? null : stageAudio,
+              stopAudio,
+              bmp
+            );
           }
-        })
-        .catch((err) => {
-          console.warn("Announcement transliteration failed:", err);
         });
+      }
 
       return () => {
         isCancelled = true;
@@ -1653,8 +2036,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       stopsBoardWidth,
       stopsFontHeight,
       stopsFontWeight,
+      stopsPosition,
+      stopsScrollType,
+      stopsScrollSpeed,
+      stopsVAlign,
+      stopsAutoFit,
+      stopsThreshold,
+      stopsSpaceWidth,
+      getCombinedStopDisplayText,
       resolveStageAudioUrl,
-      simulationRouteStops,
       syncStopAnnouncementSimulation,
       getFontFileByLanguage,
     ]);
@@ -1708,6 +2098,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           getFontFamily: getFontFileByLanguage,
           fontHeight: stopsFontHeight,
           fontWeight: stopsFontWeight,
+          vAlign: stopsVAlign,
+          autoFit: stopsAutoFit,
+          threshold: stopsThreshold,
+          spaceWidth: stopsSpaceWidth,
+          customTexts: stopsCustomTexts,
         })
           .then((generatedStops) => {
             if (!isCancelled && generatedStops.length > 0) {
@@ -1726,7 +2121,49 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       return () => {
         isCancelled = true;
       };
-    }, [simulationRouteStops, desiredLanguages, depotStops, getFontFileByLanguage, stopsFontHeight, stopsFontWeight, setValue]);
+    }, [
+      simulationRouteStops,
+      desiredLanguages,
+      depotStops,
+      getFontFileByLanguage,
+      stopsFontHeight,
+      stopsFontWeight,
+      stopsVAlign,
+      stopsAutoFit,
+      stopsThreshold,
+      stopsSpaceWidth,
+      stopsCustomTexts,
+      setValue,
+    ]);
+
+    // Background generator: Syncs IRouteStageAudioRecord[] for stage announcement phrases & bitmaps
+    useEffect(() => {
+      let isCancelled = false;
+      if (desiredLanguages.length > 0) {
+        generateRouteStageAudioRecords({
+          languages: desiredLanguages,
+          stageAudios,
+          getFontFamily: getFontFileByLanguage,
+          fontHeight: stopsBoardHeight,
+        })
+          .then((generatedStages) => {
+            if (!isCancelled && generatedStages.length > 0) {
+              setValue("stage_audios" as any, generatedStages, { shouldDirty: false });
+            }
+          })
+          .catch((err) => {
+            console.warn("Could not generate stage audio records:", err);
+          });
+      } else {
+        const curStages = getValues("stage_audios" as any);
+        if (Array.isArray(curStages) && curStages.length > 0) {
+          setValue("stage_audios" as any, [], { shouldDirty: false });
+        }
+      }
+      return () => {
+        isCancelled = true;
+      };
+    }, [desiredLanguages, stageAudios, getFontFileByLanguage, stopsBoardHeight, getValues, setValue]);
 
     const handleToggleSplitRoute = (checked: boolean) => {
       setValue("is_split_route", checked, { shouldDirty: true });
@@ -2155,15 +2592,21 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           }
         }
 
-        // Auto-sync via stops to depot
-        if (data.via && data.depot_id) {
+        // Auto-sync via stops to depot or regular customer's personal stops
+        if (data.via && (data.depot_id || data.created_by)) {
           try {
             const rawViaList = parseViaNames(data.via);
             if (rawViaList.length > 0) {
-              const { data: existingStops } = await supabase
-                .from("stops")
-                .select("name")
-                .eq("depot_id", data.depot_id);
+              let stopsCheck = supabase.from("stops").select("name");
+              if (data.depot_id) {
+                stopsCheck = stopsCheck.eq("depot_id", data.depot_id);
+              } else if (data.created_by) {
+                stopsCheck = stopsCheck
+                  .is("depot_id", null)
+                  .is("organization_id", null)
+                  .eq("created_by", data.created_by);
+              }
+              const { data: existingStops } = await stopsCheck;
               const existingSet = new Set(
                 (existingStops || []).map((s: any) => s.name?.toLowerCase().trim())
               );
@@ -2171,8 +2614,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 .filter((s: string) => !existingSet.has(s.toLowerCase()))
                 .map((s: string) => ({
                   name: s,
-                  depot_id: data.depot_id,
-                  organization_id: data.organization_id || null,
+                  depot_id: data.depot_id || null,
+                  organization_id: data.depot_id ? data.organization_id || null : null,
+                  ...(!data.depot_id && data.created_by ? { created_by: data.created_by } : {}),
                 }));
               if (newStops.length > 0) {
                 await supabase.from("stops").insert(newStops);
@@ -2216,6 +2660,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               getFontFamily: getFontFileByLanguage,
               fontHeight: stopsFontHeight,
               fontWeight: stopsFontWeight,
+              vAlign: stopsVAlign,
+              autoFit: stopsAutoFit,
+              threshold: stopsThreshold,
+              spaceWidth: stopsSpaceWidth,
+              customTexts: stopsCustomTexts,
             });
             setValue("stops" as any, stopsPayload);
           } catch (stopGenError) {
@@ -2457,6 +2906,13 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           height: stopsBoardHeight,
           fontHeight: stopsFontHeight,
           fontWeight: stopsFontWeight,
+          position: stopsPosition,
+          scrollType: stopsScrollType,
+          scrollSpeed: stopsScrollSpeed,
+          vAlign: stopsVAlign,
+          autoFit: stopsAutoFit,
+          threshold: stopsThreshold,
+          spaceWidth: stopsSpaceWidth,
         },
       }));
     }
@@ -2574,6 +3030,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   getFontFamily: getFontFileByLanguage,
                                   fontHeight: stopsFontHeight,
                                   fontWeight: stopsFontWeight,
+                                  vAlign: stopsVAlign,
+                                  autoFit: stopsAutoFit,
+                                  threshold: stopsThreshold,
+                                  spaceWidth: stopsSpaceWidth,
+                                  customTexts: stopsCustomTexts,
                                 })
                               : Promise.resolve([]);
                           const genStagesPromise =
@@ -3402,61 +3863,207 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
 
               {/* Content Body */}
               {isInternalStopsMode ? (
-                <CardContent className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pt-(--card-spacing)">
-                  <SettingRow label="Text Height">
-                    {(() => {
-                      const sizes = Array.from(new Set([...FONT_HEIGHT_GRID, stopsFontHeight]))
-                        .filter((size) => size <= stopsBoardHeight || size === stopsFontHeight)
-                        .sort((a, b) => a - b);
-                      return (
-                        <ToggleGroup
-                          size="sm"
-                          variant="outline"
-                          spacing={1}
-                          className="w-full flex flex-wrap"
-                          value={[String(stopsFontHeight)]}
-                          onValueChange={(val) => {
-                            if (val.length > 0) setStopsFontHeight(Number(val[0]));
-                          }}
-                        >
-                          {sizes.map((size) => (
-                            <ToggleGroupItem
-                              key={size}
-                              value={String(size)}
-                              aria-label={`Stops font height ${size}`}
-                              className="flex-1 min-w-[28px] text-xs px-1.5"
-                            >
-                              {size}
-                            </ToggleGroupItem>
-                          ))}
-                        </ToggleGroup>
-                      );
-                    })()}
-                  </SettingRow>
+                <CardContent className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
+                  {(() => {
+                    const activeStopLang =
+                      selectedStopLangRecord?.language || simLanguage || desiredLanguages[0] || "en";
+                    const {
+                      editKey: activeStopTextKey,
+                      hasCustomOverride: hasCustomStopText,
+                      displayText: activeStopInputText,
+                    } = getCombinedStopDisplayText(
+                      selectedStopRecord,
+                      selectedStopLangRecord,
+                      simStage,
+                      activeStopLang
+                    );
 
-                  <SettingRow label="Text Weight">
-                    <ToggleGroup
-                      size="sm"
-                      variant="outline"
-                      spacing={2}
-                      className="w-full flex"
-                      value={[stopsFontWeight]}
-                      onValueChange={(val) => {
-                        if (val.length > 0) setStopsFontWeight(val[0] as FontWeight);
-                      }}
-                    >
-                      {FONT_WEIGHTS.map((w) => (
-                        <ToggleGroupItem
-                          key={w}
-                          value={w}
-                          aria-label={`Stops font weight ${w}`}
-                          className="flex-1 text-xs"
-                        >
-                          {w}
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </SettingRow>
+                    return (
+                      <>
+                        {/* SECTION 1: TEXT CONTENT */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span>Text Content</span>
+                              {simStage !== "none" && (
+                                <Badge variant="secondary" className="text-[10px] capitalize">
+                                  {simStage} + Stop
+                                </Badge>
+                              )}
+                            </div>
+                            <span className="font-mono text-muted-foreground font-medium tabular-nums shrink-0">
+                              {activeStopInputText.length} chars
+                            </span>
+                          </div>
+
+                          {selectedStopRecord ? (
+                            <>
+                              <IMEInput
+                                langCode={activeStopLang}
+                                className="w-full text-xs font-medium h-8"
+                                value={activeStopInputText}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setStopsCustomTexts((prev) => ({
+                                    ...prev,
+                                    [activeStopTextKey]: val,
+                                  }));
+                                }}
+                              />
+
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <div className="flex-1 min-w-[140px]">
+                                  {(() => {
+                                    const isCurrentLangInGlobal = selectedLanguageItems.some(
+                                      (l) => l.value.toLowerCase() === activeStopLang.toLowerCase()
+                                    );
+                                    const currentLangLabel =
+                                      AVAILABLE_LANGUAGES.find(
+                                        (l) => l.code.toLowerCase() === activeStopLang.toLowerCase()
+                                      )?.label || activeStopLang.toUpperCase();
+                                    return (
+                                      <Select
+                                        value={isCurrentLangInGlobal ? activeStopLang : null}
+                                        onValueChange={(val) => {
+                                          if (!val) return;
+                                          setSimLanguage(val);
+                                        }}
+                                        items={selectedLanguageItems}
+                                        disabled={selectedLanguageItems.length === 0}
+                                      >
+                                        <SelectTrigger className="w-full" aria-label="Stop Language">
+                                          <SelectValue
+                                            placeholder={
+                                              selectedLanguageItems.length === 0
+                                                ? "Select languages in Route Info"
+                                                : !isCurrentLangInGlobal && activeStopLang
+                                                ? `${currentLangLabel} (not in Route Info)`
+                                                : "Select language..."
+                                            }
+                                          />
+                                        </SelectTrigger>
+                                        <SelectContent className="max-h-60">
+                                          <SelectGroup>
+                                            {selectedLanguageItems.map((l) => (
+                                              <SelectItem key={l.value} value={l.value}>
+                                                {l.label}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectGroup>
+                                        </SelectContent>
+                                      </Select>
+                                    );
+                                  })()}
+                                </div>
+
+                                <Popover open={showStopsAutoText} onOpenChange={setShowStopsAutoText}>
+                                  <PopoverTrigger
+                                    render={
+                                      <Button
+                                        type="button"
+                                        variant={showStopsAutoText ? "default" : "outline"}
+                                        size="sm"
+                                        title="Auto-generate destination variations & translations"
+                                      >
+                                        <Sparkles className="size-3.5 text-warning" data-icon="inline-start" />
+                                        Auto Translate
+                                      </Button>
+                                    }
+                                  />
+                                  <PopoverContent
+                                    side="bottom"
+                                    align="start"
+                                    sideOffset={6}
+                                    className="w-80 max-h-[420px] p-2 flex flex-col font-sans"
+                                  >
+                                    <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border px-1">
+                                      <span className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-1.5">
+                                        <Sparkles className="size-3.5 text-warning" />
+                                        Auto-Text Suggestions
+                                      </span>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        aria-label="Close stop suggestions"
+                                        onClick={() => setShowStopsAutoText(false)}
+                                      >
+                                        <X className="size-3.5" />
+                                      </Button>
+                                    </div>
+                                    <AutoTextGenerator
+                                      variant="list"
+                                      route={autoTextRoute}
+                                      text={activeStopInputText}
+                                      simulationFormat="single"
+                                      simulationType="stop"
+                                      fieldKey="text"
+                                      targetLang={activeStopLang}
+                                      onSelect={(value) => {
+                                        setStopsCustomTexts((prev) => ({
+                                          ...prev,
+                                          [activeStopTextKey]: value,
+                                        }));
+                                        setShowStopsAutoText(false);
+                                      }}
+                                    />
+                                  </PopoverContent>
+                                </Popover>
+
+                                {hasCustomStopText && (
+                                  <ActionTooltip content="Reset stop text to auto-translated value" side="top">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        setStopsCustomTexts((prev) => {
+                                          const next = { ...prev };
+                                          delete next[activeStopTextKey];
+                                          return next;
+                                        });
+                                      }}
+                                    >
+                                      <RotateCcw className="size-3.5" data-icon="inline-start" />
+                                      Reset Auto
+                                    </Button>
+                                  </ActionTooltip>
+                                )}
+                              </div>
+                            </>
+                          ) : (
+                            <p className="text-xs text-muted-foreground rounded-md border border-dashed border-border p-2.5">
+                              Add or select stops in Route Info to customize stop text.
+                            </p>
+                          )}
+                        </div>
+
+                        {/* SIGNBOARD, TYPOGRAPHY & ADVANCED RENDERING */}
+                        <TypographyAndScrollSettings
+                          fontHeight={stopsFontHeight}
+                          maxAllowedFontHeight={stopsBoardHeight}
+                          onFontHeightChange={setStopsFontHeight}
+                          fontWeight={stopsFontWeight}
+                          onFontWeightChange={setStopsFontWeight}
+                          position={stopsPosition}
+                          onPositionChange={setStopsPosition}
+                          scrollType={stopsScrollType}
+                          onScrollTypeChange={setStopsScrollType}
+                          scrollSpeed={stopsScrollSpeed}
+                          onScrollSpeedChange={setStopsScrollSpeed}
+                          vAlign={stopsVAlign}
+                          onVAlignChange={setStopsVAlign}
+                          autoFit={stopsAutoFit}
+                          onAutoFitChange={setStopsAutoFit}
+                          threshold={stopsThreshold}
+                          onThresholdChange={setStopsThreshold}
+                          spaceWidth={stopsSpaceWidth}
+                          onSpaceWidthChange={setStopsSpaceWidth}
+                          ariaPrefix="Stops "
+                        />
+                      </>
+                    );
+                  })()}
                 </CardContent>
               ) : !currentSimulation ? null : (
                 <div className="flex flex-col flex-1 min-h-0">
@@ -3871,266 +4478,60 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       }
                     />
 
-                    {/* SIGNBOARD & TYPOGRAPHY SETTINGS */}
-                    <div className="space-y-2.5 border-t border-border/60 pt-2.5">
-                      <SettingRow label="Text Height">
-                        {(() => {
-                          const sizes = Array.from(new Set([...FONT_HEIGHT_GRID, currentFontHeight]))
-                            .filter((size) => size <= maxAllowedFontHeight || size === currentFontHeight)
-                            .sort((a, b) => a - b);
-                          return (
+                    {/* SIGNBOARD, TYPOGRAPHY & ADVANCED RENDERING */}
+                    <TypographyAndScrollSettings
+                      fontHeight={currentFontHeight}
+                      maxAllowedFontHeight={maxAllowedFontHeight}
+                      onFontHeightChange={(val) => setZoneField("fontHeight", val)}
+                      fontWeight={currentWeight}
+                      onFontWeightChange={(val) => setZoneField("fontWeight", val)}
+                      position={currentPosition}
+                      onPositionChange={(val) => setZoneField("position", val)}
+                      scrollType={currentScrollType}
+                      onScrollTypeChange={(val) => setZoneField("scrollType", val)}
+                      scrollSpeed={currentSpeed}
+                      onScrollSpeedChange={(val) => setZoneField("scrollSpeed", val)}
+                      vAlign={watchZoneField("vAlign") as "Top" | "Center" | "Bottom" | undefined}
+                      onVAlignChange={(val) => setZoneField("vAlign", val)}
+                      autoFit={watchZoneField("autoFit") as boolean | undefined}
+                      onAutoFitChange={(val) => setZoneField("autoFit", val)}
+                      threshold={watchZoneField("threshold")}
+                      onThresholdChange={(val) => setZoneField("threshold", val)}
+                      spaceWidth={watchZoneField("spaceWidth")}
+                      onSpaceWidthChange={(val) => setZoneField("spaceWidth", val)}
+                      extraTypographyContent={
+                        selectedTab !== Tab.INTERNAL ? (
+                          <SettingRow label="Change Slide Format">
                             <ToggleGroup
                               size="sm"
                               variant="outline"
-                              spacing={1}
-                              className="w-full flex flex-wrap"
-                              value={[String(currentFontHeight)]}
+                              spacing={2}
+                              className="w-full flex"
+                              value={[currentFormat]}
                               onValueChange={(val) => {
-                                if (val.length > 0) setZoneField("fontHeight", Number(val[0]));
+                                if (val.length > 0) handleFormatChange(val[0] as SimulationFormat);
                               }}
                             >
-                              {sizes.map((size) => (
-                                <ToggleGroupItem
-                                  key={size}
-                                  value={String(size)}
-                                  aria-label={`Font height ${size}`}
-                                  className="flex-1 min-w-[28px] text-xs px-1.5"
-                                >
-                                  {size}
+                              <ActionTooltip content="Single line text" side="top">
+                                <ToggleGroupItem value="single" aria-label="Single line" className="flex-1 text-xs">
+                                  Single
                                 </ToggleGroupItem>
-                              ))}
+                              </ActionTooltip>
+                              <ActionTooltip content="Route number + text" side="top">
+                                <ToggleGroupItem value="two" aria-label="Two line" className="flex-1 text-xs">
+                                  Two Line
+                                </ToggleGroupItem>
+                              </ActionTooltip>
+                              <ActionTooltip content="Route number + upper & lower lines" side="top">
+                                <ToggleGroupItem value="three" aria-label="Three line" className="flex-1 text-xs">
+                                  Three Line
+                                </ToggleGroupItem>
+                              </ActionTooltip>
                             </ToggleGroup>
-                          );
-                        })()}
-                      </SettingRow>
-
-                      <SettingRow label="Text Weight">
-                        <ToggleGroup
-                          size="sm"
-                          variant="outline"
-                          spacing={2}
-                          className="w-full flex"
-                          value={[currentWeight || "Regular"]}
-                          onValueChange={(val) => {
-                            if (val.length > 0) setZoneField("fontWeight", val[0] as FontWeight);
-                          }}
-                        >
-                          {FONT_WEIGHTS.map((w) => (
-                            <ToggleGroupItem
-                              key={w}
-                              value={w}
-                              aria-label={`Font weight ${w}`}
-                              className="flex-1 text-xs"
-                            >
-                              {w}
-                            </ToggleGroupItem>
-                          ))}
-                        </ToggleGroup>
-                      </SettingRow>
-
-                      <SettingRow label="Text Alignment">
-                        <ToggleGroup
-                          size="sm"
-                          variant="outline"
-                          spacing={2}
-                          className="w-full flex"
-                          value={[currentPosition || "Center"]}
-                          onValueChange={(val) => {
-                            if (val.length > 0) setZoneField("position", val[0] as Position);
-                          }}
-                        >
-                          <ActionTooltip content="Align left" side="top">
-                            <ToggleGroupItem value="Left" aria-label="Align left" className="flex-1">
-                              <AlignLeft className="size-3.5" />
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                          <ActionTooltip content="Align center" side="top">
-                            <ToggleGroupItem value="Center" aria-label="Align center" className="flex-1">
-                              <AlignCenter className="size-3.5" />
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                          <ActionTooltip content="Align right" side="top">
-                            <ToggleGroupItem value="Right" aria-label="Align right" className="flex-1">
-                              <AlignRight className="size-3.5" />
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                        </ToggleGroup>
-                      </SettingRow>
-
-                      <SettingRow label="Scroll Direction">
-                        <ToggleGroup
-                          size="sm"
-                          variant="outline"
-                          spacing={2}
-                          className="w-full flex"
-                          value={[currentScrollType || "Right To Left"]}
-                          onValueChange={(val) => {
-                            if (val.length > 0) setZoneField("scrollType", val[0] as ScrollType);
-                          }}
-                        >
-                          <ActionTooltip content="Scroll right to left" side="top">
-                            <ToggleGroupItem
-                              value="Right To Left"
-                              aria-label="Scroll right to left"
-                              className="flex-1"
-                            >
-                              <span className="text-sm leading-none">«</span>
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                          <ActionTooltip content="Fixed (no scrolling)" side="top">
-                            <ToggleGroupItem
-                              value="Fixed"
-                              aria-label="Fixed (no scrolling)"
-                              className="flex-1"
-                            >
-                              <span className="text-sm leading-none tracking-tighter">⠿</span>
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                          <ActionTooltip content="Scroll left to right" side="top">
-                            <ToggleGroupItem
-                              value="Left To Right"
-                              aria-label="Scroll left to right"
-                              className="flex-1"
-                            >
-                              <span className="text-sm leading-none">»</span>
-                            </ToggleGroupItem>
-                          </ActionTooltip>
-                        </ToggleGroup>
-                      </SettingRow>
-
-                      <SettingRow label="Scroll Speed">
-                        <ToggleGroup
-                          size="sm"
-                          variant="outline"
-                          spacing={2}
-                          className="w-full flex"
-                          value={[String(toSpeedPreset(currentSpeed))]}
-                          onValueChange={(val) => {
-                            if (val.length > 0) setZoneField("scrollSpeed", Number(val[0]));
-                          }}
-                          disabled={currentScrollType === "Fixed"}
-                        >
-                          {SCROLL_SPEED_TOGGLES.map((s) => (
-                            <ToggleGroupItem
-                              key={s.value}
-                              value={String(s.value)}
-                              aria-label={`Scroll speed ${s.label}`}
-                              disabled={currentScrollType === "Fixed"}
-                              className="flex-1 text-xs"
-                            >
-                              {s.label}
-                            </ToggleGroupItem>
-                          ))}
-                        </ToggleGroup>
-                      </SettingRow>
-
-                      {selectedTab !== Tab.INTERNAL && (
-                        <SettingRow label="Change Slide Format">
-                          <ToggleGroup
-                            size="sm"
-                            variant="outline"
-                            spacing={2}
-                            className="w-full flex"
-                            value={[currentFormat]}
-                            onValueChange={(val) => {
-                              if (val.length > 0) handleFormatChange(val[0] as SimulationFormat);
-                            }}
-                          >
-                            <ActionTooltip content="Single line text" side="top">
-                              <ToggleGroupItem value="single" aria-label="Single line" className="flex-1 text-xs">
-                                Single
-                              </ToggleGroupItem>
-                            </ActionTooltip>
-                            <ActionTooltip content="Route number + text" side="top">
-                              <ToggleGroupItem value="two" aria-label="Two line" className="flex-1 text-xs">
-                                Two Line
-                              </ToggleGroupItem>
-                            </ActionTooltip>
-                            <ActionTooltip content="Route number + upper & lower lines" side="top">
-                              <ToggleGroupItem value="three" aria-label="Three line" className="flex-1 text-xs">
-                                Three Line
-                              </ToggleGroupItem>
-                            </ActionTooltip>
-                          </ToggleGroup>
-                        </SettingRow>
-                      )}
-                    </div>
-
-                    {/* ADVANCED RENDERING */}
-                    <Collapsible defaultOpen={false} className="pt-2 border-t border-border/60">
-                      <CollapsibleTrigger className="flex w-full items-center justify-between text-xs font-semibold text-foreground cursor-pointer select-none py-1 [&[data-panel-open]>svg]:rotate-180">
-                        <span>Advanced Rendering</span>
-                        <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150" />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="space-y-2.5 pt-2.5">
-                        <SettingRow label="Vertical Align">
-                          <ToggleGroup
-                            size="sm"
-                            variant="outline"
-                            spacing={2}
-                            className="w-full flex"
-                            value={[(watchZoneField("vAlign") as string) || "Center"]}
-                            onValueChange={(val) => {
-                              if (val.length > 0)
-                                setZoneField("vAlign", val[0] as "Center" | "Top" | "Bottom");
-                            }}
-                          >
-                            {["Top", "Center", "Bottom"].map((v) => (
-                              <ToggleGroupItem
-                                key={v}
-                                value={v}
-                                aria-label={`Vertical align ${v}`}
-                                className="flex-1 text-xs"
-                              >
-                                {v}
-                              </ToggleGroupItem>
-                            ))}
-                          </ToggleGroup>
-                        </SettingRow>
-
-                        <SettingRow label="Auto Fit">
-                          <ToggleGroup
-                            size="sm"
-                            variant="outline"
-                            spacing={2}
-                            className="w-full flex"
-                            value={[watchZoneField("autoFit") ? "on" : "off"]}
-                            onValueChange={(val) => {
-                              if (val.length > 0) setZoneField("autoFit", val[0] === "on");
-                            }}
-                          >
-                            <ToggleGroupItem value="off" aria-label="Auto fit off" className="flex-1 text-xs">
-                              Off
-                            </ToggleGroupItem>
-                            <ActionTooltip content="Shrink text to fit the zone width" side="top">
-                              <ToggleGroupItem value="on" aria-label="Auto fit on" className="flex-1 text-xs">
-                                On
-                              </ToggleGroupItem>
-                            </ActionTooltip>
-                          </ToggleGroup>
-                        </SettingRow>
-
-                        <SettingRow label="Threshold">
-                          <NumberField
-                            min={0}
-                            max={255}
-                            placeholder="Auto (0–255)"
-                            value={watchZoneField("threshold")}
-                            onChange={(v) => setZoneField("threshold", v)}
-                          />
-                        </SettingRow>
-
-                        <SettingRow label="Space Width">
-                          <NumberField
-                            min={0}
-                            max={16}
-                            placeholder="Auto (px)"
-                            value={watchZoneField("spaceWidth")}
-                            onChange={(v) => setZoneField("spaceWidth", v)}
-                          />
-                        </SettingRow>
-                      </CollapsibleContent>
-                    </Collapsible>
+                          </SettingRow>
+                        ) : undefined
+                      }
+                    />
 
                     {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL, gated by PAS module) */}
                     {canUsePAS &&

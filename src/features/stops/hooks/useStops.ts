@@ -1,11 +1,14 @@
 import { useState, useMemo, useRef, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { stopCrud } from "../api/stopCrud";
 import {
   deleteStopCascade,
   deleteAudioFileAndRecord,
   deleteAllStopsForDepot,
+  deleteAllStopsForUser,
   deleteSelectedStops,
   exportStopsToCSV,
+  fetchScopedStops,
   importStopsFromCSV,
   uploadStopAudio,
 } from "../services/stopService";
@@ -17,7 +20,22 @@ import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IStopWithAudio, IStopCreate, IStopUpdate } from "@/shared/types/stop";
 
-export function useStops(depotId?: string, organizationId?: string) {
+export interface UseStopsOptions {
+  createdBy?: string | null;
+  isRegular?: boolean;
+  skip?: boolean;
+}
+
+export function useStops(
+  depotId?: string | null,
+  organizationId?: string | null,
+  options: UseStopsOptions = {}
+) {
+  const { createdBy = null, isRegular = false, skip = false } = options;
+  const isPersonalScope = Boolean(isRegular && !depotId);
+  const queryEnabled =
+    !skip &&
+    (isPersonalScope ? Boolean(createdBy) : Boolean(depotId && organizationId));
   const [searchTerm, setSearchTerm] = useState("");
   const [playingAudioUrl, setPlayingAudioUrl] = useState<string | null>(null);
   const [uploadingStopId, setUploadingStopId] = useState<string | null>(null);
@@ -37,37 +55,34 @@ export function useStops(depotId?: string, organizationId?: string) {
     return audioRef.current;
   }, []);
 
-  const { useList, useCreate, useUpdate } = stopCrud;
+  const { useCreate, useUpdate } = stopCrud;
 
   const {
-    data: stopsData,
+    data: rawStops = [],
     isLoading,
     isError,
     refetch,
-  } = useList({
-    filters: {
-      depot_id: depotId || "",
-      organization_id: organizationId || "",
-    },
-    orderBy: { column: "created_at", ascending: false },
-    custom(query) {
-      return query.select(
-        `*,
-         stop_audios (
-           id,
-           url,
-           file_name,
-           file_size
-         )`
-      );
-    },
-    skip: !depotId || !organizationId,
+  } = useQuery<IStopWithAudio[]>({
+    queryKey: [
+      "stops",
+      isPersonalScope ? "personal" : "depot",
+      depotId || null,
+      organizationId || null,
+      isPersonalScope ? createdBy : null,
+    ],
+    queryFn: () =>
+      fetchScopedStops({
+        depotId,
+        organizationId,
+        createdBy,
+        isPersonalScope,
+      }),
+    enabled: queryEnabled,
   });
 
   const stops = useMemo(() => {
-    const list = (stopsData?.data as IStopWithAudio[]) || [];
-    return sortByLatestCreated(list);
-  }, [stopsData]);
+    return sortByLatestCreated(rawStops);
+  }, [rawStops]);
 
   const filteredStops = useMemo(() => {
     if (!searchTerm.trim()) return stops;
@@ -290,11 +305,16 @@ export function useStops(depotId?: string, organizationId?: string) {
   };
 
   const handleDeleteAll = async () => {
-    if (!depotId) return;
+    if (!depotId && !(isPersonalScope && createdBy)) return;
     try {
       stopAudio();
-      await deleteAllStopsForDepot(depotId);
-      notify.success("All stops deleted successfully for depot");
+      if (depotId) {
+        await deleteAllStopsForDepot(depotId);
+        notify.success("All stops deleted successfully for depot");
+      } else if (createdBy) {
+        await deleteAllStopsForUser(createdBy);
+        notify.success("All your stops deleted successfully");
+      }
       refetch();
     } catch (err: any) {
       notify.error(err.message || "Failed to delete all stops");
@@ -307,8 +327,18 @@ export function useStops(depotId?: string, organizationId?: string) {
   };
 
   const handleImportCSV = async (csvText: string) => {
-    if (!depotId || !organizationId) throw new Error("Depot and Organization required");
-    const count = await importStopsFromCSV(csvText, depotId, organizationId);
+    if (!isPersonalScope && (!depotId || !organizationId)) {
+      throw new Error("Depot and Organization required");
+    }
+    if (isPersonalScope && !createdBy) {
+      throw new Error("Signed-in user record is required to import stops");
+    }
+    const count = await importStopsFromCSV(
+      csvText,
+      depotId || null,
+      organizationId || null,
+      isPersonalScope ? createdBy : null
+    );
     notify.success(`Imported ${count} stops successfully`);
     refetch();
     return count;

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useAccess } from "@/core/access/useAccess";
-import { FEATURES } from "@/core/access/registry";
+import { FEATURES, PERMISSIONS } from "@/core/access/registry";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useDepotStore } from "@/features/stores/useDepotStore";
 import { depotCrud } from "@/features/depots/api/depotCrud";
@@ -371,13 +371,25 @@ function CameraStreamPanelCard({
 export function BusLiveTelemetryPage() {
   const { busId } = useParams<{ busId?: string }>();
   const navigate = useNavigate();
-  const { user, hasFeature, isSuperAdmin } = useAccess();
+  const { user, can, hasFeature, scopeOf, isSuperAdmin, isRegularCustomer } =
+    useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
 
-  const canUseITMS = isSuperAdmin || hasFeature(FEATURES.ITMS);
-  const activeOrgId =
-    selectedOrganization?.id || user?.organization_id || user?.organization?.id;
+  const canUseITMS =
+    isSuperAdmin ||
+    (can(PERMISSIONS.BUSES_VIEW) &&
+      hasFeature(FEATURES.ITMS) &&
+      hasFeature(FEATURES.ITMS_LIVE_TELEMETRY));
+  const isPersonalScope =
+    isRegularCustomer || scopeOf(PERMISSIONS.BUSES_VIEW) === "own";
+  const personalOwnerIds = useMemo(
+    () => [user?.user_id, user?.id].filter((id): id is string => Boolean(id)),
+    [user?.user_id, user?.id]
+  );
+  const activeOrgId = isPersonalScope
+    ? null
+    : selectedOrganization?.id || user?.organization_id || user?.organization?.id;
 
   const mapRef = useRef<google.maps.Map | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -401,10 +413,13 @@ export function BusLiveTelemetryPage() {
     queryFn: () => fetchBusWithCamerasById(busId!),
   });
 
-  const resolvedOrgId = (directBus?.organization_id || activeOrgId) ?? undefined;
-  const resolvedDepotId =
-    (directBus?.depot_id || selectedDepot?.id || user?.depot?.id || user?.depot_id) ??
-    undefined;
+  const resolvedOrgId = isPersonalScope
+    ? undefined
+    : (directBus?.organization_id || activeOrgId) ?? undefined;
+  const resolvedDepotId = isPersonalScope
+    ? undefined
+    : (directBus?.depot_id || selectedDepot?.id || user?.depot?.id || user?.depot_id) ??
+      undefined;
 
   const { data: resolvedDepotList } = depotCrud.useList({
     filters: { id: resolvedDepotId || "" },
@@ -417,7 +432,10 @@ export function BusLiveTelemetryPage() {
     buses: depotBuses,
     isLoading: isDepotBusesLoading,
     refetch: refetchDepotBuses,
-  } = useBuses(resolvedDepotId, resolvedOrgId);
+  } = useBuses(resolvedDepotId, resolvedOrgId, {
+    isRegular: isPersonalScope,
+    createdByIds: personalOwnerIds,
+  });
 
   const selectableBuses = useMemo<IBusWithCameras[]>(() => {
     if (!directBus) return depotBuses;
@@ -439,13 +457,21 @@ export function BusLiveTelemetryPage() {
     }
   }, [resolvedDepotData, selectedDepot?.id, setSelectedDepot]);
 
+  const selectableBusIds = useMemo(
+    () => selectableBuses.map((b) => b.id),
+    [selectableBuses]
+  );
+
   const {
     telemetryByBusId,
     refetch: refetchDepotTelemetry,
   } = useDepotBusLiveTelemetry({
     depotId: resolvedDepotId,
     organizationId: resolvedOrgId,
-    enabled: canUseITMS && Boolean(resolvedDepotId),
+    busIds: isPersonalScope ? selectableBusIds : undefined,
+    enabled:
+      canUseITMS &&
+      (isPersonalScope ? selectableBusIds.length > 0 : Boolean(resolvedDepotId)),
   });
 
   const {
@@ -749,14 +775,24 @@ export function BusLiveTelemetryPage() {
               </Select>
             </div>
 
-            {depotInfo?.name && (
+            {isPersonalScope ? (
               <Badge variant="outline" className="gap-1.5 py-1 text-xs">
-                <Warehouse className="size-3.5 text-muted-foreground" />
-                <span>{depotInfo.name}</span>
+                <Bus className="size-3.5 text-muted-foreground" />
+                <span>Personal Fleet</span>
                 <span className="text-muted-foreground">
                   ({selectableBuses.length} buses)
                 </span>
               </Badge>
+            ) : (
+              depotInfo?.name && (
+                <Badge variant="outline" className="gap-1.5 py-1 text-xs">
+                  <Warehouse className="size-3.5 text-muted-foreground" />
+                  <span>{depotInfo.name}</span>
+                  <span className="text-muted-foreground">
+                    ({selectableBuses.length} buses)
+                  </span>
+                </Badge>
+              )
             )}
           </div>
 

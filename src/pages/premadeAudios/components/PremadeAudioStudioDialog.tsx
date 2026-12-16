@@ -66,6 +66,7 @@ export interface PremadeAudioStudioDialogProps {
   onOpenChange: (open: boolean) => void;
   audio?: IPremadeAudio | null;
   organizationId?: string | null;
+  createdBy?: string | null;
   scopeLabel?: string;
   onSave: (
     payload: {
@@ -83,6 +84,7 @@ export function PremadeAudioStudioDialog({
   onOpenChange,
   audio,
   organizationId = null,
+  createdBy = null,
   scopeLabel,
   onSave,
 }: PremadeAudioStudioDialogProps) {
@@ -90,11 +92,16 @@ export function PremadeAudioStudioDialog({
   const targetOrganizationId = isEdit
     ? (audio?.organization_id ?? null)
     : (organizationId ?? null);
+  const targetCreatedBy = isEdit
+    ? (audio?.created_by ?? null)
+    : (targetOrganizationId ? null : createdBy ?? null);
   const resolvedScopeLabel =
     scopeLabel ||
     (targetOrganizationId
       ? audio?.organization?.name || "Organization"
-      : "Global (Master)");
+      : targetCreatedBy
+        ? "Personal Library"
+        : "Global (Master)");
 
   const [referenceText, setReferenceText] = useState("");
   const [referenceTextError, setReferenceTextError] = useState("");
@@ -350,7 +357,8 @@ export function PremadeAudioStudioDialog({
       const isDuplicate = await checkPremadeAudioDuplicate(
         trimmedRefText,
         audio?.id,
-        targetOrganizationId
+        targetOrganizationId,
+        targetCreatedBy
       );
 
       if (isDuplicate) {

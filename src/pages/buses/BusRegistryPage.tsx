@@ -53,23 +53,41 @@ import {
 
 export function BusRegistryPage() {
   const navigate = useNavigate();
-  const { user, can, hasFeature, scopeOf, isSuperAdmin } = useAccess();
+  const {
+    user,
+    can,
+    hasFeature,
+    scopeOf,
+    isSuperAdmin,
+    isRegularCustomer,
+  } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
   const setSelectedRegionInStore = useRegionStore((state) => state.setSelectedRegion);
 
-  const activeOrgId =
-    selectedOrganization?.id || user?.organization_id || user?.organization?.id;
+  const viewScope = scopeOf(PERMISSIONS.BUSES_VIEW);
+  const isPersonalScope = isRegularCustomer || viewScope === "own";
+  const personalCreatedBy = user?.user_id || user?.id || null;
+  const personalOwnerIds = useMemo(
+    () => [user?.user_id, user?.id].filter((id): id is string => Boolean(id)),
+    [user?.user_id, user?.id]
+  );
+
+  const activeOrgId = isPersonalScope
+    ? null
+    : selectedOrganization?.id || user?.organization_id || user?.organization?.id;
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const viewScope = scopeOf(PERMISSIONS.BUSES_VIEW);
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.BUSES_MANAGE);
-  const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
+  const canExcelImport =
+    !isPersonalScope && canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const canUseITMS = isSuperAdmin || hasFeature(FEATURES.ITMS);
+  const canUseTelemetry =
+    isSuperAdmin || (canUseITMS && hasFeature(FEATURES.ITMS_LIVE_TELEMETRY));
 
   const userRegionId = user?.region?.id || user?.region_id;
   const userDepotId = user?.depot?.id || user?.depot_id;
@@ -226,10 +244,21 @@ export function BusRegistryPage() {
     handleDelete,
     refetch: refetchBuses,
     isDeleting,
-  } = useBuses(selectedDepot?.id, activeOrgId);
+  } = useBuses(
+    isPersonalScope ? null : selectedDepot?.id,
+    isPersonalScope ? null : activeOrgId,
+    {
+      isRegular: isPersonalScope,
+      createdByIds: personalOwnerIds,
+    }
+  );
 
   const isOrgFleetMap =
-    canUseITMS && viewMode === "map" && fleetScope === "org" && !isDepotAdmin;
+    !isPersonalScope &&
+    canUseTelemetry &&
+    viewMode === "map" &&
+    fleetScope === "org" &&
+    !isDepotAdmin;
 
   const {
     data: orgBusData,
@@ -264,25 +293,38 @@ export function BusRegistryPage() {
     );
   }, [orgBusData, searchTerm]);
 
+  const personalBusIds = useMemo(
+    () => (isPersonalScope ? buses.map((b) => b.id) : []),
+    [isPersonalScope, buses]
+  );
+
   const {
     telemetryByBusId,
     isLoading: isTelemetryLoading,
     refetch: refetchTelemetry,
   } = useDepotBusLiveTelemetry({
-    depotId: isOrgFleetMap ? undefined : selectedDepot?.id,
-    organizationId: activeOrgId,
-    enabled: canUseITMS && (isOrgFleetMap ? Boolean(activeOrgId) : Boolean(selectedDepot?.id)),
+    depotId: isPersonalScope ? null : isOrgFleetMap ? undefined : selectedDepot?.id,
+    organizationId: isPersonalScope ? null : activeOrgId,
+    busIds: personalBusIds,
+    enabled:
+      canUseTelemetry &&
+      (isPersonalScope
+        ? personalBusIds.length > 0
+        : isOrgFleetMap
+          ? Boolean(activeOrgId)
+          : Boolean(selectedDepot?.id)),
   });
 
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
       await Promise.all([
-        refetchRegions(),
-        refetchDepots(),
+        ...(!isPersonalScope && activeOrgId ? [refetchRegions(), refetchDepots()] : []),
         refetchBuses(),
         ...(isOrgFleetMap ? [refetchOrgBuses()] : []),
-        ...(canUseITMS && (isOrgFleetMap || selectedDepot?.id) ? [refetchTelemetry()] : []),
+        ...(canUseTelemetry && (isPersonalScope || isOrgFleetMap || selectedDepot?.id)
+          ? [refetchTelemetry()]
+          : []),
       ]);
       notify.success("Bus registry refreshed");
     } catch {
@@ -354,17 +396,21 @@ export function BusRegistryPage() {
       <PageHeader
         title="Bus Registry"
         icon={<Bus />}
-        count={selectedDepot ? buses.length : undefined}
-        description={`Manage buses, Wi-Fi controller IPs, and attached camera IP configurations under ${activeOrgName}${
-          selectedDepot ? ` — ${selectedDepot.name}` : ""
-        }.`}
+        count={isPersonalScope || selectedDepot ? buses.length : undefined}
+        description={
+          isPersonalScope
+            ? "Manage your personal buses, controller Wi-Fi IPs, OBU telemetry IDs, and onboard cameras."
+            : `Manage buses, Wi-Fi controller IPs, and attached camera IP configurations under ${activeOrgName}${
+                selectedDepot ? ` — ${selectedDepot.name}` : ""
+              }.`
+        }
         actions={
           <>
             <Button
               variant="soft"
               size="sm"
               onClick={handleRefresh}
-              disabled={isRefreshing || !activeOrgId}
+              disabled={isRefreshing || (!isPersonalScope && !activeOrgId)}
             >
               <RefreshCw
                 data-icon="inline-start"
@@ -372,7 +418,7 @@ export function BusRegistryPage() {
               />
               Refresh
             </Button>
-            {selectedDepot && (
+            {(isPersonalScope || selectedDepot) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -400,7 +446,7 @@ export function BusRegistryPage() {
                 Import Excel
               </Button>
             )}
-            {canUseITMS && selectedDepot && buses.length > 0 && (
+            {canUseTelemetry && (isPersonalScope || selectedDepot) && buses.length > 0 && (
               <Button
                 variant="outline"
                 size="sm"
@@ -410,7 +456,7 @@ export function BusRegistryPage() {
                 Live Telemetry Hub
               </Button>
             )}
-            {canManage && selectedDepot && (
+            {canManage && (isPersonalScope || selectedDepot) && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -439,7 +485,7 @@ export function BusRegistryPage() {
             />
           </Field>
 
-          {regions.length > 0 && (
+          {!isPersonalScope && regions.length > 0 && (
             <Field className="w-full shrink-0 sm:w-[190px]">
               <FieldLabel htmlFor="bus-region-select">Select Region</FieldLabel>
               <Select
@@ -472,7 +518,7 @@ export function BusRegistryPage() {
             </Field>
           )}
 
-          {depots.length > 0 && (
+          {!isPersonalScope && depots.length > 0 && (
             <Field className="w-full shrink-0 sm:w-[190px]">
               <FieldLabel htmlFor="bus-depot-select">Select Depot</FieldLabel>
               <Select
@@ -506,7 +552,7 @@ export function BusRegistryPage() {
           )}
         </div>
 
-        {canUseITMS && selectedDepot && (
+        {canUseTelemetry && (isPersonalScope || selectedDepot) && (
           <div className="flex items-center justify-between gap-2 lg:justify-end">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground lg:hidden">
               <Activity className="size-3.5 text-primary" />
@@ -539,13 +585,13 @@ export function BusRegistryPage() {
       </div>
 
       {/* Main Content */}
-      {!activeOrgId ? (
+      {!isPersonalScope && !activeOrgId ? (
         <EmptyState
           icon={<Building2 className="size-5 text-muted-foreground" />}
           title="No Organization Selected"
           description="Please select an active organization from the top switcher to view and manage buses."
         />
-      ) : !isRegionsLoading && regions.length === 0 ? (
+      ) : !isPersonalScope && !isRegionsLoading && regions.length === 0 ? (
         <EmptyState
           icon={<Box className="size-5 text-muted-foreground" />}
           title="No Regions Found"
@@ -561,7 +607,7 @@ export function BusRegistryPage() {
             </Button>
           }
         />
-      ) : !isDepotsLoading && depots.length === 0 ? (
+      ) : !isPersonalScope && !isDepotsLoading && depots.length === 0 ? (
         <EmptyState
           icon={<Warehouse className="size-5 text-muted-foreground" />}
           title="No Depots in Region"
@@ -577,7 +623,7 @@ export function BusRegistryPage() {
             </Button>
           }
         />
-      ) : canUseITMS && viewMode === "map" ? (
+      ) : canUseTelemetry && viewMode === "map" ? (
         <BusLiveTelemetryMap
           buses={isOrgFleetMap ? orgFilteredBuses : filteredBuses}
           telemetryByBusId={telemetryByBusId}
@@ -585,16 +631,16 @@ export function BusRegistryPage() {
             (isOrgFleetMap ? isOrgBusesLoading : isBusesLoading) || isTelemetryLoading
           }
           onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
-          fleetScope={isDepotAdmin ? "depot" : fleetScope}
+          fleetScope={isDepotAdmin || isPersonalScope ? "depot" : fleetScope}
           onFleetScopeChange={setFleetScope}
-          canToggleScope={!isDepotAdmin}
+          canToggleScope={!isDepotAdmin && !isPersonalScope}
         />
       ) : (
         <BusTable
           buses={filteredBuses}
           isLoading={isBusesLoading || isRegionsLoading || isDepotsLoading}
           canManage={canManage}
-          canUseITMS={canUseITMS}
+          canUseITMS={canUseTelemetry}
           telemetryByBusId={telemetryByBusId}
           onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
           selectedBusIds={selectedBusIds}
@@ -609,16 +655,16 @@ export function BusRegistryPage() {
       )}
 
       {/* Create / Edit Dialog */}
-      {activeOrgId && selectedRegion?.id && selectedDepot?.id && (
+      {(isPersonalScope || (activeOrgId && selectedRegion?.id && selectedDepot?.id)) && (
         <BusDialog
           open={isDialogOpen}
           onOpenChange={setIsDialogOpen}
           bus={editingBus}
-          organizationId={activeOrgId}
-          regionId={selectedRegion.id}
-          depotId={selectedDepot.id}
-          depotName={selectedDepot.name}
-          createdBy={user?.user_id || user?.id}
+          organizationId={isPersonalScope ? null : activeOrgId}
+          regionId={isPersonalScope ? null : selectedRegion?.id}
+          depotId={isPersonalScope ? null : selectedDepot?.id}
+          depotName={isPersonalScope ? undefined : selectedDepot?.name}
+          createdBy={personalCreatedBy}
           canUseITMS={canUseITMS}
           onSave={handleSaveBus}
         />

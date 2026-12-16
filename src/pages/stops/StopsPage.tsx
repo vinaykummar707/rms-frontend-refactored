@@ -53,18 +53,22 @@ import {
 } from "lucide-react";
 
 export function StopsPage() {
-  const { user, can, hasFeature, scopeOf } = useAccess();
+  const { user, can, hasFeature, scopeOf, isRegularCustomer } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const { selectedDepot, setSelectedDepot } = useDepotStore();
   const selectedRegion = useRegionStore((state) => state.selectedRegion);
   const setSelectedRegionInStore = useRegionStore((state) => state.setSelectedRegion);
 
-  const activeOrgId =
-    selectedOrganization?.id || user?.organization_id || user?.organization?.id;
+  const viewScope = scopeOf(PERMISSIONS.STOPS_VIEW);
+  const isPersonalScope = isRegularCustomer || viewScope === "own";
+  const personalUserId = user?.id || null;
+
+  const activeOrgId = isPersonalScope
+    ? null
+    : selectedOrganization?.id || user?.organization_id || user?.organization?.id;
   const activeOrgName =
     selectedOrganization?.name || user?.organization?.name || "Organization";
 
-  const viewScope = scopeOf(PERMISSIONS.STOPS_VIEW);
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.STOPS_MANAGE);
@@ -243,18 +247,28 @@ export function StopsPage() {
     handleUploadAudio,
     handleDeleteSelected,
     refetch: refetchStops,
-  } = useStops(selectedDepot?.id, activeOrgId);
+  } = useStops(
+    isPersonalScope ? null : selectedDepot?.id,
+    isPersonalScope ? null : activeOrgId,
+    {
+      isRegular: isPersonalScope,
+      createdBy: personalUserId,
+    }
+  );
 
   // Clear selections when depot or search changes
   useEffect(() => {
     setSelectedStopIds([]);
-  }, [selectedDepot?.id, searchTerm]);
+  }, [selectedDepot?.id, searchTerm, isPersonalScope]);
 
   // Handle Refresh
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      await Promise.all([refetchRegions(), refetchDepots(), refetchStops()]);
+      await Promise.all([
+        ...(!isPersonalScope && activeOrgId ? [refetchRegions(), refetchDepots()] : []),
+        refetchStops(),
+      ]);
       notify.success("Stops refreshed successfully");
     } catch {
       notify.error("Failed to refresh stops");
@@ -397,9 +411,13 @@ export function StopsPage() {
         title="Stops"
         icon={<MapPin />}
         count={filteredStops.length}
-        description={`Manage transit stops, coordinate waypoints, and audio announcements for ${activeOrgName}${
-          selectedDepot ? ` — ${selectedDepot.name}` : ""
-        }.`}
+        description={
+          isPersonalScope
+            ? "Manage your personal bus stops, coordinate waypoints, and PAS announcement audio."
+            : `Manage transit stops, coordinate waypoints, and audio announcements for ${activeOrgName}${
+                selectedDepot ? ` — ${selectedDepot.name}` : ""
+              }.`
+        }
         actions={
           <>
             {canManageAudio && (
@@ -446,8 +464,12 @@ export function StopsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsImportOpen(true)}
-                disabled={!selectedDepot}
-                title={!selectedDepot ? "Select a depot first" : "Import Stops from Excel"}
+                disabled={!isPersonalScope && !selectedDepot}
+                title={
+                  !isPersonalScope && !selectedDepot
+                    ? "Select a depot first"
+                    : "Import Stops from Excel"
+                }
               >
                 <FileSpreadsheet data-icon="inline-start" />
                 Import Excel
@@ -460,8 +482,8 @@ export function StopsPage() {
                   setEditingStop(null);
                   setIsFormOpen(true);
                 }}
-                disabled={!selectedDepot}
-                title={!selectedDepot ? "Select a depot first" : undefined}
+                disabled={!isPersonalScope && !selectedDepot}
+                title={!isPersonalScope && !selectedDepot ? "Select a depot first" : undefined}
               >
                 <Plus data-icon="inline-start" />
                 Add Stop
@@ -495,7 +517,7 @@ export function StopsPage() {
             />
           </Field>
 
-          {hasRegions && (
+          {!isPersonalScope && hasRegions && (
             <Field className="w-full shrink-0 sm:w-[190px]">
               <FieldLabel htmlFor="stops-region-select">Select Region</FieldLabel>
               <Select
@@ -525,7 +547,7 @@ export function StopsPage() {
             </Field>
           )}
 
-          {hasDepots && (
+          {!isPersonalScope && hasDepots && (
             <Field className="w-full shrink-0 sm:w-[190px]">
               <FieldLabel htmlFor="stops-depot-select">Select Depot</FieldLabel>
               <Select
@@ -572,13 +594,13 @@ export function StopsPage() {
       </div>
 
       {/* Main Content Area */}
-      {!activeOrgId ? (
+      {!isPersonalScope && !activeOrgId ? (
         <EmptyState
           icon={<Building2 className="size-5 text-muted-foreground" />}
           title="No Organization Selected"
           description="Please choose an active organization from the top bar selector to manage its transit stops."
         />
-      ) : regions.length === 0 && !isRegionsLoading ? (
+      ) : !isPersonalScope && regions.length === 0 && !isRegionsLoading ? (
         <EmptyState
           icon={<Box className="size-5 text-warning" />}
           title="No Administrative Regions Found"
@@ -590,7 +612,7 @@ export function StopsPage() {
             </Button>
           }
         />
-      ) : depots.length === 0 && !isDepotsLoading ? (
+      ) : !isPersonalScope && depots.length === 0 && !isDepotsLoading ? (
         <EmptyState
           icon={<Warehouse className="size-5 text-warning" />}
           title="No Depots Found"
@@ -604,7 +626,7 @@ export function StopsPage() {
             </Button>
           }
         />
-      ) : !selectedDepot ? (
+      ) : !isPersonalScope && !selectedDepot ? (
         <EmptyState
           icon={<Warehouse className="size-5 text-muted-foreground" />}
           title="No Depot Selected"
@@ -614,7 +636,11 @@ export function StopsPage() {
         <EmptyState
           icon={<MapPin className="size-5 text-muted-foreground" />}
           title="No Transit Stops Found"
-          description={`No transit stops have been configured for ${selectedDepot.name} yet. Create your first stop to set up coordinates and announcement audio.`}
+          description={
+            isPersonalScope
+              ? "No personal transit stops have been created yet. Add your first stop to set up coordinates and voice announcements."
+              : `No transit stops have been configured for ${selectedDepot?.name} yet. Create your first stop to set up coordinates and announcement audio.`
+          }
           action={
             canManage ? (
               <Button
@@ -667,13 +693,14 @@ export function StopsPage() {
       />
 
       {/* Create / Edit Stop Dialog */}
-      {selectedDepot && activeOrgId && (
+      {(isPersonalScope || (selectedDepot && activeOrgId)) && (
         <StopDialog
           open={isFormOpen}
           onOpenChange={setIsFormOpen}
           stop={editingStop}
-          depotId={selectedDepot.id}
-          organizationId={activeOrgId}
+          depotId={isPersonalScope ? null : selectedDepot?.id}
+          organizationId={isPersonalScope ? null : activeOrgId}
+          createdBy={isPersonalScope ? personalUserId : null}
           canManageAudio={canManageAudio}
           onSave={async (payload, audioFile, deleteExistingAudio, existingAudio) => {
             if (editingStop) {
@@ -704,19 +731,23 @@ export function StopsPage() {
       <DeleteSelectedStopsDialog
         open={isBulkDeleteOpen}
         onOpenChange={setIsBulkDeleteOpen}
-        depotName={selectedDepot?.name}
+        depotName={isPersonalScope ? undefined : selectedDepot?.name}
         selectedCount={selectedStopIds.length}
         isDeleting={isDeletingBulk}
         onConfirm={onConfirmBulkDelete}
       />
 
-      {selectedDepot && activeOrgId && (
+      {(isPersonalScope || (selectedDepot && activeOrgId)) && (
         <ExcelImportDialog
           open={isImportOpen}
           onOpenChange={setIsImportOpen}
           entity="stops"
           title="Import Stops from Excel"
-          description={`Batch create stops for ${selectedDepot.name}. Audio announcements can be generated manually afterward per stop.`}
+          description={
+            isPersonalScope
+              ? "Batch create personal stops. Audio announcements can be generated manually afterward per stop."
+              : `Batch create stops for ${selectedDepot?.name}. Audio announcements can be generated manually afterward per stop.`
+          }
           sampleRows={[
             {
               name: "Majestic Bus Station",
@@ -731,8 +762,9 @@ export function StopsPage() {
             validateStopImportRows({
               headers,
               rawRows,
-              organizationId: activeOrgId,
-              depotId: selectedDepot.id,
+              organizationId: isPersonalScope ? null : activeOrgId || null,
+              depotId: isPersonalScope ? null : selectedDepot?.id || null,
+              createdBy: isPersonalScope ? personalUserId : null,
               existingStopNames: (stops || []).map((s) => s.name),
             })
           }

@@ -76,8 +76,9 @@ interface StopDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stop?: IStopWithAudio | null;
-  depotId: string;
-  organizationId: string;
+  depotId?: string | null;
+  organizationId?: string | null;
+  createdBy?: string | null;
   canManageAudio?: boolean;
   onSave: (
     payload: IStopCreate | IStopUpdate,
@@ -91,8 +92,9 @@ export function StopDialog({
   open,
   onOpenChange,
   stop,
-  depotId,
-  organizationId,
+  depotId = null,
+  organizationId = null,
+  createdBy = null,
   canManageAudio = true,
   onSave,
 }: StopDialogProps) {
@@ -259,12 +261,17 @@ export function StopDialog({
       val: string,
       setterError: (err: string) => void,
       label: string,
-      limit: number
+      limit: number,
+      required: boolean = true
     ) => {
       const v = val.trim();
       if (!v) {
-        setterError(`${label} is required.`);
-        hasError = true;
+        if (required) {
+          setterError(`${label} is required.`);
+          hasError = true;
+        } else {
+          setterError("");
+        }
         return;
       }
       if (/[a-zA-Z]/.test(v)) {
@@ -286,24 +293,28 @@ export function StopDialog({
       setterError("");
     };
 
-    validateCoord(upLat, setUpLatError, "Up Latitude", 90);
-    validateCoord(upLon, setUpLonError, "Up Longitude", 180);
-    validateCoord(downLat, setDownLatError, "Down Latitude", 90);
-    validateCoord(downLon, setDownLonError, "Down Longitude", 180);
+    validateCoord(upLat, setUpLatError, "Up Latitude", 90, true);
+    validateCoord(upLon, setUpLonError, "Up Longitude", 180, true);
+    validateCoord(downLat, setDownLatError, "Down Latitude", 90, false);
+    validateCoord(downLon, setDownLonError, "Down Longitude", 180, false);
 
     if (hasError) return;
 
-    // 3. Duplicate check for stop name in this depot
+    // 3. Duplicate check for stop name in this depot or personal catalog
     try {
       setIsCheckingStep(true);
       const isDuplicate = await checkStopNameDuplicate(
         trimmedName,
-        depotId,
+        depotId ? { depotId } : { createdBy },
         stop?.id
       );
 
       if (isDuplicate) {
-        setFormNameError(`A stop named "${trimmedName}" already exists in this depot.`);
+        setFormNameError(
+          depotId
+            ? `A stop named "${trimmedName}" already exists in this depot.`
+            : `A stop named "${trimmedName}" already exists in your stops.`
+        );
         return;
       }
     } catch (err) {
@@ -335,7 +346,12 @@ export function StopDialog({
     }
 
     const trimmedName = formName.trim();
-    if (!trimmedName || !parsedUpLocation || !parsedDownLocation) {
+    if (
+      !trimmedName ||
+      !parsedUpLocation ||
+      Boolean(downLatError) ||
+      Boolean(downLonError)
+    ) {
       setCurrentStep(1);
       await handleNext();
       return;
@@ -348,11 +364,12 @@ export function StopDialog({
         name: trimmedName,
         up_latitude: upLat.trim(),
         up_longitude: upLon.trim(),
-        down_latitude: downLat.trim(),
-        down_longitude: downLon.trim(),
+        down_latitude: downLat.trim() || null,
+        down_longitude: downLon.trim() || null,
         active: Boolean(formActive),
-        depot_id: depotId,
-        organization_id: organizationId,
+        depot_id: depotId || null,
+        organization_id: organizationId || null,
+        ...(!depotId && createdBy ? { created_by: createdBy } : {}),
       };
 
       await onSave(
@@ -531,34 +548,28 @@ export function StopDialog({
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field data-invalid={Boolean(downLatError) || undefined}>
-                      <FieldLabel htmlFor="down-lat">Down Latitude *</FieldLabel>
+                      <FieldLabel htmlFor="down-lat">Down Latitude</FieldLabel>
                       <Input
                         id="down-lat"
                         value={downLat}
                         onChange={(e) =>
                           handleCoordinateChange(e.target.value, setDownLat, setDownLatError, 90)
                         }
-                        onBlur={() => {
-                          if (!downLat.trim()) setDownLatError("Down Latitude is required.");
-                        }}
-                        placeholder="e.g. 12.971650 or 90.2112"
+                        placeholder="e.g. 12.971650 (optional)"
                         className="font-mono"
                         aria-invalid={Boolean(downLatError)}
                       />
                       <FieldErrorText message={downLatError} />
                     </Field>
                     <Field data-invalid={Boolean(downLonError) || undefined}>
-                      <FieldLabel htmlFor="down-lon">Down Longitude *</FieldLabel>
+                      <FieldLabel htmlFor="down-lon">Down Longitude</FieldLabel>
                       <Input
                         id="down-lon"
                         value={downLon}
                         onChange={(e) =>
                           handleCoordinateChange(e.target.value, setDownLon, setDownLonError, 180)
                         }
-                        onBlur={() => {
-                          if (!downLon.trim()) setDownLonError("Down Longitude is required.");
-                        }}
-                        placeholder="e.g. 77.594610"
+                        placeholder="e.g. 77.594610 (optional)"
                         className="font-mono"
                         aria-invalid={Boolean(downLonError)}
                       />

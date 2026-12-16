@@ -62,8 +62,9 @@ export function normalizeTelemetryRow<T extends Partial<IBusTelemetryLatest>>(ro
 }
 
 export async function fetchDepotBusTelemetryLatest(
-  depotId?: string,
-  organizationId?: string
+  depotId?: string | null,
+  organizationId?: string | null,
+  busIds?: string[]
 ): Promise<IBusTelemetryLatest[]> {
   let query = supabase.from("bus_telemetry_latest").select("*");
 
@@ -72,6 +73,10 @@ export async function fetchDepotBusTelemetryLatest(
   }
   if (organizationId) {
     query = query.eq("organization_id", organizationId);
+  }
+  if (!depotId && !organizationId) {
+    if (!busIds || busIds.length === 0) return [];
+    query = query.in("bus_id", busIds);
   }
 
   const { data, error } = await query;

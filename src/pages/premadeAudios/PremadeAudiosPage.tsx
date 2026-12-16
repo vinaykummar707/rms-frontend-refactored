@@ -31,13 +31,19 @@ import {
   Globe,
   Building2,
   Layers,
+  User as UserIcon,
 } from "lucide-react";
 
 export function PremadeAudiosPage() {
-  const { user, can, isSuperAdmin } = useAccess();
+  const { user, can, isSuperAdmin, isRegularCustomer } = useAccess();
   const { selectedOrganization } = useOrganizationStore();
   const canViewPremade = can(PERMISSIONS.PREMADE_AUDIOS_VIEW);
   const canManagePremade = can(PERMISSIONS.PREMADE_AUDIOS_MANAGE);
+  const personalCreatedBy = user?.user_id || user?.id || null;
+  const personalOwnerIds = useMemo(
+    () => [user?.user_id, user?.id].filter((id): id is string => Boolean(id)),
+    [user?.user_id, user?.id]
+  );
 
   const activeOrgId = useMemo(() => {
     if (isSuperAdmin) {
@@ -56,11 +62,14 @@ export function PremadeAudiosPage() {
   const [prevSelectedOrgId, setPrevSelectedOrgId] = useState<string | null>(
     selectedOrganization?.id ?? null
   );
+  const isPersonalUser = !isSuperAdmin && (isRegularCustomer || !activeOrgId);
+
   const [scopeTab, setScopeTab] = useState<PremadeAudioScopeFilter>(() => {
     if (isSuperAdmin) {
       return selectedOrganization?.id ? "org" : "global";
     }
-    return "org";
+    if (activeOrgId) return "org";
+    return canManagePremade ? "personal" : "global";
   });
 
   // Sync active scope tab when Master switches GlobalOrgSelector
@@ -69,13 +78,24 @@ export function PremadeAudiosPage() {
     setScopeTab(selectedOrganization?.id ? "org" : "global");
   }
 
+  const effectiveScopeTab: PremadeAudioScopeFilter =
+    !activeOrgId && scopeTab === "org"
+      ? canManagePremade
+        ? "personal"
+        : "global"
+      : scopeTab;
+
   const targetCreateOrgId = useMemo(() => {
     if (!isSuperAdmin) return activeOrgId;
-    if (scopeTab === "global") return null;
+    if (effectiveScopeTab === "global") return null;
     return activeOrgId;
-  }, [isSuperAdmin, activeOrgId, scopeTab]);
+  }, [isSuperAdmin, activeOrgId, effectiveScopeTab]);
 
-  const targetScopeLabel = targetCreateOrgId ? activeOrgName : "Global (Master)";
+  const targetScopeLabel = targetCreateOrgId
+    ? activeOrgName
+    : isPersonalUser
+      ? "Personal Library"
+      : "Global (Master)";
 
   const {
     filteredAudios,
@@ -91,7 +111,8 @@ export function PremadeAudiosPage() {
     refetch,
   } = usePremadeAudios({
     organizationId: activeOrgId,
-    scope: scopeTab,
+    createdByIds: personalOwnerIds,
+    scope: effectiveScopeTab,
     includeOrganization: true,
     skip: !canViewPremade,
   });
@@ -113,12 +134,22 @@ export function PremadeAudiosPage() {
   const canManageRow = (audio: IPremadeAudio): boolean => {
     if (isSuperAdmin) return true;
     if (!canManagePremade) return false;
-    return Boolean(activeOrgId && audio.organization_id === activeOrgId);
+    if (activeOrgId) {
+      return audio.organization_id === activeOrgId;
+    }
+    return (
+      audio.organization_id === null &&
+      Boolean(audio.created_by) &&
+      personalOwnerIds.includes(audio.created_by as string)
+    );
   };
 
   const canCreateInCurrentView =
     isSuperAdmin ||
-    (canManagePremade && scopeTab === "org" && Boolean(activeOrgId));
+    (canManagePremade &&
+      (activeOrgId
+        ? effectiveScopeTab === "org" || effectiveScopeTab === "all"
+        : isPersonalUser));
 
   const handleRefresh = async () => {
     try {
@@ -239,7 +270,11 @@ export function PremadeAudiosPage() {
         count={filteredAudios.length}
         badge={
           <Badge variant="brand">
-            {targetCreateOrgId ? activeOrgName : "Global Inventory"}
+            {targetCreateOrgId
+              ? activeOrgName
+              : isPersonalUser
+                ? "Personal & Global"
+                : "Global Inventory"}
           </Badge>
         }
         description="Global and organization public address repository. Generate on-demand speech audio with Edge-TTS, upload custom audio files, and manage announcements."
@@ -304,9 +339,14 @@ export function PremadeAudiosPage() {
       {/* Action Toolbar & Scope Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
-          value={scopeTab}
+          value={effectiveScopeTab}
           onValueChange={(val) => {
-            if (val === "all" || val === "global" || val === "org") {
+            if (
+              val === "all" ||
+              val === "global" ||
+              val === "org" ||
+              val === "personal"
+            ) {
               setScopeTab(val);
             }
           }}
@@ -329,7 +369,7 @@ export function PremadeAudiosPage() {
                   <span>All</span>
                 </TabsTrigger>
               </>
-            ) : (
+            ) : activeOrgId ? (
               <>
                 <TabsTrigger value="org" className="gap-1.5">
                   <Building2 className="size-3.5" />
@@ -343,6 +383,25 @@ export function PremadeAudiosPage() {
                   <Layers className="size-3.5" />
                   <span>All</span>
                 </TabsTrigger>
+              </>
+            ) : (
+              <>
+                {canManagePremade && (
+                  <TabsTrigger value="personal" className="gap-1.5">
+                    <UserIcon className="size-3.5" />
+                    <span>My Audios</span>
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="global" className="gap-1.5">
+                  <Globe className="size-3.5" />
+                  <span>Global Library</span>
+                </TabsTrigger>
+                {canManagePremade && (
+                  <TabsTrigger value="all" className="gap-1.5">
+                    <Layers className="size-3.5" />
+                    <span>All</span>
+                  </TabsTrigger>
+                )}
               </>
             )}
           </TabsList>
@@ -386,6 +445,7 @@ export function PremadeAudiosPage() {
         }}
         audio={editingAudio}
         organizationId={targetCreateOrgId}
+        createdBy={isPersonalUser ? personalCreatedBy : null}
         scopeLabel={targetScopeLabel}
         onSave={handleSaveAudio}
       />

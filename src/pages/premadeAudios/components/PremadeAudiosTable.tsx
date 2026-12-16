@@ -26,6 +26,7 @@ import {
   Pencil,
   Globe,
   Building2,
+  User as UserIcon,
 } from "lucide-react";
 
 function formatFileSize(bytes?: number): string {
@@ -181,7 +182,8 @@ export function PremadeAudiosTable({
               paginatedAudios.map((audio, idx) => {
                 const serialNumber = (currentPage - 1) * pageSize + idx + 1;
                 const isPlaying = playingAudioUrl === audio.url;
-                const isGlobal = !audio.organization_id;
+                const isPersonal = !audio.organization_id && Boolean(audio.created_by);
+                const isGlobal = !audio.organization_id && !audio.created_by;
                 const canManageRow = canManageAudio ? canManageAudio(audio) : true;
                 const langConfig = INDIAN_LANGUAGES.find(
                   (l) => l.code === audio.language
@@ -232,6 +234,11 @@ export function PremadeAudiosTable({
                         <Badge variant="brand">
                           <Globe data-icon="inline-start" />
                           <span>Global</span>
+                        </Badge>
+                      ) : isPersonal ? (
+                        <Badge variant="secondary">
+                          <UserIcon data-icon="inline-start" />
+                          <span>Personal</span>
                         </Badge>
                       ) : (
                         <Badge

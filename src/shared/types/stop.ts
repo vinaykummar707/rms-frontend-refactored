@@ -11,8 +11,9 @@ export interface IStop {
   id: string;
   name: string;
   name_kn?: string;
-  organization_id: string;
-  depot_id: string;
+  organization_id: string | null;
+  depot_id: string | null;
+  created_by?: string | null;
   up_latitude: string | null;
   up_longitude: string | null;
   down_latitude: string | null;
@@ -29,7 +30,9 @@ export interface IStopWithAudio extends IStop {
 
 export type IStopCreate = Omit<Partial<IStop>, "id" | "created_at" | "updated_at"> & {
   name: string;
-  depot_id: string;
+  depot_id?: string | null;
+  organization_id?: string | null;
+  created_by?: string | null;
 };
 
 export type IStopUpdate = Pick<IStop, "id"> &

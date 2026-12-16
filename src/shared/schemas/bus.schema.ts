@@ -65,9 +65,10 @@ export const busCameraSchema = z.object({
 
 export const busSchema = z
   .object({
-    organization_id: z.string().min(1, "Organization is required"),
-    region_id: z.string().min(1, "Region is required"),
-    depot_id: z.string().min(1, "Depot is required"),
+    organization_id: z.string().min(1).nullable().optional(),
+    region_id: z.string().min(1).nullable().optional(),
+    depot_id: z.string().min(1).nullable().optional(),
+    created_by: z.string().min(1).nullable().optional(),
     registration_number: z
       .string()
       .trim()

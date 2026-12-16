@@ -90,17 +90,17 @@ const FEATURE_CATEGORIES: Array<{
 }> = [
   {
     id: "core-modules",
-    title: "Core Transit Modules",
-    description: "Primary platform modules licensed to this organization.",
-    keys: ["PIS", "PAS", "ITMS"],
+    title: "Core Transit Modules & Route Builder",
+    description: "Primary platform modules and the V2 Route Builder shared across PIS, PAS, and ITMS.",
+    keys: ["PIS", "PAS", "ITMS", "v2_routes"],
     icon: Sliders,
   },
   {
     id: "pis-features",
-    title: "PIS — Displays & Route Engines",
-    description: "Route builders and signboard transfer capabilities under PIS.",
+    title: "PIS — Displays & Legacy Transfer",
+    description: "Legacy V1 route builder and signboard Wi-Fi transfer capabilities under PIS.",
     parentModule: "PIS",
-    keys: ["v2_routes", "v1_routes", "wifi_transfer"],
+    keys: ["v1_routes", "wifi_transfer"],
     icon: Airplay,
   },
   {
@@ -580,7 +580,13 @@ export function AccessRegistryPage() {
             {items.map((def) => {
               const enabled = featureMap.get(def.key) ?? false;
               const parentOk =
-                !def.parentModule || (featureMap.get(def.parentModule) ?? false);
+                def.key === "v2_routes"
+                  ? Boolean(
+                      featureMap.get("PIS") ||
+                        featureMap.get("PAS") ||
+                        featureMap.get("ITMS")
+                    )
+                  : !def.parentModule || (featureMap.get(def.parentModule) ?? false);
               const isActive = enabled && parentOk;
 
               return (
@@ -633,6 +639,8 @@ export function AccessRegistryPage() {
       </PageContainer>
     );
   }
+
+  const canEditRegistry = can(PERMISSIONS.ROLES_MANAGE) || isSuperAdmin;
 
   return (
     <PageContainer className="space-y-6">
@@ -1260,7 +1268,10 @@ export function AccessRegistryPage() {
                   {renderFeatureCategories({
                     featureMap: orgFeatureMap,
                     targetLabel: activeOrg.name,
-                    disabled: !orgFeaturesData?.migrated || orgFeatureMutation.isPending,
+                    disabled:
+                      !canEditRegistry ||
+                      !orgFeaturesData?.migrated ||
+                      orgFeatureMutation.isPending,
                     onToggle: (featureKey, enabled) =>
                       orgFeatureMutation.mutate({
                         organizationId: activeOrg.id,
@@ -1340,6 +1351,7 @@ export function AccessRegistryPage() {
                     featureMap: regularFeatureMap,
                     targetLabel: activeRegularCustomer.email || "regular customer",
                     disabled:
+                      !canEditRegistry ||
                       !regularFeaturesData?.migrated ||
                       regularFeatureMutation.isPending,
                     onToggle: (featureKey, enabled) =>

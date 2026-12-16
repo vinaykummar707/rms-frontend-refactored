@@ -58,9 +58,9 @@ interface BusDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   bus?: IBusWithCameras | null;
-  organizationId: string;
-  regionId: string;
-  depotId: string;
+  organizationId?: string | null;
+  regionId?: string | null;
+  depotId?: string | null;
   depotName?: string;
   createdBy?: string | null;
   canUseITMS?: boolean;
@@ -93,11 +93,11 @@ export function BusDialog({
   open,
   onOpenChange,
   bus,
-  organizationId,
-  regionId,
-  depotId,
+  organizationId = null,
+  regionId = null,
+  depotId = null,
   depotName,
-  createdBy,
+  createdBy = null,
   canUseITMS = false,
   onSave,
 }: BusDialogProps) {
@@ -172,7 +172,8 @@ export function BusDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!organizationId || !regionId || !depotId) return;
+    const isPersonalMode = !depotId && Boolean(createdBy);
+    if (!isPersonalMode && (!organizationId || !regionId || !depotId)) return;
 
     const normalizedReg = normalizeRegistrationNumber(registrationNumber);
     const trimmedWifi = wifiIp.trim();
@@ -189,9 +190,10 @@ export function BusDialog({
     );
 
     const parsed = busSchema.safeParse({
-      organization_id: organizationId,
-      region_id: regionId,
-      depot_id: depotId,
+      organization_id: isPersonalMode ? null : organizationId,
+      region_id: isPersonalMode ? null : regionId,
+      depot_id: isPersonalMode ? null : depotId,
+      created_by: createdBy || null,
       registration_number: normalizedReg,
       wifi_ip: trimmedWifi || null,
       device_id: trimmedDeviceId || null,
@@ -243,12 +245,16 @@ export function BusDialog({
       setIsSubmitting(true);
       const isDuplicate = await checkBusRegistrationDuplicate(
         normalizedReg,
-        organizationId,
+        isPersonalMode
+          ? { createdByIds: createdBy ? [createdBy] : [] }
+          : { organizationId },
         bus?.id
       );
       if (isDuplicate) {
         setErrors({
-          registration_number: `Bus "${normalizedReg}" is already registered in this organization.`,
+          registration_number: isPersonalMode
+            ? `Bus "${normalizedReg}" is already registered in your fleet.`
+            : `Bus "${normalizedReg}" is already registered in this organization.`,
         });
         return;
       }
@@ -274,9 +280,9 @@ export function BusDialog({
         await onSave(updatePayload, cameraInputs, bus.id);
       } else {
         const createPayload: IBusCreate = {
-          organization_id: organizationId,
-          region_id: regionId,
-          depot_id: depotId,
+          organization_id: isPersonalMode ? null : organizationId || null,
+          region_id: isPersonalMode ? null : regionId || null,
+          depot_id: isPersonalMode ? null : depotId || null,
           registration_number: normalizedReg,
           wifi_ip: trimmedWifi || null,
           device_id: trimmedDeviceId || null,

@@ -30,9 +30,9 @@ export interface IBusCameraInput {
 
 export interface IBus {
   id: string;
-  organization_id: string;
-  region_id: string;
-  depot_id: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
   registration_number: string;
   wifi_ip?: string | null;
   device_id?: string | null;
@@ -47,9 +47,9 @@ export interface IBusWithCameras extends IBus {
 }
 
 export interface IBusCreate {
-  organization_id: string;
-  region_id: string;
-  depot_id: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
   registration_number: string;
   wifi_ip?: string | null;
   device_id?: string | null;
@@ -67,9 +67,9 @@ export type IBusUpdate = Partial<
 export interface IBusTelemetryPacket {
   id: string;
   bus_id: string;
-  organization_id: string;
-  region_id: string;
-  depot_id: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
   packet_seq?: number | null;
   recorded_at: string;
   received_at: string;
@@ -92,9 +92,9 @@ export interface IBusTelemetryPacket {
 
 export interface IBusTelemetryLatest {
   bus_id: string;
-  organization_id: string;
-  region_id: string;
-  depot_id: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
   last_packet_id?: string | null;
   packet_seq?: number | null;
   recorded_at: string;

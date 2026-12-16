@@ -162,8 +162,9 @@ export interface FeatureDefinition {
 
 export type NavGroupKey =
   | "overview"
-  | "operations"
-  | "audio"
+  | "routes"
+  | "pas"
+  | "fleet"
   | "administration"
   | "system";
 

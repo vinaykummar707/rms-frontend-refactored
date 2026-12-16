@@ -11,10 +11,11 @@ import type { SynthesizeOptions } from "@/features/stops/services/edgeTtsService
 import type { IPremadeAudio } from "@/shared/types/premadeAudio";
 import { notify } from "@/core/notifications/notificationService";
 
-export type PremadeAudioScopeFilter = "all" | "global" | "org";
+export type PremadeAudioScopeFilter = "all" | "global" | "org" | "personal";
 
 export interface UsePremadeAudiosOptions {
   organizationId?: string | null;
+  createdByIds?: string[];
   scope?: PremadeAudioScopeFilter;
   includeOrganization?: boolean;
   skip?: boolean;
@@ -23,10 +24,12 @@ export interface UsePremadeAudiosOptions {
 export function usePremadeAudios(options: UsePremadeAudiosOptions = {}) {
   const {
     organizationId = null,
+    createdByIds = [],
     scope = "all",
     includeOrganization = true,
     skip = false,
   } = options;
+  const ownerIdsKey = createdByIds.filter(Boolean).join(",");
   const queryClient = useQueryClient();
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -89,7 +92,11 @@ export function usePremadeAudios(options: UsePremadeAudiosOptions = {}) {
     };
   }, []);
 
-  const isQuerySkipped = Boolean(skip || (scope === "org" && !organizationId));
+  const isQuerySkipped = Boolean(
+    skip ||
+      (scope === "org" && !organizationId) ||
+      (scope === "personal" && createdByIds.length === 0)
+  );
 
   // Fetch premade audios ordered by created_at DESC within tenant scope
   const {
@@ -103,6 +110,7 @@ export function usePremadeAudios(options: UsePremadeAudiosOptions = {}) {
       {
         scope,
         organizationId: organizationId || null,
+        ownerIdsKey: scope === "personal" ? ownerIdsKey : null,
         includeOrganization,
       },
     ],
@@ -115,13 +123,17 @@ export function usePremadeAudios(options: UsePremadeAudiosOptions = {}) {
       ).order("created_at", { ascending: false });
 
       if (scope === "global") {
-        query = query.is("organization_id", null);
+        query = query.is("organization_id", null).is("created_by", null);
+      } else if (scope === "personal" && createdByIds.length > 0) {
+        query = query.is("organization_id", null).in("created_by", createdByIds);
       } else if (scope === "org" && organizationId) {
         query = query.eq("organization_id", organizationId);
       } else if (scope === "all" && organizationId) {
         query = query.or(
           `organization_id.is.null,organization_id.eq.${organizationId}`
         );
+      } else if (scope === "all" && !organizationId) {
+        query = query.is("organization_id", null);
       }
 
       const { data, error: fetchError } = await query;

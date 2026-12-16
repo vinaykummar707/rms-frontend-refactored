@@ -3,7 +3,8 @@ import { cn } from "cn";
 import { supabase, supabaseAuthHelper } from "@/integrations/supabase/client";
 import { loggedUserCrud } from "@/features/users/api/userCrud";
 import { roleCrud } from "@/features/users/api/roleCrud";
-import { useAuthStore } from "@/core/auth/authStore";
+import { useAccess } from "@/core/access/useAccess";
+import { PERMISSIONS } from "@/core/access/registry";
 import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { validateAccountPassword } from "@/shared/schemas/user.schema";
 import { notify } from "@/core/notifications/notificationService";
@@ -60,7 +61,8 @@ function FieldErrorText({ message }: { message?: string }) {
 }
 
 export function RegularCustomersPage() {
-  const loggedInUser = useAuthStore((state) => state.user);
+  const { user: loggedInUser, can } = useAccess();
+  const canManage = can(PERMISSIONS.REGULAR_CUSTOMERS_MANAGE);
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState("");
@@ -440,10 +442,12 @@ export function RegularCustomersPage() {
         description="Manage standalone customer accounts, login status, and format permissions."
         actions={
           <>
-            <Button size="sm" onClick={handleOpenCreate}>
-              <Plus data-icon="inline-start" />
-              Add Regular Customer
-            </Button>
+            {canManage && (
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus data-icon="inline-start" />
+                Add Regular Customer
+              </Button>
+            )}
             <Button
               variant="soft"
               size="sm"
@@ -535,12 +539,12 @@ export function RegularCustomersPage() {
               <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
-            ) : (
+            ) : canManage ? (
               <Button size="sm" onClick={handleOpenCreate}>
                 <Plus data-icon="inline-start" />
                 Add Regular Customer
               </Button>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -573,7 +577,11 @@ export function RegularCustomersPage() {
 
                       <div
                         className="mt-0.5 flex shrink-0 items-center gap-1.5"
-                        title={`Click to ${customer.active ? "suspend" : "activate"}`}
+                        title={
+                          canManage
+                            ? `Click to ${customer.active ? "suspend" : "activate"}`
+                            : undefined
+                        }
                       >
                         <span
                           className={cn(
@@ -583,13 +591,15 @@ export function RegularCustomersPage() {
                         >
                           {customer.active ? "Active" : "Suspended"}
                         </span>
-                        <Switch
-                          size="sm"
-                          checked={Boolean(customer.active)}
-                          onCheckedChange={() => handleRequestToggleActive(customer)}
-                          aria-label={`Toggle active for ${customer.email}`}
-                          className="data-checked:bg-success"
-                        />
+                        {canManage && (
+                          <Switch
+                            size="sm"
+                            checked={Boolean(customer.active)}
+                            onCheckedChange={() => handleRequestToggleActive(customer)}
+                            aria-label={`Toggle active for ${customer.email}`}
+                            className="data-checked:bg-success"
+                          />
+                        )}
                       </div>
                     </div>
                   </CardHeader>
@@ -631,25 +641,27 @@ export function RegularCustomersPage() {
                   </CardContent>
                 </div>
 
-                <CardFooter className="justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenEdit(customer)}
-                  >
-                    <Pencil data-icon="inline-start" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeletingCustomer(customer)}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 data-icon="inline-start" />
-                    Delete
-                  </Button>
-                </CardFooter>
+                {canManage && (
+                  <CardFooter className="justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenEdit(customer)}
+                    >
+                      <Pencil data-icon="inline-start" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeletingCustomer(customer)}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 data-icon="inline-start" />
+                      Delete
+                    </Button>
+                  </CardFooter>
+                )}
               </Card>
             );
           })}

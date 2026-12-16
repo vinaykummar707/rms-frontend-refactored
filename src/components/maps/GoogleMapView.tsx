@@ -39,6 +39,7 @@ export interface GoogleMapViewProps {
   rotateTiltEnabled?: boolean;
   gestureHandling?: "cooperative" | "greedy" | "none" | "auto";
   clickableIcons?: boolean;
+  renderingType?: "RASTER" | "VECTOR";
   children?: ReactNode;
 }
 
@@ -87,6 +88,7 @@ export function GoogleMapView({
   rotateTiltEnabled = true,
   gestureHandling = "cooperative",
   clickableIcons = false,
+  renderingType,
   children,
 }: GoogleMapViewProps) {
   const { activeTheme } = useTheme();
@@ -127,6 +129,9 @@ export function GoogleMapView({
           headingInteractionEnabled={rotateTiltEnabled}
           tiltInteractionEnabled={rotateTiltEnabled}
           clickableIcons={clickableIcons}
+          {...(renderingType
+            ? { renderingType: renderingType as google.maps.RenderingType }
+            : {})}
           disableDefaultUI
           mapTypeControl={false}
           streetViewControl={false}

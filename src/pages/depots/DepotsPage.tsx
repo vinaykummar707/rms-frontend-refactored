@@ -91,6 +91,7 @@ export function DepotsPage() {
 
   const viewScope = scopeOf(PERMISSIONS.DEPOTS_VIEW);
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
+  const assignedDepotId = user?.depot?.id || user?.depot_id;
   const canManage = can(PERMISSIONS.DEPOTS_MANAGE);
   const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const canUsePAS = isSuperAdmin || hasFeature(FEATURES.PAS);
@@ -196,8 +197,12 @@ export function DepotsPage() {
   const rawDepots = useMemo(() => {
     if (!selectedRegion?.id) return [];
     const list = (depotData?.data as IDepot[]) || [];
-    return sortByLatestCreated(list);
-  }, [depotData, selectedRegion?.id]);
+    const scoped =
+      viewScope === "depot" && assignedDepotId
+        ? list.filter((d) => d.id === assignedDepotId)
+        : list;
+    return sortByLatestCreated(scoped);
+  }, [depotData, selectedRegion?.id, viewScope, assignedDepotId]);
 
   const filteredDepots = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();

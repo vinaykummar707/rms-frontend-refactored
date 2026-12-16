@@ -428,4 +428,100 @@ describe("App Access Central Registry & Evaluator", () => {
 
     expect(getDefaultRoute(depotAdmin, onlyStopsProfile)).toBe("/home/stops");
   });
+
+  it("verifies Regular Customer and STU module access across PIS-only, PAS-only, and PIS+PAS", () => {
+    // Regular Customer — PIS only
+    const regularPisOnly = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+      PIS: true,
+      PAS: false,
+      ITMS: false,
+      v1_routes: false,
+      v2_routes: true,
+    });
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.REGULAR_ROUTES_VIEW)).toBe(true);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.REGULAR_ROUTES_MANAGE)).toBe(true);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.ROUTES_V2)).toBe(true);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.ROUTES_WIFI_TRANSFER)).toBe(true);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.STOPS_VIEW)).toBe(false);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.STOPS_MANAGE)).toBe(false);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.STOPS_AUDIO)).toBe(false);
+    expect(evaluatePermission(regularPisOnly, PERMISSIONS.BUS_KIOSK_VIEW)).toBe(false);
+    expect(resolveFeatureEnabled(regularPisOnly, FEATURES.STOP_SIMULATOR)).toBe(false);
+
+    // Regular Customer — PAS only
+    const regularPasOnly = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+      PIS: false,
+      PAS: true,
+      ITMS: false,
+      v1_routes: false,
+      v2_routes: true,
+    });
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.REGULAR_ROUTES_VIEW)).toBe(true);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.ROUTES_V2)).toBe(true);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.ROUTES_V1)).toBe(false);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.ROUTES_WIFI_TRANSFER)).toBe(false);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.STOPS_VIEW)).toBe(true);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.STOPS_MANAGE)).toBe(true);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.STOPS_AUDIO)).toBe(true);
+    expect(evaluatePermission(regularPasOnly, PERMISSIONS.BUS_KIOSK_VIEW)).toBe(true);
+    expect(resolveFeatureEnabled(regularPasOnly, FEATURES.STOP_SIMULATOR)).toBe(true);
+    expect(resolveFeatureEnabled(regularPasOnly, FEATURES.PREMADE_AUDIOS)).toBe(true);
+
+    // Regular Customer — PIS + PAS
+    const regularPisPas = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+      PIS: true,
+      PAS: true,
+      ITMS: false,
+      v1_routes: true,
+      v2_routes: true,
+    });
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.ROUTES_V1)).toBe(true);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.ROUTES_V2)).toBe(true);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.ROUTES_WIFI_TRANSFER)).toBe(true);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.STOPS_VIEW)).toBe(true);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.BUS_KIOSK_VIEW)).toBe(true);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.DASHBOARD_VIEW)).toBe(false);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.BUSES_VIEW)).toBe(false);
+
+    // STU Depot Admin — PAS only
+    const depotPasOnly = makeUser("depot_admin", {
+      organization: makeOrg({ PIS: false, PAS: true, ITMS: false, v1_routes: false, v2_routes: true }),
+    });
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.ROUTES_VIEW)).toBe(true);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.ROUTES_V2)).toBe(true);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.ROUTES_V1)).toBe(false);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.ROUTES_WIFI_TRANSFER)).toBe(false);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.STOPS_VIEW)).toBe(true);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.STOPS_AUDIO)).toBe(true);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.BUS_KIOSK_VIEW)).toBe(true);
+    expect(evaluatePermission(depotPasOnly, PERMISSIONS.USERS_VIEW)).toBe(false);
+  });
+
+  it("groups sidebar navigation links by module and admin access", () => {
+    const byId = new Map(APP_NAVIGATION_REGISTRY.map((item) => [item.id, item]));
+    expect(byId.get("dashboard")?.group).toBe("overview");
+    expect(byId.get("routes")?.group).toBe("routes");
+    expect(byId.get("regular-routes")?.group).toBe("routes");
+    expect(byId.get("regions")?.group).toBe("routes");
+    expect(byId.get("depots")?.group).toBe("routes");
+    expect(byId.get("stops")?.group).toBe("pas");
+    expect(byId.get("premade-audios")?.group).toBe("pas");
+    expect(byId.get("stage-audios")?.group).toBe("pas");
+    expect(byId.get("bus-kiosk")?.group).toBe("pas");
+    expect(byId.get("buses")?.group).toBe("fleet");
+    expect(byId.get("organizations")?.group).toBe("administration");
+    expect(byId.get("regular-customers")?.group).toBe("administration");
+    expect(byId.get("users")?.group).toBe("administration");
+    expect(byId.get("roles")?.group).toBe("system");
+    expect(byId.get("fonts")?.group).toBe("system");
+  });
 });

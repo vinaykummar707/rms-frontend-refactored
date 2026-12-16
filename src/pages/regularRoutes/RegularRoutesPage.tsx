@@ -5,6 +5,7 @@ import { useAuthStore } from "@/core/auth/authStore";
 import { useAccess } from "@/core/access/useAccess";
 import { PERMISSIONS, FEATURES } from "@/core/access/registry";
 import { routeCrud } from "@/features/routes/api/routeCrud";
+import { useStops } from "@/features/stops/hooks/useStops";
 import {
   createReturnRoute,
   duplicateRoute,
@@ -83,6 +84,13 @@ export function RegularRoutesPage() {
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
+
+  const previewOwnerId = isRegular ? user?.id || null : previewRoute?.created_by || null;
+  const { stops: previewCatalogStops } = useStops(null, null, {
+    isRegular: true,
+    createdBy: previewOwnerId,
+    skip: !canUsePAS || !previewRoute || !previewOwnerId,
+  });
 
   // Auto-open route creation if URL has ?create=true
   useEffect(() => {
@@ -653,6 +661,7 @@ export function RegularRoutesPage() {
             if (!next) setPreviewRoute(null);
           }}
           allRoutes={rawRoutes}
+          catalogStops={previewCatalogStops}
           onEditRoute={canManage ? handleEditRoute : undefined}
         />
       )}

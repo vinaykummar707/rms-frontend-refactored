@@ -86,6 +86,20 @@ describe("Bus Registry schema and helpers", () => {
     }
   });
 
+  it("allows creating a personal bus for regular customers without org/region/depot", () => {
+    const result = busSchema.safeParse({
+      organization_id: null,
+      region_id: null,
+      depot_id: null,
+      created_by: "user-1",
+      registration_number: "KA-01-FA-9910",
+      wifi_ip: "",
+      cameras: [],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it("maps Postgres unique constraint violations to readable messages", () => {
     const regErr = mapBusMutationError({
       code: "23505",
@@ -93,6 +107,13 @@ describe("Bus Registry schema and helpers", () => {
         'duplicate key value violates unique constraint "idx_buses_org_registration_unique"',
     });
     expect(regErr.message).toContain("already exists in this organization");
+
+    const personalErr = mapBusMutationError({
+      code: "23505",
+      message:
+        'duplicate key value violates unique constraint "idx_buses_personal_registration_unique"',
+    });
+    expect(personalErr.message).toContain("already exists in your fleet");
 
     const camErr = mapBusMutationError({
       code: "23505",

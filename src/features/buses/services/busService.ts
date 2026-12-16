@@ -19,6 +19,11 @@ export function mapBusMutationError(error: any): Error {
         "A bus with this registration number already exists in this organization."
       );
     }
+    if (message.includes("idx_buses_personal_registration_unique")) {
+      return new Error(
+        "A bus with this registration number already exists in your fleet."
+      );
+    }
     if (message.includes("idx_bus_cameras_bus_ip_unique")) {
       return new Error("Duplicate camera IP addresses cannot be attached to the same bus.");
     }
@@ -30,21 +35,82 @@ export function mapBusMutationError(error: any): Error {
 
 export async function checkBusRegistrationDuplicate(
   registrationNumber: string,
-  organizationId: string,
+  orgOrScope: string | { organizationId?: string | null; createdByIds?: string[] },
   excludeId?: string
 ): Promise<boolean> {
   const normalized = normalizeRegistrationNumber(registrationNumber);
-  if (!normalized || !organizationId) return false;
+  if (!normalized) return false;
 
-  return checkActiveDuplicate(
-    "buses",
-    "registration_number",
-    normalized,
-    { organization_id: organizationId },
-    excludeId,
-    undefined,
-    false
+  const scope =
+    typeof orgOrScope === "string"
+      ? { organizationId: orgOrScope }
+      : orgOrScope;
+
+  if (scope.organizationId) {
+    return checkActiveDuplicate(
+      "buses",
+      "registration_number",
+      normalized,
+      { organization_id: scope.organizationId },
+      excludeId,
+      undefined,
+      false
+    );
+  }
+
+  const ownerIds = (scope.createdByIds || []).filter(Boolean);
+  if (ownerIds.length === 0) return false;
+
+  let query = supabase
+    .from("buses")
+    .select("id, registration_number")
+    .is("organization_id", null)
+    .in("created_by", ownerIds);
+
+  if (excludeId) {
+    query = query.neq("id", excludeId);
+  }
+
+  const { data, error } = await query;
+  if (error) return false;
+  return (data || []).some(
+    (b: { registration_number?: string | null }) =>
+      normalizeRegistrationNumber(b.registration_number || "") === normalized
   );
+}
+
+export async function fetchScopedBuses(options: {
+  depotId?: string | null;
+  organizationId?: string | null;
+  createdByIds?: string[];
+  isPersonalScope?: boolean;
+}): Promise<IBusWithCameras[]> {
+  const { depotId, organizationId, createdByIds = [], isPersonalScope } = options;
+
+  let query = supabase
+    .from("buses")
+    .select("*, bus_cameras(*)")
+    .order("created_at", { ascending: false });
+
+  if (depotId) {
+    query = query.eq("depot_id", depotId);
+    if (organizationId) {
+      query = query.eq("organization_id", organizationId);
+    }
+  } else if (isPersonalScope) {
+    const ownerIds = createdByIds.filter(Boolean);
+    if (ownerIds.length === 0) return [];
+    query = query
+      .is("depot_id", null)
+      .is("organization_id", null)
+      .in("created_by", ownerIds);
+  } else {
+    return [];
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as IBusWithCameras[];
 }
 
 function normalizeCameraRows(busId: string, cameras: IBusCameraInput[]) {

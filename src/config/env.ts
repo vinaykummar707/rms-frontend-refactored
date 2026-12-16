@@ -31,7 +31,12 @@ const envSchema = z.object({
     .string()
     .optional()
     .default(""),
-  VITE_GEOAPIFY_API_KEY: z
+  VITE_GOOGLE_MAPS_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .default(""),
+  VITE_GOOGLE_MAPS_MAP_ID: z
     .string()
     .trim()
     .optional()
@@ -79,7 +84,8 @@ const parsedEnv = envSchema.safeParse({
   VITE_V1_APP_URL: import.meta.env.VITE_V1_APP_URL,
   VITE_TTS_API_URL: emptyToUndefined(import.meta.env.VITE_TTS_API_URL),
   VITE_SARVAM_API_KEY: import.meta.env.VITE_SARVAM_API_KEY,
-  VITE_GEOAPIFY_API_KEY: import.meta.env.VITE_GEOAPIFY_API_KEY,
+  VITE_GOOGLE_MAPS_API_KEY: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+  VITE_GOOGLE_MAPS_MAP_ID: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID,
   VITE_MAP_DEFAULT_LATITUDE: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_LATITUDE),
   VITE_MAP_DEFAULT_LONGITUDE: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_LONGITUDE),
   VITE_MAP_DEFAULT_ZOOM: emptyToUndefined(import.meta.env.VITE_MAP_DEFAULT_ZOOM),

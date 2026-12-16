@@ -2,7 +2,7 @@
  * Category: Natural | Mode: Light | Density: Comfortable | Radius: 8px
  */
 [data-theme="terracotta-studio"] {
-    --background: #ECDEC8;
+    --background: #F5F3F0;
     --foreground: #3D241C;
     --card: #FFFCF7;
     --card-foreground: #3D241C;
@@ -11,36 +11,36 @@
 
     --primary: #9E4327;
     --primary-foreground: #FFFFFF;
-    --secondary: #E3CBAF;
+    --secondary: #EDE3D8;
     --secondary-foreground: #3D241C;
-    --muted: #E3D2BE;
+    --muted: #EBE9E7;
     --muted-foreground: #593B2F;
-    --accent: #E2B896;
+    --accent: #E8D4C5;
     --accent-foreground: #321C14;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #C5AD96;
-    --input: #AD8F74;
+    --border: #D3D0CD;
+    --input: #957B64;
     --ring: #B45335;
 
     --surface: #F7EFE4;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E0CEBA;
-    --surface-tinted: #EDDACA;
+    --surface-sunken: #EAE8E6;
+    --surface-tinted: #F3EFED;
     --surface-brand: #653E30;
     --surface-brand-foreground: #FFF0E4;
-    --surface-hover: #E7D2BC;
-    --surface-selected: #DFBA9B;
+    --surface-hover: #EAE6E2;
+    --surface-selected: #E4D4C7;
     --surface-selected-foreground: #2E1912;
-    --surface-overlay: rgba(61, 36, 28, 0.36);
+    --surface-overlay: rgba(38, 32, 36, 0.32);
 
     --brand: #B45335;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #EBC8AD;
+    --brand-subtle: #EFDFD5;
     --brand-subtle-foreground: #662916;
     --brand-emphasis: #7F321A;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #CE8E6B;
+    --brand-border: #D2B2A1;
 
     --success: #15803D;
     --success-foreground: #FFFFFF;

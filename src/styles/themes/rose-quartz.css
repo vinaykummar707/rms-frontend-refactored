@@ -2,7 +2,7 @@
  * Category: Expressive | Mode: Light | Density: Comfortable | Radius: 12px
  */
 [data-theme="rose-quartz"] {
-    --background: #F4DCE4;
+    --background: #F6F2F6;
     --foreground: #541734;
     --card: #FFFFFF;
     --card-foreground: #541734;
@@ -11,36 +11,36 @@
 
     --primary: #A6124E;
     --primary-foreground: #FFFFFF;
-    --secondary: #F6CBE1;
+    --secondary: #F5E3EE;
     --secondary-foreground: #541734;
-    --muted: #EAD0DC;
+    --muted: #ECE9EE;
     --muted-foreground: #662A47;
-    --accent: #F4B3D4;
+    --accent: #F1D1E5;
     --accent-foreground: #47112B;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #D2A3BA;
-    --input: #BC849F;
+    --border: #D6CDD8;
+    --input: #A27289;
     --ring: #BE185D;
 
     --surface: #FBF0F4;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E8C9D8;
-    --surface-tinted: #F5DCE7;
+    --surface-sunken: #ECE7ED;
+    --surface-tinted: #F5F0F4;
     --surface-brand: #6B2445;
     --surface-brand-foreground: #FCE7F3;
-    --surface-hover: #F2CEE0;
-    --surface-selected: #F0B6D2;
+    --surface-hover: #EDE4EE;
+    --surface-selected: #EDD2E3;
     --surface-selected-foreground: #400F27;
-    --surface-overlay: rgba(84, 23, 52, 0.36);
+    --surface-overlay: rgba(47, 27, 46, 0.32);
 
     --brand: #BE185D;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #F6CBE1;
+    --brand-subtle: #F4E1ED;
     --brand-subtle-foreground: #831140;
     --brand-emphasis: #831140;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #E57EB0;
+    --brand-border: #DFA9C7;
 
     /* Crimson destructive separated clearly from berry-rose brand accents */
     --success: #047857;

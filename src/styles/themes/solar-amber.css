@@ -2,7 +2,7 @@
  * Category: Expressive | Mode: Light | Density: Balanced | Radius: 8px
  */
 [data-theme="solar-amber"] {
-    --background: #F4E6C1;
+    --background: #F6F4EF;
     --foreground: #301E0C;
     --card: #FFFFFF;
     --card-foreground: #301E0C;
@@ -11,36 +11,36 @@
 
     --primary: #9E4406;
     --primary-foreground: #FFFFFF;
-    --secondary: #F8DF96;
+    --secondary: #F6ECCC;
     --secondary-foreground: #33200D;
-    --muted: #ECDCBA;
+    --muted: #EDEBE6;
     --muted-foreground: #543A1C;
-    --accent: #F9D166;
+    --accent: #F4E1AC;
     --accent-foreground: #2E1C0A;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #CBB078;
-    --input: #B59555;
+    --border: #D4D0C5;
+    --input: #9A7F48;
     --ring: #B45309;
 
     --surface: #FCF6E3;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E8D7B0;
-    --surface-tinted: #F5E8C3;
+    --surface-sunken: #ECEAE4;
+    --surface-tinted: #F5F3EB;
     --surface-brand: #422D16;
     --surface-brand-foreground: #FFF4D6;
-    --surface-hover: #F2DFAC;
-    --surface-selected: #F7D37A;
+    --surface-hover: #EDEADD;
+    --surface-selected: #F1E1B6;
     --surface-selected-foreground: #291807;
-    --surface-overlay: rgba(48, 30, 12, 0.36);
+    --surface-overlay: rgba(33, 30, 30, 0.32);
 
     --brand: #B45309;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #F9DF9B;
+    --brand-subtle: #F5EACC;
     --brand-subtle-foreground: #5C2808;
     --brand-emphasis: #78350F;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #D99B38;
+    --brand-border: #D9B985;
 
     /* Distinct semantic statuses: burnt vermilion warning separates cleanly from golden amber brand */
     --success: #047857;

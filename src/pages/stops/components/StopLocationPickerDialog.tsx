@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import { AlertCircle, ArrowDown, ArrowUp, LocateFixed, MapPin } from "lucide-react";
 import { cn } from "cn";
 import { env } from "@/config/env";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker } from "@/components/maps/MapOverlays";
+import { flyToPoint } from "@/lib/maps/cameraUtils";
+import { googleMapsConfigured } from "@/lib/maps/googleMapsConfig";
 import {
   Dialog,
   DialogContent,
@@ -67,14 +69,17 @@ export function StopLocationPickerDialog({
   oppositeLocation,
   onConfirm,
 }: StopLocationPickerDialogProps) {
-  const mapRef = useRef<MapRef>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const gpsRequest = useRef(0);
+  // Camera moves started by code (search, GPS, click) must not be mistaken for a user pan.
+  const programmaticUntil = useRef(0);
   const [selected, setSelected] = useState(initialLocation);
   const [currentLocation, setCurrentLocation] = useState<CurrentLocation | null>(null);
   const [locating, setLocating] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [tileError, setTileError] = useState(false);
+  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "failed">(
+    googleMapsConfigured ? "loading" : "failed",
+  );
   const [geoError, setGeoError] = useState<string | null>(null);
   const defaultCenter = {
     latitude: env.VITE_MAP_DEFAULT_LATITUDE,
@@ -94,7 +99,10 @@ export function StopLocationPickerDialog({
   useEffect(() => () => { gpsRequest.current += 1; }, []);
 
   function flyTo(coordinates: Coordinates, zoom = STREET_ZOOM) {
-    mapRef.current?.flyTo({ center: [coordinates.longitude, coordinates.latitude], zoom, duration: 750 });
+    const map = mapRef.current;
+    if (!map) return;
+    programmaticUntil.current = performance.now() + 1200;
+    flyToPoint(map, { lat: coordinates.latitude, lng: coordinates.longitude }, zoom, 750);
   }
 
   async function locate() {
@@ -154,57 +162,55 @@ export function StopLocationPickerDialog({
             className="relative isolate h-[clamp(13rem,47dvh,25rem)] overflow-hidden rounded-lg border bg-surface-sunken"
           >
             {mapStatus !== "failed" && (
-              <OpenFreeMap
-                ref={mapRef}
-                initialViewState={{
-                  ...center,
-                  zoom: selected || oppositeLocation ? STREET_ZOOM : env.VITE_MAP_DEFAULT_ZOOM,
-                }}
-                dragRotate={false}
-                touchPitch={false}
-                style={{ width: "100%", height: "100%" }}
-                onLoad={() => {
-                  mapRef.current?.resize();
-                  setMapStatus("ready");
-                }}
-                onError={() => {
-                  if (mapReady) setTileError(true);
-                  else setMapStatus("failed");
-                }}
-                onMoveStart={() => setMoving(true)}
-                onMoveEnd={(event) => {
+              <GoogleMapView
+                mapRef={mapRef}
+                defaultCenter={{ lat: center.latitude, lng: center.longitude }}
+                defaultZoom={selected || oppositeLocation ? STREET_ZOOM : env.VITE_MAP_DEFAULT_ZOOM}
+                rotateTiltEnabled={false}
+                gestureHandling="greedy"
+                onMapReady={() => setMapStatus("ready")}
+                onDragstart={() => setMoving(true)}
+                onIdle={(event) => {
                   setMoving(false);
-                  // Resize and flyTo also fire moveend. Only gestures change a draft here.
-                  if (!mapReady || !event.originalEvent) return;
-                  const { lat, lng } = event.target.getCenter().wrap();
+                  // Code-driven camera moves also go idle. Only gestures change a draft here.
+                  if (!mapReady || performance.now() < programmaticUntil.current) return;
+                  const position = event.map.getCenter();
+                  if (!position) return;
+                  const lat = position.lat();
+                  const lng = position.lng();
                   // A centered zoom should neither select the initial viewport nor round a saved position.
                   if (Math.abs(lat - center.latitude) < 1e-8 && Math.abs(lng - center.longitude) < 1e-8) return;
                   selectOnMap({ latitude: lat, longitude: lng });
                 }}
                 onClick={(event) => {
-                  if (!mapReady) return;
-                  const { lat, lng } = event.lngLat.wrap();
-                  const coordinates = { latitude: lat, longitude: lng };
+                  const latLng = event.detail.latLng;
+                  if (!mapReady || !latLng) return;
+                  const coordinates = { latitude: latLng.lat, longitude: latLng.lng };
                   selectOnMap(coordinates);
-                  flyTo(coordinates, event.target.getZoom());
+                  flyTo(coordinates, event.map.getZoom() ?? STREET_ZOOM);
                 }}
               >
-                <NavigationControl position="top-right" showCompass={false} />
                 {oppositeLocation && (
-                  <Marker {...oppositeLocation} anchor="bottom">
+                  <MapMarker
+                    position={{ lat: oppositeLocation.latitude, lng: oppositeLocation.longitude }}
+                    anchor="bottom"
+                  >
                     <DirectionPin direction={oppositeDirection} />
-                  </Marker>
+                  </MapMarker>
                 )}
                 {currentLocation && (
-                  <Marker {...currentLocation} anchor="center">
+                  <MapMarker
+                    position={{ lat: currentLocation.latitude, lng: currentLocation.longitude }}
+                    anchor="center"
+                  >
                     <div className="relative size-4 rounded-full border-2 border-background bg-primary ring-2 ring-primary/50">
                       <span className="absolute top-full left-1/2 mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-background px-1.5 text-xs text-foreground shadow-sm">
                         Your location
                       </span>
                     </div>
-                  </Marker>
+                  </MapMarker>
                 )}
-              </OpenFreeMap>
+              </GoogleMapView>
             )}
             {mapStatus === "loading" && (
               <div className="absolute inset-0 grid place-items-center" role="status">
@@ -226,8 +232,7 @@ export function StopLocationPickerDialog({
                   type="button"
                   onClick={() => {
                     setMoving(false);
-                    setTileError(false);
-                    setMapStatus("loading");
+                    setMapStatus(googleMapsConfigured ? "loading" : "failed");
                   }}
                 >
                   Retry map
@@ -241,12 +246,6 @@ export function StopLocationPickerDialog({
             )}
           </div>
 
-          {tileError && mapReady && (
-            <Alert role="status">
-              <AlertCircle />
-              <AlertDescription>Some map details could not load. Check your connection before placing the pin.</AlertDescription>
-            </Alert>
-          )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button type="button" size="sm" onClick={locate} disabled={!mapReady || locating}>
               {locating ? <Spinner data-icon="inline-start" /> : <LocateFixed data-icon="inline-start" />}

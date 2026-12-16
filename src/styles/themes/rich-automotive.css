@@ -3,7 +3,7 @@
  */
 [data-theme="rich-automotive"] {
     /* Canvas & Core Surfaces */
-    --background: #D0E3DF;
+    --background: #EFF4F5;
     --foreground: #0A2422;
     --card: #FAFDFC;
     --card-foreground: #0A2422;
@@ -13,38 +13,38 @@
     /* Primary & Supporting Palette */
     --primary: #0D665F;
     --primary-foreground: #FFFFFF;
-    --secondary: #B9DCD5;
+    --secondary: #D9EBE9;
     --secondary-foreground: #0A2927;
-    --muted: #C4DAD6;
+    --muted: #E4EBEC;
     --muted-foreground: #2F4946;
-    --accent: #7CE4D2;
+    --accent: #B3EBE4;
     --accent-foreground: #082926;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #93B8B0;
-    --input: #76A299;
+    --border: #C5D3D5;
+    --input: #62867F;
     --ring: #0F766E;
 
     /* Surface Hierarchy */
     --surface: #E7F2F0;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #C3D9D4;
-    --surface-tinted: #CEE8E3;
+    --surface-sunken: #E3EBEC;
+    --surface-tinted: #EBF3F3;
     --surface-brand: #042F2E;
     --surface-brand-foreground: #D5F4EF;
-    --surface-hover: #B8DAD3;
-    --surface-selected: #9AE2D5;
+    --surface-hover: #DBE8E9;
+    --surface-selected: #C0E9E5;
     --surface-selected-foreground: #06211F;
-    --surface-overlay: rgba(4, 47, 46, 0.4);
+    --surface-overlay: rgba(15, 37, 44, 0.32);
 
     /* Brand Accents */
     --brand: #0F766E;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #C2F2E8;
+    --brand-subtle: #DBF4F1;
     --brand-subtle-foreground: #0E4A45;
     --brand-emphasis: #0D5C56;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #78BFB5;
+    --brand-border: #A3CCCA;
 
     /* Semantic Status Colors */
     --success: #047857;

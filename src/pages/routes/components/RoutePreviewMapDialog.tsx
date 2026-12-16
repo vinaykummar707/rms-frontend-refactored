@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LngLatBounds } from "maplibre-gl";
-import { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingService";
 import { buildJourneyGeometry } from "@/features/routes/utils/journeyGeometry";
+import { GeoBounds, type GeoPosition } from "@/features/routes/utils/geoMath";
+import { fitMapBounds, flyToPoint } from "@/lib/maps/cameraUtils";
 import { formatNavDistance } from "@/features/routes/utils/turnByTurnNavigation";
 import {
   buildStopsGeoJson,
@@ -40,6 +41,17 @@ import {
 const EMPTY_GUIDE_POINTS = new Map();
 const EMPTY_GEOMETRY = buildJourneyGeometry([]);
 
+type LineCollection = ReturnType<typeof buildStopsGeoJson> | ReturnType<typeof useJourneyRoadRoute>["line"];
+
+/** Flattens GeoJSON line features into one `[lng, lat]` array per drawn line. */
+function toPolylines(collection: LineCollection): GeoPosition[][] {
+  return collection.features.flatMap(({ geometry }) =>
+    geometry.type === "LineString"
+      ? [geometry.coordinates as GeoPosition[]]
+      : (geometry.coordinates as GeoPosition[][]),
+  );
+}
+
 interface RoutePreviewMapDialogProps {
   route: IRoute | null;
   open: boolean;
@@ -57,7 +69,7 @@ export function RoutePreviewMapDialog({
   catalogStops = [],
   onEditRoute,
 }: RoutePreviewMapDialogProps) {
-  const mapRef = useRef<MapRef | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [compareDirections, setCompareDirections] = useState(false);
   const [focusedStopKey, setFocusedStopKey] = useState<string | null>(null);
@@ -95,17 +107,18 @@ export function RoutePreviewMapDialog({
 
   const mapColors = useMemo(() => getMapSemanticColors(), []);
 
-  const primaryLineGeoJson = useMemo(() => {
-    if (primaryRoad.line.features.length > 0) return primaryRoad.line;
-    return buildStopsGeoJson(primaryData?.stops ?? []);
-  }, [primaryData?.stops, primaryRoad.line]);
+  const primaryLines = useMemo(
+    () => toPolylines(primaryRoad.line.features.length > 0
+      ? primaryRoad.line
+      : buildStopsGeoJson(primaryData?.stops ?? [])),
+    [primaryData?.stops, primaryRoad.line],
+  );
 
-  const oppositeLineGeoJson = useMemo(() => {
-    if (!compareDirections || !oppositeData) {
-      return { type: "FeatureCollection" as const, features: [] };
-    }
-    if (oppositeRoad.line.features.length > 0) return oppositeRoad.line;
-    return buildStopsGeoJson(oppositeData.stops);
+  const oppositeLines = useMemo(() => {
+    if (!compareDirections || !oppositeData) return [];
+    return toPolylines(oppositeRoad.line.features.length > 0
+      ? oppositeRoad.line
+      : buildStopsGeoJson(oppositeData.stops));
   }, [compareDirections, oppositeData, oppositeRoad.line]);
 
   const allMappedPoints = useMemo(() => {
@@ -123,18 +136,14 @@ export function RoutePreviewMapDialog({
     const map = mapRef.current;
     if (!map || !mapReady || allMappedPoints.length === 0) return;
     if (allMappedPoints.length === 1) {
-      map.easeTo({
-        center: [allMappedPoints[0].lng, allMappedPoints[0].lat],
-        zoom: 14,
-        duration: 450,
-      });
+      flyToPoint(map, allMappedPoints[0], 14, 450);
       return;
     }
-    const bounds = new LngLatBounds();
+    const bounds = new GeoBounds();
     for (const pt of allMappedPoints) {
-      bounds.extend([pt.lng, pt.lat]);
+      bounds.extend(pt);
     }
-    map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 500 });
+    fitMapBounds(map, bounds.toLiteral(), { padding: 64, maxZoom: 15 });
   }, [allMappedPoints, mapReady]);
 
   useEffect(() => {
@@ -160,11 +169,9 @@ export function RoutePreviewMapDialog({
 
   const focusStopPin = (key: string, lat: number, lng: number) => {
     setFocusedStopKey(key);
-    mapRef.current?.easeTo({
-      center: [lng, lat],
-      zoom: Math.max(15, mapRef.current.getZoom()),
-      duration: 450,
-    });
+    const map = mapRef.current;
+    if (!map) return;
+    flyToPoint(map, { lat, lng }, Math.max(15, map.getZoom() ?? 15), 450);
   };
 
   return (
@@ -257,49 +264,38 @@ export function RoutePreviewMapDialog({
                 />
               </div>
             ) : (
-              <OpenFreeMap
-                ref={mapRef}
-                initialViewState={{
-                  longitude: allMappedPoints[0].lng,
-                  latitude: allMappedPoints[0].lat,
-                  zoom: 12,
-                }}
-                onLoad={() => setMapReady(true)}
-                style={{ width: "100%", height: "100%" }}
+              <GoogleMapView
+                mapRef={mapRef}
+                defaultCenter={{ lat: allMappedPoints[0].lat, lng: allMappedPoints[0].lng }}
+                defaultZoom={12}
+                onMapReady={() => setMapReady(true)}
               >
                 {/* Opposite Direction Comparison Path */}
-                {compareDirections && oppositeLineGeoJson.features.length > 0 && (
-                  <Source id="preview-opposite-route" type="geojson" data={oppositeLineGeoJson}>
-                    <Layer
-                      id="preview-opposite-route-line"
-                      type="line"
-                      paint={{
-                        "line-color": mapColors.info,
-                        "line-width": 4,
-                        "line-opacity": 0.8,
-                        "line-dasharray": [2.5, 1.5],
-                      }}
+                {compareDirections &&
+                  oppositeLines.map((positions, index) => (
+                    <MapPolyline
+                      key={`opposite-${index}`}
+                      positions={positions}
+                      color={mapColors.info}
+                      weight={4}
+                      opacity={0.8}
+                      dashed
+                      zIndex={1}
                     />
-                  </Source>
-                )}
+                  ))}
 
                 {/* Primary Route Path */}
-                {primaryLineGeoJson.features.length > 0 && (
-                  <Source id="preview-primary-route" type="geojson" data={primaryLineGeoJson}>
-                    <Layer
-                      id="preview-primary-route-line"
-                      type="line"
-                      paint={{
-                        "line-color": mapColors.primary,
-                        "line-width": 5,
-                        "line-opacity": 0.9,
-                        ...(primaryRoad.line.features.length === 0 && {
-                          "line-dasharray": [3, 2],
-                        }),
-                      }}
-                    />
-                  </Source>
-                )}
+                {primaryLines.map((positions, index) => (
+                  <MapPolyline
+                    key={`primary-${index}`}
+                    positions={positions}
+                    color={mapColors.primary}
+                    weight={5}
+                    opacity={0.9}
+                    dashed={primaryRoad.line.features.length === 0}
+                    zIndex={2}
+                  />
+                ))}
 
                 {/* Opposite Direction Pins */}
                 {compareDirections &&
@@ -308,12 +304,12 @@ export function RoutePreviewMapDialog({
                     const pinKey = `opp-${idx}`;
                     const isFocused = focusedStopKey === pinKey;
                     return (
-                      <Marker
+                      <MapMarker
                         key={pinKey}
-                        longitude={stop.coordinates.longitude}
-                        latitude={stop.coordinates.latitude}
+                        position={{ lat: stop.coordinates.latitude, lng: stop.coordinates.longitude }}
                         anchor="bottom"
-                        style={{ zIndex: isFocused ? 25 : 8 }}
+                        zIndex={isFocused ? 25 : 8}
+                        clickable
                       >
                         <button
                           type="button"
@@ -337,7 +333,7 @@ export function RoutePreviewMapDialog({
                             {idx + 1}
                           </span>
                         </button>
-                      </Marker>
+                      </MapMarker>
                     );
                   })}
 
@@ -348,12 +344,12 @@ export function RoutePreviewMapDialog({
                   const isFocused = focusedStopKey === pinKey;
                   const isEndpoint = stop.role !== "Via";
                   return (
-                    <Marker
+                    <MapMarker
                       key={pinKey}
-                      longitude={stop.coordinates.longitude}
-                      latitude={stop.coordinates.latitude}
+                      position={{ lat: stop.coordinates.latitude, lng: stop.coordinates.longitude }}
                       anchor="bottom"
-                      style={{ zIndex: isFocused ? 30 : isEndpoint ? 20 : 12 }}
+                      zIndex={isFocused ? 30 : isEndpoint ? 20 : 12}
+                      clickable
                     >
                       <button
                         type="button"
@@ -385,10 +381,10 @@ export function RoutePreviewMapDialog({
                           {idx + 1}
                         </span>
                       </button>
-                    </Marker>
+                    </MapMarker>
                   );
                 })}
-              </OpenFreeMap>
+              </GoogleMapView>
             )}
 
             {/* Comparison Legend Overlay */}
@@ -416,7 +412,7 @@ export function RoutePreviewMapDialog({
                 </h3>
                 {!roadRoutingConfigured && (
                   <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    Showing direct geometry (Geoapify key unset)
+                    Showing direct geometry (Google Maps API key unset)
                   </p>
                 )}
               </div>
@@ -518,7 +514,7 @@ export function RoutePreviewMapDialog({
           </aside>
         </div>
 
-        <DialogFooter className="border-t border-border/80 bg-surface-tinted px-5 py-3">
+        <DialogFooter className="mx-0 mb-0 border-t border-border/80 bg-surface-tinted px-5 py-3">
           <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>

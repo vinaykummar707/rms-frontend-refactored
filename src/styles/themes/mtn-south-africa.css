@@ -2,7 +2,7 @@
  * Category: Expressive | Mode: Light | Density: Balanced | Radius: 8px
  */
 [data-theme="mtn-south-africa"] {
-    --background: #EFE7CE;
+    --background: #F5F5F1;
     --foreground: #141414;
     --card: #FFFFFF;
     --card-foreground: #141414;
@@ -11,36 +11,36 @@
 
     --primary: #FFCC00;
     --primary-foreground: #141414;
-    --secondary: #E7DBB8;
+    --secondary: #EFEADC;
     --secondary-foreground: #141414;
-    --muted: #E3DAC1;
+    --muted: #EBEBE8;
     --muted-foreground: #44403C;
-    --accent: #FFD833;
+    --accent: #F7E491;
     --accent-foreground: #141414;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #C4B791;
-    --input: #A89A72;
-    --ring: #C49600;
+    --border: #D2D2CC;
+    --input: #8D8160;
+    --ring: #A37C00;
 
     --surface: #FAF6E8;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E2D7B7;
-    --surface-tinted: #F5E9BD;
+    --surface-sunken: #EAEAE5;
+    --surface-tinted: #F5F3E9;
     --surface-brand: #141414;
     --surface-brand-foreground: #FFCC00;
-    --surface-hover: #FBE48F;
-    --surface-selected: #FFDB58;
+    --surface-hover: #F0EBD4;
+    --surface-selected: #F5E5A4;
     --surface-selected-foreground: #141414;
-    --surface-overlay: rgba(20, 20, 20, 0.4);
+    --surface-overlay: rgba(22, 26, 33, 0.32);
 
     --brand: #FFCC00;
     --brand-foreground: #141414;
-    --brand-subtle: #FCE79C;
+    --brand-subtle: #F7EECC;
     --brand-subtle-foreground: #1C1917;
     --brand-emphasis: #E6B800;
     --brand-emphasis-foreground: #141414;
-    --brand-border: #D4A926;
+    --brand-border: #D6C07B;
 
     --success: #047857;
     --success-foreground: #FFFFFF;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleRoadJourney, buildJourneyGeometry, measureJourneyLeg, positionAlongJourneyLeg } from "@/features/routes/utils/journeyGeometry";
+import { assembleRoadJourney, buildJourneyGeometry, MAX_WAYPOINTS_PER_REQUEST, measureJourneyLeg, positionAlongJourneyLeg } from "@/features/routes/utils/journeyGeometry";
 import { buildJourneyStops } from "@/features/routes/utils/journeyStops";
 import { getJourneyLegKeys, setJourneyPathPoint } from "@/features/routes/utils/journeyPathEdits";
 
@@ -30,7 +30,8 @@ describe("Journey Flow map", () => {
     const alongLastStreet = positionAlongJourneyLeg(road, 0.8);
     expect(alongLastStreet?.lng).toBeCloseTo(2.4);
     expect(alongLastStreet?.lat).toBe(1);
-    expect(positionAlongJourneyLeg(road, 1)?.toArray()).toEqual([3, 1]);
+    const end = positionAlongJourneyLeg(road, 1);
+    expect([end?.lng, end?.lat]).toEqual([3, 1]);
     expect(positionAlongJourneyLeg(measureJourneyLeg([]), 0.5)).toBeNull();
   });
 
@@ -105,23 +106,26 @@ describe("Journey Flow map", () => {
       coordinates: { latitude: 0, longitude: index },
     }));
     const geometry = buildJourneyGeometry(stops);
-    expect(geometry.sections.map((section) => section.firstStopIndex)).toEqual([0, 39]);
-    expect(geometry.sections[0].waypoints.split("|").at(-1)).toBe("0,39");
-    expect(geometry.sections[1].waypoints).toBe("0,39|0,40|0,41");
-    const routes = new Map([[geometry.sections[0].waypoints, {
-      lines: [[[0, 0], [39, 0]]] as [number, number][][],
-      legMeters: Array<number>(39).fill(1000),
-      distanceMeters: 39000,
-    }]]);
-    expect(assembleRoadJourney(geometry, routes).totalMeters).toBeNull();
-    routes.set(geometry.sections[1].waypoints, {
-      lines: [[[39, 0], [41, 0]]],
-      legMeters: [2000, 3000],
-      distanceMeters: 5000,
-    });
+    expect(geometry.sections.map((section) => section.firstStopIndex)).toEqual([0, 11, 22, 33]);
+    expect(geometry.sections[0].waypoints.split("|")).toHaveLength(MAX_WAYPOINTS_PER_REQUEST);
+    expect(geometry.sections[0].waypoints.split("|").at(-1)).toBe("0,11");
+    expect(geometry.sections[1].waypoints.split("|")[0]).toBe("0,11");
+    expect(geometry.sections[3].waypoints).toBe("0,33|0,34|0,35|0,36|0,37|0,38|0,39|0,40|0,41");
+    const routes = new Map(geometry.sections.map(({ waypoints }, index) => {
+      const legs = waypoints.split("|").length - 1;
+      const start = index * 11;
+      return [waypoints, {
+        lines: Array.from({ length: legs }, (_, leg) => [[start + leg, 0], [start + leg + 1, 0]] as [number, number][]),
+        legMeters: Array<number>(legs).fill(1000),
+        distanceMeters: legs * 1000,
+      }];
+    }));
+    const partial = new Map(routes);
+    partial.delete(geometry.sections[3].waypoints);
+    expect(assembleRoadJourney(geometry, partial).totalMeters).toBeNull();
     const roads = assembleRoadJourney(geometry, routes);
-    expect(roads.legs.slice(39)).toEqual([1000, 2000, 3000]);
-    expect(roads.totalMeters).toBe(44000);
+    expect(roads.legs.slice(1)).toEqual(Array<number>(41).fill(1000));
+    expect(roads.totalMeters).toBe(41000);
   });
 
   it("replaces only the edited leg and withholds a total while its new route is unavailable", () => {

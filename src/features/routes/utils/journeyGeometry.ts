@@ -1,9 +1,10 @@
-import { LngLat, LngLatBounds } from "maplibre-gl";
 import type { RoadRoute, RouteManeuverStep } from "../services/roadRoutingService";
+import { GeoBounds, GeoPoint } from "./geoMath";
 import type { JourneyStop } from "./journeyStops";
 
-// Keep the routing URL short for long routes. Consecutive batches share the boundary stop.
-const MAX_WAYPOINTS_PER_REQUEST = 40;
+// Origin + 10 intermediates + destination keeps each Routes API request within the
+// 10-intermediate tier. Consecutive batches share the boundary stop.
+export const MAX_WAYPOINTS_PER_REQUEST = 12;
 
 interface RoadSection {
   firstStopIndex: number;
@@ -11,10 +12,10 @@ interface RoadSection {
 }
 
 export function buildJourneyGeometry(stops: readonly JourneyStop[]) {
-  const bounds = new LngLatBounds();
+  const bounds = new GeoBounds();
   const points = stops.map(({ coordinates }) => {
     if (!coordinates) return null;
-    const point = new LngLat(coordinates.longitude, coordinates.latitude);
+    const point = new GeoPoint(coordinates.longitude, coordinates.latitude);
     bounds.extend(point);
     return point;
   });
@@ -57,7 +58,7 @@ export function assembleRoadJourney(
   routes: ReadonlyMap<string, RoadRoute>,
   editedLegs: ReadonlyMap<number, RoadRoute | undefined> = new Map(),
 ) {
-  const roadBounds = new LngLatBounds();
+  const roadBounds = new GeoBounds();
   if (!bounds.isEmpty()) roadBounds.extend(bounds);
   const legLines: RoadRoute["lines"][] = points.map(() => []);
   const legs = Array<number | null>(points.length).fill(null);
@@ -113,22 +114,22 @@ export function assembleRoadJourney(
 
 export function getLegGuidePosition(
   lines: RoadRoute["lines"],
-  from: LngLat,
-  to: LngLat,
-): LngLat {
+  from: GeoPoint,
+  to: GeoPoint,
+): GeoPoint {
   const line = lines[0];
-  if (!line?.length) return new LngLat((from.lng + to.lng) / 2, (from.lat + to.lat) / 2);
+  if (!line?.length) return new GeoPoint((from.lng + to.lng) / 2, (from.lat + to.lat) / 2);
   const index = Math.floor((line.length - 1) / 2);
   const [startLon, startLat] = line[index];
   const [endLon, endLat] = line[index + 1] ?? line[index];
-  return new LngLat((startLon + endLon) / 2, (startLat + endLat) / 2);
+  return new GeoPoint((startLon + endLon) / 2, (startLat + endLat) / 2);
 }
 
 export function measureJourneyLeg(lines: RoadRoute["lines"]) {
   let meters = 0;
   const segments = lines.flatMap((line) => line.slice(1).flatMap(([lng, lat], index) => {
-    const from = new LngLat(...line[index]);
-    const to = new LngLat(lng, lat);
+    const from = new GeoPoint(...line[index]);
+    const to = new GeoPoint(lng, lat);
     const length = from.distanceTo(to);
     if (length === 0) return [];
     meters += length;
@@ -140,13 +141,13 @@ export function measureJourneyLeg(lines: RoadRoute["lines"]) {
 export function positionAlongJourneyLeg(
   { meters, segments }: ReturnType<typeof measureJourneyLeg>,
   progress: number,
-): LngLat | null {
+): GeoPoint | null {
   const target = Math.min(1, Math.max(0, progress)) * meters;
   const segment = segments.find(({ end }) => target <= end);
   if (!segment) return null;
   const { from, to, length, end } = segment;
   const fraction = (target - (end - length)) / length;
-  return new LngLat(
+  return new GeoPoint(
     from.lng + (to.lng - from.lng) * fraction,
     from.lat + (to.lat - from.lat) * fraction,
   );

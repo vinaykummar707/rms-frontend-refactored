@@ -2,7 +2,7 @@
  * Category: Luxury | Mode: Light | Density: Balanced | Radius: 6px
  */
 [data-theme="champagne-luxe"] {
-    --background: #E8DEC9;
+    --background: #F4F3F0;
     --foreground: #2E251B;
     --card: #FFFDF8;
     --card-foreground: #2E251B;
@@ -12,36 +12,36 @@
     /* #705527 ensures >=6.4:1 WCAG AA contrast with #FFFFFF primary foreground */
     --primary: #705527;
     --primary-foreground: #FFFFFF;
-    --secondary: #E2D3B4;
+    --secondary: #ECE6DA;
     --secondary-foreground: #2E251B;
-    --muted: #E0D5C0;
+    --muted: #EAEAE7;
     --muted-foreground: #4F4232;
-    --accent: #DAC496;
+    --accent: #E4DAC5;
     --accent-foreground: #261E14;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #C2B08F;
-    --input: #AA946E;
+    --border: #D2D0CB;
+    --input: #907E5E;
     --ring: #8A6B35;
 
     --surface: #F6F0E3;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #DFD2B8;
-    --surface-tinted: #ECE1CA;
+    --surface-sunken: #EAE9E5;
+    --surface-tinted: #F3F1ED;
     --surface-brand: #302B23;
     --surface-brand-foreground: #F5EAD5;
-    --surface-hover: #E5D6B7;
-    --surface-selected: #DBC69B;
+    --surface-hover: #E9E7E0;
+    --surface-selected: #E2DAC7;
     --surface-selected-foreground: #241C13;
-    --surface-overlay: rgba(46, 37, 27, 0.36);
+    --surface-overlay: rgba(32, 33, 36, 0.32);
 
     --brand: #7D602E;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #E6D5B0;
+    --brand-subtle: #ECE6D6;
     --brand-subtle-foreground: #4A3716;
     --brand-emphasis: #59431C;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #B89D6A;
+    --brand-border: #C6BAA0;
 
     --success: #047857;
     --success-foreground: #FFFFFF;

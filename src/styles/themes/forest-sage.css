@@ -2,7 +2,7 @@
  * Category: Natural | Mode: Light | Density: Comfortable | Radius: 10px
  */
 [data-theme="forest-sage"] {
-    --background: #DCE6D7;
+    --background: #F2F4F3;
     --foreground: #172E22;
     --card: #FCFDF9;
     --card-foreground: #172E22;
@@ -11,36 +11,36 @@
 
     --primary: #2D6041;
     --primary-foreground: #FFFFFF;
-    --secondary: #C6DAC0;
+    --secondary: #DFEADF;
     --secondary-foreground: #193224;
-    --muted: #CFDDC8;
+    --muted: #E6ECE9;
     --muted-foreground: #365041;
-    --accent: #B2D1A4;
+    --accent: #CFE1CC;
     --accent-foreground: #142A1E;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #A5BD9D;
-    --input: #8AA881;
+    --border: #CAD4CF;
+    --input: #6E8667;
     --ring: #38734F;
 
     --surface: #EEF4EA;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #CCDAC4;
-    --surface-tinted: #D5E4CE;
+    --surface-sunken: #E5EBE8;
+    --surface-tinted: #EDF2EE;
     --surface-brand: #233F30;
     --surface-brand-foreground: #E6F2E3;
-    --surface-hover: #C5D9BD;
-    --surface-selected: #B2D1A4;
+    --surface-hover: #DFE8E2;
+    --surface-selected: #CDE0CB;
     --surface-selected-foreground: #11241A;
-    --surface-overlay: rgba(23, 46, 34, 0.36);
+    --surface-overlay: rgba(23, 36, 39, 0.32);
 
     --brand: #38734F;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #C2DEC0;
+    --brand-subtle: #DBEADE;
     --brand-subtle-foreground: #19422A;
     --brand-emphasis: #234D34;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #82B07E;
+    --brand-border: #A9C4AB;
 
     /* Bright emerald-mint status distinct from muted botanical forest primary */
     --success: #047857;

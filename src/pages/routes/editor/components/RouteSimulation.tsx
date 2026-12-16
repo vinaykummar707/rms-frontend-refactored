@@ -382,7 +382,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
     legLengths,
   };
   const preflightNotices = [
-    ...(!roadRoutingConfigured ? ["Configure Geoapify to calculate the driving route."] : []),
+    ...(!roadRoutingConfigured ? ["Configure Google Maps to calculate the driving route."] : []),
     ...(invalidEndpoints ? ["Set a source and destination to run a trip."] : []),
     ...(missingLocations.length > 0 ? [`Missing coordinates for ${missingLocations.map((stop) => stop.name).join(", ")}`] : []),
     ...(unrouted.length > 0 ? [`Unrouted legs include ${unrouted.join(", ")}`] : []),

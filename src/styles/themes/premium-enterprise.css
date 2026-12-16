@@ -4,7 +4,7 @@
 :root,
 [data-theme="premium-enterprise"] {
     /* Canvas & Core Surfaces */
-    --background: #DCEAE6;
+    --background: #F2F5F6;
     --foreground: #0F2E2B;
     --card: #FFFFFF;
     --card-foreground: #0F2E2B;
@@ -14,38 +14,38 @@
     /* Primary & Supporting Palette */
     --primary: #0D665F;
     --primary-foreground: #FFFFFF;
-    --secondary: #C5E4DE;
+    --secondary: #DFEEED;
     --secondary-foreground: #0E3F3B;
-    --muted: #D1E3DF;
+    --muted: #E7EDEE;
     --muted-foreground: #36524E;
-    --accent: #9EECE0;
+    --accent: #C4EFEB;
     --accent-foreground: #0C4743;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #A8C6BF;
-    --input: #8FB4AC;
+    --border: #CBD7D9;
+    --input: #6B8781;
     --ring: #0F766E;
 
     /* Surface Hierarchy */
     --surface: #EFF6F4;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #CFE1DC;
-    --surface-tinted: #D8ECE7;
+    --surface-sunken: #E6EDEE;
+    --surface-tinted: #EDF4F4;
     --surface-brand: #134E4A;
     --surface-brand-foreground: #F0FDFA;
-    --surface-hover: #C8E3DC;
-    --surface-selected: #B2E7DC;
+    --surface-hover: #E0EBEC;
+    --surface-selected: #CDEBE8;
     --surface-selected-foreground: #0A3834;
-    --surface-overlay: rgba(15, 45, 42, 0.36);
+    --surface-overlay: rgba(20, 36, 42, 0.32);
 
     /* Brand Accents */
     --brand: #0D9488;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #B4EFE4;
+    --brand-subtle: #D4F2EF;
     --brand-subtle-foreground: #0D4B46;
     --brand-emphasis: #0E5852;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #68C4B6;
+    --brand-border: #9ACFCA;
 
     /* Semantic Status Colors (WCAG AA Checked) */
     --success: #047857;

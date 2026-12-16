@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LngLatBounds } from "maplibre-gl";
-import { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapDot, MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { GeoBounds, type GeoPosition } from "@/features/routes/utils/geoMath";
 import {
-  buildStopsGeoJson,
   resolveRouteMapData,
   type ResolvedRouteMapData,
 } from "@/features/routes/utils/routeMapHelpers";
+import { fitMapBounds, flyToPoint } from "@/lib/maps/cameraUtils";
 import { getMapSemanticColors, getMapSeriesPalette } from "@/lib/theme/mapColors";
 import type { IRoute } from "@/shared/types/route";
 import type { IStop } from "@/shared/types/stop";
@@ -44,7 +44,7 @@ export function RoutesNetworkMap({
   canManage = false,
   emptyLabel = "No routes available to display on the network map.",
 }: RoutesNetworkMapProps) {
-  const mapRef = useRef<MapRef | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<NetworkFilter>("all");
@@ -117,12 +117,12 @@ export function RoutesNetworkMap({
           );
       if (points.length === 0) return;
       if (points.length === 1) {
-        map.easeTo({ center: [points[0].lng, points[0].lat], zoom: 13.5, duration: 450 });
+        flyToPoint(map, { lat: points[0].lat, lng: points[0].lng }, 13.5, 450);
         return;
       }
-      const bounds = new LngLatBounds();
+      const bounds = new GeoBounds();
       for (const pt of points) bounds.extend([pt.lng, pt.lat]);
-      map.fitBounds(bounds, { padding: 64, maxZoom: 14, duration: 500 });
+      fitMapBounds(map, bounds.toLiteral(), { padding: 64, maxZoom: 14 });
     },
     [mapReady, resolvedEntries]
   );
@@ -131,50 +131,42 @@ export function RoutesNetworkMap({
     fitNetworkBounds(null);
   }, [fitNetworkBounds]);
 
-  const networkLinesGeoJson = useMemo(() => {
-    const features = filteredEntries.flatMap((entry) => {
-      const geo = buildStopsGeoJson(entry.stops);
-      if (!geo.features.length) return [];
-      const isSelected = selectedEntry?.route.id === entry.route.id;
-      const isDimmed = Boolean(selectedEntry && !isSelected);
-      return [
-        {
-          ...geo.features[0],
-          properties: {
+  const networkLines = useMemo(
+    () =>
+      filteredEntries.flatMap((entry) => {
+        const positions = entry.stops
+          .filter((s) => s.coordinates !== null)
+          .map((s): GeoPosition => [s.coordinates!.longitude, s.coordinates!.latitude]);
+        if (positions.length < 2) return [];
+        const isSelected = selectedEntry?.route.id === entry.route.id;
+        const isDimmed = Boolean(selectedEntry && !isSelected);
+        return [
+          {
             routeId: entry.route.id,
-            color: entry.color,
+            positions,
+            color: entry.color ?? mapColors.primary,
             isReturn: Boolean(entry.route.return),
             width: isSelected ? 5 : 3,
             opacity: isDimmed ? 0.25 : 0.88,
+            zIndex: isSelected ? 3 : 2,
           },
-        },
-      ];
-    });
-    return { type: "FeatureCollection" as const, features };
-  }, [filteredEntries, selectedEntry]);
+        ];
+      }),
+    [filteredEntries, mapColors.primary, selectedEntry]
+  );
 
-  const networkStopsGeoJson = useMemo(() => {
-    if (!showAllStopDots) {
-      return { type: "FeatureCollection" as const, features: [] };
-    }
+  const networkStopDots = useMemo(() => {
+    if (!showAllStopDots) return [];
     const seen = new Set<string>();
-    const features: Array<{
-      type: "Feature";
-      properties: { color: string; name: string };
-      geometry: { type: "Point"; coordinates: [number, number] };
-    }> = [];
+    const dots: Array<{ key: string; position: { lat: number; lng: number }; color: string }> = [];
     for (const pt of allMappedPoints) {
       const key = `${pt.lat.toFixed(5)},${pt.lng.toFixed(5)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      features.push({
-        type: "Feature",
-        properties: { color: pt.color, name: pt.name },
-        geometry: { type: "Point", coordinates: [pt.lng, pt.lat] },
-      });
+      dots.push({ key, position: { lat: pt.lat, lng: pt.lng }, color: pt.color ?? mapColors.primary });
     }
-    return { type: "FeatureCollection" as const, features };
-  }, [allMappedPoints, showAllStopDots]);
+    return dots;
+  }, [allMappedPoints, mapColors.primary, showAllStopDots]);
 
   const handleSelectEntry = (entry: ResolvedRouteMapData & { color: string }) => {
     if (selectedRouteId === entry.route.id) {
@@ -374,69 +366,44 @@ export function RoutesNetworkMap({
             />
           </div>
         ) : (
-          <OpenFreeMap
-            ref={mapRef}
-            initialViewState={{
-              longitude: allMappedPoints[0].lng,
-              latitude: allMappedPoints[0].lat,
-              zoom: 11.5,
-            }}
-            onLoad={() => setMapReady(true)}
-            style={{ width: "100%", height: "100%" }}
+          <GoogleMapView
+            mapRef={mapRef}
+            defaultCenter={{ lat: allMappedPoints[0].lat, lng: allMappedPoints[0].lng }}
+            defaultZoom={11.5}
+            onMapReady={() => setMapReady(true)}
           >
-            <Source id="network-routes" type="geojson" data={networkLinesGeoJson}>
-              <Layer
-                id="network-routes-outbound"
-                type="line"
-                filter={
-                  highlightReturnDashed
-                    ? ["!=", ["get", "isReturn"], true]
-                    : ["all"]
-                }
-                paint={{
-                  "line-color": ["coalesce", ["get", "color"], mapColors.primary],
-                  "line-width": ["coalesce", ["get", "width"], 3],
-                  "line-opacity": ["coalesce", ["get", "opacity"], 0.85],
-                }}
+            {networkLines.map((line) => (
+              <MapPolyline
+                key={line.routeId}
+                positions={line.positions}
+                color={line.color}
+                weight={line.width}
+                opacity={line.opacity}
+                dashed={highlightReturnDashed && line.isReturn}
+                zIndex={line.zIndex}
               />
-              {highlightReturnDashed && (
-                <Layer
-                  id="network-routes-return"
-                  type="line"
-                  filter={["==", ["get", "isReturn"], true]}
-                  paint={{
-                    "line-color": ["coalesce", ["get", "color"], mapColors.info],
-                    "line-width": ["coalesce", ["get", "width"], 3],
-                    "line-opacity": ["coalesce", ["get", "opacity"], 0.85],
-                    "line-dasharray": [2.5, 1.5],
-                  }}
-                />
-              )}
-            </Source>
+            ))}
 
-            <Source id="network-stop-dots" type="geojson" data={networkStopsGeoJson}>
-              <Layer
-                id="network-stop-dots-layer"
-                type="circle"
-                paint={{
-                  "circle-radius": selectedEntry ? 5 : 3.5,
-                  "circle-color": ["coalesce", ["get", "color"], mapColors.primary],
-                  "circle-stroke-width": 1.5,
-                  "circle-stroke-color": mapColors.background,
-                }}
+            {networkStopDots.map((dot) => (
+              <MapDot
+                key={dot.key}
+                position={dot.position}
+                color={dot.color}
+                borderColor={mapColors.background}
+                size={selectedEntry ? 7 : 5}
+                zIndex={4}
               />
-            </Source>
+            ))}
 
             {selectedEntry &&
               selectedEntry.stops.map((stop, idx) => {
                 if (!stop.coordinates || stop.role === "Via") return null;
                 return (
-                  <Marker
+                  <MapMarker
                     key={`${selectedEntry.route.id}-ep-${idx}`}
-                    longitude={stop.coordinates.longitude}
-                    latitude={stop.coordinates.latitude}
+                    position={{ lat: stop.coordinates.latitude, lng: stop.coordinates.longitude }}
                     anchor="bottom"
-                    style={{ zIndex: 25 }}
+                    zIndex={25}
                   >
                     <span
                       className={cn(
@@ -449,10 +416,10 @@ export function RoutesNetworkMap({
                       {stop.role === "Source" ? "Start: " : "End: "}
                       {stop.name}
                     </span>
-                  </Marker>
+                  </MapMarker>
                 );
               })}
-          </OpenFreeMap>
+          </GoogleMapView>
         )}
 
         {selectedEntry && (

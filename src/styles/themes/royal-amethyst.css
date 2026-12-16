@@ -2,7 +2,7 @@
  * Category: Expressive | Mode: Light | Density: Comfortable | Radius: 10px
  */
 [data-theme="royal-amethyst"] {
-    --background: #E5DCF7;
+    --background: #F3F2F9;
     --foreground: #261447;
     --card: #FFFFFF;
     --card-foreground: #261447;
@@ -11,36 +11,36 @@
 
     --primary: #6D28D9;
     --primary-foreground: #FFFFFF;
-    --secondary: #D9CCFC;
+    --secondary: #E8E3FB;
     --secondary-foreground: #2A1650;
-    --muted: #DDD2F2;
+    --muted: #E9E9F3;
     --muted-foreground: #483470;
-    --accent: #C7B7FA;
+    --accent: #DAD3F9;
     --accent-foreground: #241245;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #B9A4DF;
-    --input: #9F85D1;
+    --border: #CFCDE2;
+    --input: #8972B4;
     --ring: #7C3AED;
 
     --surface: #F3EEFC;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #D8CBF2;
-    --surface-tinted: #E2D7FA;
+    --surface-sunken: #E8E7F3;
+    --surface-tinted: #F0EFF9;
     --surface-brand: #35205E;
     --surface-brand-foreground: #F3E8FF;
-    --surface-hover: #D5C6F7;
-    --surface-selected: #C3B0F5;
+    --surface-hover: #E4E2F5;
+    --surface-selected: #D6CFF5;
     --surface-selected-foreground: #1F0E3D;
-    --surface-overlay: rgba(38, 20, 71, 0.36);
+    --surface-overlay: rgba(29, 26, 54, 0.32);
 
     --brand: #7C3AED;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #D8CCFC;
+    --brand-subtle: #E6E1FA;
     --brand-subtle-foreground: #4C1D95;
     --brand-emphasis: #5B21B6;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #A78BFA;
+    --brand-border: #BDB0F0;
 
     --success: #047857;
     --success-foreground: #FFFFFF;

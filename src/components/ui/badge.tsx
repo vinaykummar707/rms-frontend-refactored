@@ -9,24 +9,24 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-2xs [a]:hover:bg-brand-emphasis",
+          "bg-primary text-primary-foreground shadow-2xs [a]:hover:bg-brand-emphasis [a]:hover:text-brand-emphasis-foreground",
         brand:
-          "bg-brand-subtle text-brand-subtle-foreground border-brand-border/80 [a]:hover:bg-selection",
+          "bg-brand-subtle text-brand-subtle-foreground border-brand-border/80 [a]:hover:bg-selection [a]:hover:text-selection-foreground",
         secondary:
-          "bg-secondary text-secondary-foreground border-border/50 [a]:hover:bg-accent",
+          "bg-secondary text-secondary-foreground border-border/50 [a]:hover:bg-accent [a]:hover:text-accent-foreground",
         destructive:
-          "bg-destructive-subtle text-destructive border-destructive/25 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "bg-destructive-subtle text-destructive-subtle-foreground border-destructive/25 [a]:hover:border-destructive/50",
         success:
-          "bg-success-subtle text-success border-success/30 focus-visible:ring-success/20 [a]:hover:bg-success/20",
+          "bg-success-subtle text-success-subtle-foreground border-success/30 [a]:hover:border-success/50",
         warning:
-          "bg-warning-subtle text-warning border-warning/30 focus-visible:ring-warning/20 [a]:hover:bg-warning/20",
+          "bg-warning-subtle text-warning-subtle-foreground border-warning/30 [a]:hover:border-warning/50",
         info:
-          "bg-info-subtle text-info border-info/30 focus-visible:ring-info/20 [a]:hover:bg-info/20",
+          "bg-info-subtle text-info-subtle-foreground border-info/30 [a]:hover:border-info/50",
         outline:
           "border-border bg-card text-foreground [a]:hover:bg-hover-surface [a]:hover:border-brand-border/70",
         ghost:
           "hover:bg-hover-surface hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-brand-subtle-foreground underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

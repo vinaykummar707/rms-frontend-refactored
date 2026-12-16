@@ -9,15 +9,15 @@ const alertVariants = cva(
       variant: {
         default: "bg-card text-card-foreground border-border shadow-2xs",
         brand:
-          "bg-surface-tinted border-brand-border text-brand-subtle-foreground *:data-[slot=alert-description]:text-foreground/85 *:[svg]:text-primary",
+          "bg-surface-tinted border-brand-border text-brand-subtle-foreground *:data-[slot=alert-description]:text-current",
         destructive:
-          "bg-destructive-subtle border-destructive/30 text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+          "bg-destructive-subtle border-destructive/30 text-destructive-subtle-foreground *:data-[slot=alert-description]:text-current",
         success:
-          "bg-success-subtle border-success/30 text-success *:data-[slot=alert-description]:text-foreground/85 *:[svg]:text-success",
+          "bg-success-subtle border-success/30 text-success-subtle-foreground *:data-[slot=alert-description]:text-current",
         warning:
-          "bg-warning-subtle border-warning/30 text-warning *:data-[slot=alert-description]:text-foreground/85 *:[svg]:text-warning",
+          "bg-warning-subtle border-warning/30 text-warning-subtle-foreground *:data-[slot=alert-description]:text-current",
         info:
-          "bg-info-subtle border-info/30 text-info *:data-[slot=alert-description]:text-foreground/85 *:[svg]:text-info",
+          "bg-info-subtle border-info/30 text-info-subtle-foreground *:data-[slot=alert-description]:text-current",
       },
     },
     defaultVariants: {

@@ -11,15 +11,18 @@ import {
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  createAddressSearchSession,
   isAddressSearchConfigured,
+  resolveAddress,
   searchAddresses,
+  type AddressSuggestion,
 } from "@/features/stops/services/addressSearchService";
 import type { AddressSearchResult } from "@/features/stops/utils/coordinates";
 import { AlertCircle, MapPin, Search } from "lucide-react";
 
 interface SearchResponse {
   query: string;
-  matches: AddressSearchResult[];
+  matches: AddressSuggestion[];
   error?: string;
 }
 
@@ -31,11 +34,13 @@ interface StopAddressSearchProps {
 export function StopAddressSearch({ onSelectResult, disabled }: StopAddressSearchProps) {
   const configured = isAddressSearchConfigured();
   const [input, setInput] = useState("");
-  const [selection, setSelection] = useState<AddressSearchResult | null>(null);
+  const [selection, setSelection] = useState<AddressSuggestion | null>(null);
   const [response, setResponse] = useState<SearchResponse | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
   const searchFieldRef = useComboboxAnchor();
-  const cache = useRef(new Map<string, AddressSearchResult[]>());
+  const cache = useRef(new Map<string, AddressSuggestion[]>());
+  const sessionToken = useRef<string | null>(null);
   const query = input.trim().replace(/\s+/g, " ").toLowerCase();
   const shouldSearch = configured && !disabled && query.length >= 3 && input !== selection?.label;
 
@@ -46,7 +51,8 @@ export function StopAddressSearch({ onSelectResult, disabled }: StopAddressSearc
     const timer = window.setTimeout(async () => {
       const cached = cache.current.get(query);
       try {
-        const matches = cached ?? await searchAddresses(query, controller.signal);
+        sessionToken.current ??= createAddressSearchSession();
+        const matches = cached ?? await searchAddresses(query, sessionToken.current, controller.signal);
         if (controller.signal.aborted) return;
         cache.current.set(query, matches);
         setResponse({ query, matches });
@@ -90,25 +96,34 @@ export function StopAddressSearch({ onSelectResult, disabled }: StopAddressSearc
         filter={null}
         open={showSuggestions && Boolean(current?.matches.length)}
         onOpenChange={setShowSuggestions}
-        itemToStringLabel={(item: AddressSearchResult) => item.label}
+        itemToStringLabel={(item: AddressSuggestion) => item.label}
         isItemEqualToValue={(item, value) => item.id === value.id}
         onInputValueChange={(value, { reason }) => {
           // The combobox resets its filter when the popup closes during a search refresh.
           if (reason !== "input-change" && reason !== "clear-press") return;
           setInput(value);
           setShowSuggestions(true);
+          setResolveError(null);
           const nextQuery = value.trim().replace(/\s+/g, " ").toLowerCase();
           if (nextQuery !== query) setResponse(null);
           if (value !== selection?.label) setSelection(null);
         }}
         onValueChange={(item) => {
           setSelection(item);
-          if (item) {
-            setShowSuggestions(false);
-            setInput(item.label);
-            setResponse(null);
-            onSelectResult(item);
-          }
+          if (!item) return;
+          setShowSuggestions(false);
+          setInput(item.label);
+          setResponse(null);
+          setResolveError(null);
+          const token = sessionToken.current ?? createAddressSearchSession();
+          // Closing the session: the next search starts a new billing session.
+          sessionToken.current = null;
+          cache.current.clear();
+          resolveAddress(item, token)
+            .then(onSelectResult)
+            .catch((error: unknown) => {
+              setResolveError(error instanceof Error ? error.message : "Unable to load that address.");
+            });
         }}
       >
         <div ref={searchFieldRef}>
@@ -127,7 +142,7 @@ export function StopAddressSearch({ onSelectResult, disabled }: StopAddressSearc
         </div>
         <ComboboxContent anchor={searchFieldRef}>
           <ComboboxList>
-            {(item: AddressSearchResult) => (
+            {(item: AddressSuggestion) => (
               <ComboboxItem key={item.id} value={item}>
                 <MapPin aria-hidden="true" />
                 {item.label}
@@ -136,10 +151,10 @@ export function StopAddressSearch({ onSelectResult, disabled }: StopAddressSearc
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {current?.error ? (
+      {current?.error || resolveError ? (
         <Alert variant="destructive" role="alert">
           <AlertCircle />
-          <AlertDescription>{current.error}</AlertDescription>
+          <AlertDescription>{resolveError ?? current?.error}</AlertDescription>
         </Alert>
       ) : (
         <div role="status" className="flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground">

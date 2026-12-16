@@ -2,7 +2,7 @@
  * Category: Technical | Mode: Light | Density: Balanced | Radius: 10px
  */
 [data-theme="neon-volt-soft-light"] {
-    --background: #EEF1EA;
+    --background: #F5F7F7;
     --foreground: #1F241D;
     --card: #F8FAF5;
     --card-foreground: #1F241D;
@@ -11,36 +11,36 @@
 
     --primary: #BBD42A;
     --primary-foreground: #121508;
-    --secondary: #E3E7DD;
+    --secondary: #EDF0ED;
     --secondary-foreground: #1F241D;
-    --muted: #E3E7DD;
+    --muted: #EBEEEE;
     --muted-foreground: #4F574A;
-    --accent: #E2E9C5;
+    --accent: #E8EDDD;
     --accent-foreground: #2A350C;
     --destructive: #C93030;
     --destructive-foreground: #FFFFFF;
-    --border: #CFD6C7;
-    --input: #C2CAB9;
-    --ring: #7C9214;
+    --border: #D5DBDB;
+    --input: #80857A;
+    --ring: #788E13;
 
     --surface: #F2F4EE;
     --surface-raised: #FAFBF8;
-    --surface-sunken: #E3E7DD;
-    --surface-tinted: #EBF0E3;
+    --surface-sunken: #EBEEEE;
+    --surface-tinted: #F2F5F3;
     --surface-brand: #E5ECC9;
     --surface-brand-foreground: #2A350C;
-    --surface-hover: #E7ECE0;
-    --surface-selected: #E5ECC9;
+    --surface-hover: #EAEEEE;
+    --surface-selected: #E7EEDF;
     --surface-selected-foreground: #2F3B0F;
-    --surface-overlay: rgba(24, 28, 22, 0.42);
+    --surface-overlay: rgba(23, 29, 34, 0.32);
 
     --brand: #BBD42A;
     --brand-foreground: #121508;
-    --brand-subtle: #E5ECC9;
+    --brand-subtle: #ECF1E2;
     --brand-subtle-foreground: #2F3B0F;
     --brand-emphasis: #A7C21E;
     --brand-emphasis-foreground: #121508;
-    --brand-border: #ADBF54;
+    --brand-border: #C0CC94;
 
     --success: #167942;
     --success-foreground: #FFFFFF;

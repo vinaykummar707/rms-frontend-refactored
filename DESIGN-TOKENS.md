@@ -8,7 +8,7 @@ All application colors, surfaces, radii, shadows, and densities originate in `sr
 
 | Token (`--*`) | Tailwind Utility Example | Purpose |
 |---|---|---|
-| `--background` / `--foreground` | `bg-background text-foreground` | App viewport canvas & primary body text |
+| `--background` / `--foreground` | `bg-background text-foreground` | App viewport canvas & primary body text; light presets use a restrained tint so elevated cards and dialogs stay distinct |
 | `--card` / `--card-foreground` | `bg-card text-card-foreground` | Standard content card & table container surface |
 | `--popover` / `--popover-foreground` | `bg-popover text-popover-foreground` | Floating menus, selects, dialogs, popovers |
 | `--primary` / `--primary-foreground` | `bg-primary text-primary-foreground` | Primary teal brand CTA & high-emphasis active controls |
@@ -16,7 +16,7 @@ All application colors, surfaces, radii, shadows, and densities originate in `sr
 | `--muted` / `--muted-foreground` | `bg-muted text-muted-foreground` | Subtle recessed containers & secondary metadata text |
 | `--accent` / `--accent-foreground` | `bg-accent text-accent-foreground` | Accent highlights |
 | `--destructive` / `--destructive-foreground` | `bg-destructive text-destructive-foreground` | Destructive buttons & error text |
-| `--border`, `--input`, `--ring` | `border-border`, `border-input`, `ring-ring` | Card borders, input outlines, teal focus ring |
+| `--border`, `--input`, `--ring` | `border-border`, `border-input`, `ring-ring` | Decorative dividers, control outlines, and focus indicators. Use surface tokens for field fills, not `--input`. |
 | `--sidebar*` | `bg-sidebar text-sidebar-foreground` | App shell navigation rail & active item states |
 | `--chart-1` .. `--chart-5` | `var(--chart-1)` | Coordinated 5-color series palette (Teal, Cyan, Emerald, Amber, Violet) |
 
@@ -29,7 +29,7 @@ All application colors, surfaces, radii, shadows, and densities originate in `sr
 | `--surface` | `bg-surface` | Clean secondary container surface |
 | `--surface-raised` | `bg-surface-raised` | High-elevation cards & modals |
 | `--surface-sunken` | `bg-surface-sunken` | Table headers (`TableHeader`), login canvas, recessed wells |
-| `--surface-tinted` | `bg-surface-tinted` | Subtle teal-washed highlights, empty states, selected cards |
+| `--surface-tinted` | `bg-surface-tinted` | Low-tint highlights, empty states, and grouped content. Reserve stronger accent colors for selection and actions. |
 | `--surface-brand` / `--surface-brand-foreground` | `bg-surface-brand text-surface-brand-foreground` | Deep brand featured KPI cards (`StatCard featured`) |
 | `--surface-hover` | `hover:bg-surface-hover` | Interactive row / control hover state |
 | `--surface-selected` / `--surface-selected-foreground` | `bg-surface-selected text-surface-selected-foreground` | Selected table rows & org selector highlight |
@@ -68,7 +68,8 @@ Each of the **16 themes** defines bespoke values for density, border radius, hea
 
 ## 5. WCAG 2.2 AA Accessibility Notes
 
-- **Automated Enforcement**: `src/lib/theme/__tests__/theme.test.ts` parses every token file and verifies `>= 4.5:1` WCAG AA contrast across 17 text/background pairs for all 16 themes.
+- **Automated Enforcement**: [Theme contrast tests](./src/lib/theme/__tests__/theme.test.ts) verify `>= 4.5:1` for shared text/surface pairs and `>= 3:1` for opaque input borders and focus indicators on common surfaces across all 28 presets. Light canvas tint is capped at a 12-point spread between sRGB channels; stronger hues belong on accents, not the full page.
+- **Text on tints**: Pair `bg-*-subtle` status surfaces with their matching `text-*-subtle-foreground`. Use `text-muted-foreground` or `text-sidebar-foreground` at full opacity for readable secondary text instead of fading it again.
 - **Vivid Modern SaaS**: Uses `#0B8479` primary, `#047857` success, and `#0369A1` info (`>4.5:1` with `#FFFFFF`), while preserving vibrant `#14B8A6` for accents and focus rings.
 - **Semantic Status Distinction**: Hue-adjacent themes preserve clear color differentiation between primary brand CTAs and status indicators (e.g., `solar-amber` `#B45309` primary vs `#C2410C` warning; `forest-sage` `#38734F` primary vs `#047857` success; `rose-quartz` `#BE185D` primary vs `#C81E1E` destructive; `ocean-blue` `#0369A1` primary vs `#0F766E` info).
 - **Dark Modes (`dark-premium`, `graphite-pro`, `cyber-indigo`, `midnight-aurora`)**: All sync `.dark` + `color-scheme: dark` on `:root` and enforce `>= 4.5:1` foreground contrast.

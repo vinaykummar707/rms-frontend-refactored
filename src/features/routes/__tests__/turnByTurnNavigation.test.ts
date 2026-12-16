@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LngLat } from "maplibre-gl";
+import { GeoPoint } from "../utils/geoMath";
 import {
   buildLegNavigationSteps,
   computeBearingDegrees,
@@ -20,8 +20,8 @@ const stops: JourneyStop[] = [
 
 describe("Turn-by-turn navigation utilities", () => {
   it("computes compass bearings and interpolates across the 360/0 boundary", () => {
-    const north = computeBearingDegrees(new LngLat(77.57, 12.97), new LngLat(77.57, 12.98));
-    const east = computeBearingDegrees(new LngLat(77.57, 12.97), new LngLat(77.58, 12.97));
+    const north = computeBearingDegrees(new GeoPoint(77.57, 12.97), new GeoPoint(77.57, 12.98));
+    const east = computeBearingDegrees(new GeoPoint(77.57, 12.97), new GeoPoint(77.58, 12.97));
     expect(north).toBeCloseTo(0, 0);
     expect(east).toBeCloseTo(90, 0);
 

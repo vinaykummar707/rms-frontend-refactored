@@ -144,7 +144,7 @@ export function FontConfigDetailsDialog({
           })}
         </div>
 
-        <DialogFooter className="border-t border-border/80 bg-surface-tinted px-6 py-3.5">
+        <DialogFooter className="mx-0 mb-0 border-t border-border/80 bg-surface-tinted px-6 py-3.5">
           <Button
             type="button"
             variant="outline"

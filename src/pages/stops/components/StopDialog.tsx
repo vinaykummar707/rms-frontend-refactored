@@ -414,7 +414,7 @@ export function StopDialog({
                       ? "border-primary font-semibold text-primary"
                       : isPassed
                         ? "border-success text-success"
-                        : "border-border text-muted-foreground opacity-70"
+                        : "border-border text-muted-foreground"
                   )}
                 >
                   <div className="flex items-center gap-1.5 text-xs">

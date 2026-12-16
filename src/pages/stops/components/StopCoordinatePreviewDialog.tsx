@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Marker, NavigationControl } from "react-map-gl/maplibre";
 import { ArrowDown, ArrowUp, MapPin } from "lucide-react";
 import { cn } from "cn";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker } from "@/components/maps/MapOverlays";
+import { googleMapsConfigured } from "@/lib/maps/googleMapsConfig";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,21 +79,14 @@ export function StopCoordinatePreviewDialog({
           aria-label={`Interactive map preview for ${stopName}`}
           className="relative isolate h-[clamp(16rem,50dvh,26rem)] overflow-hidden rounded-lg border border-border bg-surface-sunken"
         >
-          <OpenFreeMap
-            initialViewState={{
-              latitude: coordinates.latitude,
-              longitude: coordinates.longitude,
-              zoom: 16.5,
-            }}
-            style={{ width: "100%", height: "100%" }}
-            onLoad={() => setMapReady(true)}
+          <GoogleMapView
+            defaultCenter={{ lat: coordinates.latitude, lng: coordinates.longitude }}
+            defaultZoom={16.5}
+            onMapReady={() => setMapReady(true)}
           >
-            <NavigationControl position="top-right" />
-
             {oppositeCoordinates && (
-              <Marker
-                latitude={oppositeCoordinates.latitude}
-                longitude={oppositeCoordinates.longitude}
+              <MapMarker
+                position={{ lat: oppositeCoordinates.latitude, lng: oppositeCoordinates.longitude }}
                 anchor="bottom"
               >
                 <div className="relative flex flex-col items-center opacity-85">
@@ -107,13 +101,13 @@ export function StopCoordinatePreviewDialog({
                   </span>
                   <MapPin className={cn("size-7 drop-shadow-md", oppositeMeta.pinClass)} aria-hidden="true" />
                 </div>
-              </Marker>
+              </MapMarker>
             )}
 
-            <Marker
-              latitude={coordinates.latitude}
-              longitude={coordinates.longitude}
+            <MapMarker
+              position={{ lat: coordinates.latitude, lng: coordinates.longitude }}
               anchor="bottom"
+              zIndex={10}
             >
               <div className="relative flex flex-col items-center">
                 <span
@@ -127,10 +121,10 @@ export function StopCoordinatePreviewDialog({
                 </span>
                 <MapPin className={cn("size-9 drop-shadow-md", meta.pinClass)} aria-hidden="true" />
               </div>
-            </Marker>
-          </OpenFreeMap>
+            </MapMarker>
+          </GoogleMapView>
 
-          {!mapReady && (
+          {!mapReady && googleMapsConfigured && (
             <div role="status" className="absolute inset-0 grid place-items-center">
               <Skeleton className="absolute inset-0 rounded-none" />
               <span className="relative text-sm text-muted-foreground">Loading interactive map…</span>

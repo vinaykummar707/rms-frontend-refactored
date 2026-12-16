@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LngLatBounds } from "maplibre-gl";
-import { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapDot, MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
 import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DepotTerritorySummary } from "@/features/depots/utils/depotTerritory";
+import { GeoBounds } from "@/features/routes/utils/geoMath";
+import { fitMapBounds, flyToPoint } from "@/lib/maps/cameraUtils";
 import { getMapSemanticColors, getMapSeriesPalette } from "@/lib/theme/mapColors";
 import { cn } from "cn";
 import {
@@ -21,11 +22,8 @@ import {
   X,
 } from "lucide-react";
 
-const INDIA_FALLBACK_VIEW = {
-  longitude: 77.5946,
-  latitude: 12.9716,
-  zoom: 5.5,
-};
+const INDIA_FALLBACK_CENTER = { lat: 12.9716, lng: 77.5946 };
+const INDIA_FALLBACK_ZOOM = 5.5;
 
 interface TerritoryCoverageMapProps {
   summaries: DepotTerritorySummary[];
@@ -51,7 +49,7 @@ export function TerritoryCoverageMap({
   onFilterDepot,
   onNavigateModule,
 }: TerritoryCoverageMapProps) {
-  const mapRef = useRef<MapRef | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [focusedDepotId, setFocusedDepotId] = useState<string | null>(activeDepotId);
   const [showStopCoverage, setShowStopCoverage] = useState(true);
@@ -98,26 +96,23 @@ export function TerritoryCoverageMap({
     if (locatedSummaries.length === 1 && locatedSummaries[0].centroid) {
       const only = locatedSummaries[0];
       if (only.stopPoints.length > 1) {
-        const bounds = new LngLatBounds();
+        const bounds = new GeoBounds();
         for (const pt of only.stopPoints) {
           bounds.extend([pt.lng, pt.lat]);
         }
-        map.fitBounds(bounds, { padding: 70, maxZoom: 14, duration: 500 });
+        fitMapBounds(map, bounds.toLiteral(), { padding: 70, maxZoom: 14 });
         return;
       }
-      map.easeTo({
-        center: [only.centroid!.lng, only.centroid!.lat],
-        zoom: 12,
-        duration: 500,
-      });
+      flyToPoint(map, { lat: only.centroid!.lat, lng: only.centroid!.lng }, 12, 500);
       return;
     }
 
-    const bounds = new LngLatBounds();
+    const bounds = new GeoBounds();
     for (const s of locatedSummaries) {
       if (s.centroid) bounds.extend([s.centroid.lng, s.centroid.lat]);
     }
-    map.fitBounds(bounds, { padding: 72, maxZoom: 13.5, duration: 550 });
+    if (bounds.isEmpty()) return;
+    fitMapBounds(map, bounds.toLiteral(), { padding: 72, maxZoom: 13.5 });
   }, [locatedSummaries, mapReady]);
 
   useEffect(() => {
@@ -130,66 +125,40 @@ export function TerritoryCoverageMap({
     if (!map || !summary.centroid) return;
 
     if (summary.stopPoints.length >= 2) {
-      const bounds = new LngLatBounds();
+      const bounds = new GeoBounds();
       for (const pt of summary.stopPoints) {
         bounds.extend([pt.lng, pt.lat]);
       }
-      map.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 500 });
+      fitMapBounds(map, bounds.toLiteral(), { padding: 80, maxZoom: 14 });
     } else {
-      map.easeTo({
-        center: [summary.centroid.lng, summary.centroid.lat],
-        zoom: 12.5,
-        duration: 500,
-      });
+      flyToPoint(map, { lat: summary.centroid.lat, lng: summary.centroid.lng }, 12.5, 500);
     }
   };
 
-  const stopDotsGeoJson = useMemo(() => {
-    if (!showStopCoverage) {
-      return { type: "FeatureCollection" as const, features: [] };
-    }
+  const stopDots = useMemo(() => {
+    if (!showStopCoverage) return [];
     const targets = effectiveFocusedSummary ? [effectiveFocusedSummary] : locatedSummaries;
-    return {
-      type: "FeatureCollection" as const,
-      features: targets.flatMap((depot) =>
-        depot.stopPoints.map((pt) => ({
-          type: "Feature" as const,
-          properties: {
-            depotId: depot.depotId,
-            name: pt.name,
-            color:
-              seriesPalette[
-                (regionColorIndex.get(depot.regionId) ?? 0) % seriesPalette.length
-              ],
-          },
-          geometry: {
-            type: "Point" as const,
-            coordinates: [pt.lng, pt.lat],
-          },
-        }))
-      ),
-    };
-  }, [effectiveFocusedSummary, locatedSummaries, regionColorIndex, seriesPalette, showStopCoverage]);
+    return targets.flatMap((depot) =>
+      depot.stopPoints.map((pt, index) => ({
+        key: `${depot.depotId}-${index}`,
+        position: { lat: pt.lat, lng: pt.lng },
+        color:
+          seriesPalette[(regionColorIndex.get(depot.regionId) ?? 0) % seriesPalette.length] ??
+          mapColors.info,
+      }))
+    );
+  }, [effectiveFocusedSummary, locatedSummaries, mapColors.info, regionColorIndex, seriesPalette, showStopCoverage]);
 
-  const spokeLinesGeoJson = useMemo(() => {
-    if (!effectiveFocusedSummary?.centroid || !showStopCoverage) {
-      return { type: "FeatureCollection" as const, features: [] };
-    }
+  const spokeLines = useMemo(() => {
+    if (!effectiveFocusedSummary?.centroid || !showStopCoverage) return [];
     const { lat: cLat, lng: cLng } = effectiveFocusedSummary.centroid;
-    return {
-      type: "FeatureCollection" as const,
-      features: effectiveFocusedSummary.stopPoints.map((pt) => ({
-        type: "Feature" as const,
-        properties: {},
-        geometry: {
-          type: "LineString" as const,
-          coordinates: [
-            [cLng, cLat],
-            [pt.lng, pt.lat],
-          ],
-        },
-      })),
-    };
+    return effectiveFocusedSummary.stopPoints.map((pt, index) => ({
+      key: `${effectiveFocusedSummary.depotId}-spoke-${index}`,
+      positions: [
+        [cLng, cLat],
+        [pt.lng, pt.lat],
+      ] as [number, number][],
+    }));
   }, [effectiveFocusedSummary, showStopCoverage]);
 
   if (isLoading) {
@@ -267,57 +236,48 @@ export function TerritoryCoverageMap({
             />
           </div>
         ) : (
-          <OpenFreeMap
-            ref={mapRef}
-            initialViewState={
+          <GoogleMapView
+            mapRef={mapRef}
+            defaultCenter={
               locatedSummaries[0]?.centroid
-                ? {
-                    longitude: locatedSummaries[0].centroid.lng,
-                    latitude: locatedSummaries[0].centroid.lat,
-                    zoom: 11,
-                  }
-                : INDIA_FALLBACK_VIEW
+                ? { lat: locatedSummaries[0].centroid.lat, lng: locatedSummaries[0].centroid.lng }
+                : INDIA_FALLBACK_CENTER
             }
-            onLoad={() => setMapReady(true)}
-            style={{ width: "100%", height: "100%" }}
+            defaultZoom={locatedSummaries[0]?.centroid ? 11 : INDIA_FALLBACK_ZOOM}
+            onMapReady={() => setMapReady(true)}
           >
-            <Source id="depot-spokes" type="geojson" data={spokeLinesGeoJson}>
-              <Layer
-                id="depot-spokes-line"
-                type="line"
-                paint={{
-                  "line-color": mapColors.primary,
-                  "line-width": 1.5,
-                  "line-opacity": 0.45,
-                  "line-dasharray": [3, 2],
-                }}
+            {spokeLines.map((line) => (
+              <MapPolyline
+                key={line.key}
+                positions={line.positions}
+                color={mapColors.primary}
+                weight={1.5}
+                opacity={0.45}
+                dashed
+                zIndex={1}
               />
-            </Source>
+            ))}
 
-            <Source id="depot-stop-dots" type="geojson" data={stopDotsGeoJson}>
-              <Layer
-                id="depot-stop-dots-circle"
-                type="circle"
-                paint={{
-                  "circle-radius": effectiveFocusedSummary ? 4.5 : 3.5,
-                  "circle-color": ["coalesce", ["get", "color"], mapColors.info],
-                  "circle-stroke-width": 1.5,
-                  "circle-stroke-color": mapColors.background,
-                  "circle-opacity": 0.85,
-                }}
+            {stopDots.map((dot) => (
+              <MapDot
+                key={dot.key}
+                position={dot.position}
+                color={dot.color}
+                borderColor={mapColors.background}
+                size={effectiveFocusedSummary ? 6 : 5}
+                zIndex={2}
               />
-            </Source>
+            ))}
 
             {locatedSummaries.map((summary) => {
               if (!summary.centroid) return null;
               const isSelected = effectiveFocusedSummary?.depotId === summary.depotId;
               return (
-                <Marker
+                <MapMarker
                   key={summary.depotId}
-                  longitude={summary.centroid.lng}
-                  latitude={summary.centroid.lat}
+                  position={{ lat: summary.centroid.lat, lng: summary.centroid.lng }}
                   anchor="bottom"
-                  style={{ zIndex: isSelected ? 30 : 10 }}
+                  zIndex={isSelected ? 30 : 10}
                 >
                   <button
                     type="button"
@@ -360,10 +320,10 @@ export function TerritoryCoverageMap({
                       )}
                     />
                   </button>
-                </Marker>
+                </MapMarker>
               );
             })}
-          </OpenFreeMap>
+          </GoogleMapView>
         )}
 
         {/* Selected Depot Operations Card (Semantic Theme-Safe Overlay) */}

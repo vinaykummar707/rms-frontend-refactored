@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Coordinates } from "@/features/stops/utils/coordinates";
 import {
-  fetchBusRoute,
+  fetchRoadRoute,
   roadRoutingConfigured,
   type RoadRoute,
 } from "../services/roadRoutingService";
@@ -43,12 +43,12 @@ export function useJourneyRoadRoute(
   ];
   const { data, error, pending, retries } = useQueries({
     queries: requests.map(({ waypoints, mode }) => ({
-      queryKey: ["journey-road-route", mode === "through_stop" ? "geoapify-bus" : "geoapify-bus-shaped", waypoints],
+      queryKey: ["journey-road-route", mode === "through_stop" ? "google-routes-drive" : "google-routes-drive-shaped", waypoints],
       queryFn: async ({ signal }) => {
         // Route edits can arrive in bursts. Cancel superseded requests before they use credits.
         await new Promise((resolve) => window.setTimeout(resolve, 350));
         signal.throwIfAborted();
-        return fetchBusRoute(waypoints, signal, mode);
+        return fetchRoadRoute(waypoints, signal, mode);
       },
       enabled,
       staleTime: 15 * 60 * 1000,

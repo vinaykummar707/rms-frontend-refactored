@@ -110,18 +110,18 @@ export function AppSidebar() {
           to="/home"
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sidebar text-sidebar-primary-foreground shadow-sm ring-1 ring-sidebar-primary/40">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground shadow-sm ring-1 ring-sidebar-border">
             {agencyBranding?.logo_url ? (
               <img src={agencyBranding.logo_url} alt="" className="size-7 rounded-lg object-contain" />
             ) : (
-              <BusFront className="size-4.5 stroke-[2.2] text-primary" />
+              <BusFront className="size-4.5 stroke-[2.2]" />
             )}
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-bold tracking-tight text-sidebar-foreground">
               {agencyBranding?.display_name || "Navitronix RMS"}
             </span>
-            <span className="truncate text-xs text-sidebar-foreground/70">
+            <span className="truncate text-xs text-sidebar-foreground">
               {agencyBranding
                 ? "Transit Management Portal"
                 : isRegularCustomer
@@ -137,7 +137,7 @@ export function AppSidebar() {
         {visibleSections.map((section) => (
           <SidebarGroup key={section.key} className="p-0">
             {section.title && (
-              <SidebarGroupLabel className="mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/55 uppercase">
+              <SidebarGroupLabel className="mb-1 px-2.5 text-[11px] font-semibold tracking-wider uppercase">
                 {section.title}
               </SidebarGroupLabel>
             )}
@@ -159,7 +159,7 @@ export function AppSidebar() {
                             ? `${item.displayTitle} (Under Maintenance)`
                             : item.displayTitle
                         }
-                        className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground/85 transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
+                        className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
                       >
                         <Icon className="shrink-0" />
                         <span className="truncate">{item.displayTitle}</span>
@@ -180,8 +180,8 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border/80 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
-        <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent/70 px-2.5 py-2 text-xs text-sidebar-foreground/80">
-          <span className="size-2 shrink-0 rounded-full bg-sidebar-primary" />
+        <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent px-2.5 py-2 text-xs text-sidebar-accent-foreground">
+          <span className="size-2 shrink-0 rounded-full bg-sidebar-accent-foreground" />
           <span className="truncate font-medium">
             {agencyBranding?.display_name || "PIS / PAS Control Suite"}
           </span>

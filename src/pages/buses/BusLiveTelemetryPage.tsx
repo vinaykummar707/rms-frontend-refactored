@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Layer, Marker, NavigationControl, Source, type MapRef } from "react-map-gl/maplibre";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useAccess } from "@/core/access/useAccess";
 import { FEATURES } from "@/core/access/registry";
@@ -23,7 +22,9 @@ import { ROUTES } from "@/navigation/routes";
 import { getMapSemanticColors } from "@/lib/theme/mapColors";
 import { notify } from "@/core/notifications/notificationService";
 import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapDot, MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
+import { fitMapBounds, flyToPoint } from "@/lib/maps/cameraUtils";
 import { BusMapMarker } from "@/components/common/BusMapMarker";
 import { AccessRestrictedState, EmptyState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
@@ -378,7 +379,7 @@ export function BusLiveTelemetryPage() {
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
 
-  const mapRef = useRef<MapRef | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<TelemetryTab>("powertrain");
   const [followBus, setFollowBus] = useState(true);
@@ -483,60 +484,42 @@ export function BusLiveTelemetryPage() {
 
   useEffect(() => {
     if (activeTab !== "map" || !followBus || !hasCoords || !mapRef.current) return;
-    mapRef.current.flyTo({
-      center: [activeTelemetry!.longitude!, activeTelemetry!.latitude!],
-      zoom: 14.5,
-      duration: 700,
-    });
+    flyToPoint(
+      mapRef.current,
+      { lat: activeTelemetry!.latitude!, lng: activeTelemetry!.longitude! },
+      14.5,
+      700,
+    );
   }, [activeTab, activeTelemetry, followBus, hasCoords]);
 
-  const trailGeoJson = useMemo(() => {
-    const coords = [...packets]
-      .reverse()
-      .filter(
-        (p) =>
-          p.latitude !== null &&
-          p.latitude !== undefined &&
-          p.longitude !== null &&
-          p.longitude !== undefined
-      )
-      .map((p) => [p.longitude!, p.latitude!]);
+  const trailPositions = useMemo(
+    () =>
+      [...packets]
+        .reverse()
+        .filter(
+          (p) =>
+            p.latitude !== null &&
+            p.latitude !== undefined &&
+            p.longitude !== null &&
+            p.longitude !== undefined
+        )
+        .map((p): [number, number] => [p.longitude!, p.latitude!]),
+    [packets]
+  );
 
-    if (coords.length < 2) return null;
-    return {
-      type: "Feature" as const,
-      geometry: {
-        type: "LineString" as const,
-        coordinates: coords,
-      },
-      properties: {},
-    };
-  }, [packets]);
-
-  const waypointGeoJson = useMemo(() => {
-    const features = [...packets]
-      .filter(
-        (p) =>
-          p.latitude !== null &&
-          p.latitude !== undefined &&
-          p.longitude !== null &&
-          p.longitude !== undefined
-      )
-      .map((p) => ({
-        type: "Feature" as const,
-        geometry: {
-          type: "Point" as const,
-          coordinates: [p.longitude!, p.latitude!],
-        },
-        properties: { id: p.id },
-      }));
-
-    if (features.length === 0) return null;
-    return {
-      type: "FeatureCollection" as const,
-      features,
-    };
-  }, [packets]);
+  const waypoints = useMemo(
+    () =>
+      packets
+        .filter(
+          (p) =>
+            p.latitude !== null &&
+            p.latitude !== undefined &&
+            p.longitude !== null &&
+            p.longitude !== undefined
+        )
+        .map((p) => ({ id: p.id, position: { lat: p.latitude!, lng: p.longitude! } })),
+    [packets]
+  );
 
   const mapColors = useMemo(() => getMapSemanticColors(), []);
 
@@ -550,19 +533,21 @@ export function BusLiveTelemetryPage() {
         p.longitude !== undefined
     );
     if (valid.length === 0 && hasCoords) {
-      mapRef.current.flyTo({
-        center: [activeTelemetry!.longitude!, activeTelemetry!.latitude!],
-        zoom: 14.5,
-        duration: 600,
-      });
+      flyToPoint(
+        mapRef.current,
+        { lat: activeTelemetry!.latitude!, lng: activeTelemetry!.longitude! },
+        14.5,
+        600,
+      );
       return;
     }
     if (valid.length === 1) {
-      mapRef.current.flyTo({
-        center: [valid[0].longitude!, valid[0].latitude!],
-        zoom: 14.5,
-        duration: 600,
-      });
+      flyToPoint(
+        mapRef.current,
+        { lat: valid[0].latitude!, lng: valid[0].longitude! },
+        14.5,
+        600,
+      );
       return;
     }
     if (valid.length < 2) return;
@@ -580,12 +565,10 @@ export function BusLiveTelemetryPage() {
     }
 
     setFollowBus(false);
-    mapRef.current.fitBounds(
-      [
-        [minLng, minLat],
-        [maxLng, maxLat],
-      ],
-      { padding: 56, maxZoom: 16, duration: 650 }
+    fitMapBounds(
+      mapRef.current,
+      { north: maxLat, south: minLat, east: maxLng, west: minLng },
+      { padding: 56, maxZoom: 16 }
     );
   }, [activeTelemetry, hasCoords, packets]);
 
@@ -1421,50 +1404,39 @@ export function BusLiveTelemetryPage() {
 
               <div className="relative h-[calc(100vh-330px)] min-h-[520px] w-full">
                 {hasCoords ? (
-                  <OpenFreeMap
-                    ref={mapRef}
-                    initialViewState={{
-                      longitude: activeTelemetry!.longitude!,
-                      latitude: activeTelemetry!.latitude!,
-                      zoom: 14.5,
+                  <GoogleMapView
+                    mapRef={mapRef}
+                    defaultCenter={{
+                      lat: activeTelemetry!.latitude!,
+                      lng: activeTelemetry!.longitude!,
                     }}
-                    style={{ width: "100%", height: "100%" }}
+                    defaultZoom={14.5}
                   >
-                    <NavigationControl position="top-right" />
+                    <MapPolyline
+                      positions={trailPositions}
+                      color={mapColors.primary}
+                      weight={4}
+                      opacity={0.85}
+                    />
 
-                    {trailGeoJson && (
-                      <Source id="bus-live-trail" type="geojson" data={trailGeoJson}>
-                        <Layer
-                          id="bus-live-trail-line"
-                          type="line"
-                          paint={{
-                            "line-color": mapColors.primary,
-                            "line-width": 4,
-                            "line-opacity": 0.85,
-                          }}
-                        />
-                      </Source>
-                    )}
+                    {waypoints.map((waypoint) => (
+                      <MapDot
+                        key={waypoint.id}
+                        position={waypoint.position}
+                        color={mapColors.info}
+                        borderColor={mapColors.background}
+                        size={8}
+                        zIndex={1}
+                      />
+                    ))}
 
-                    {waypointGeoJson && (
-                      <Source id="bus-live-waypoints" type="geojson" data={waypointGeoJson}>
-                        <Layer
-                          id="bus-live-waypoint-dots"
-                          type="circle"
-                          paint={{
-                            "circle-radius": 4,
-                            "circle-color": mapColors.info,
-                            "circle-stroke-width": 1.5,
-                            "circle-stroke-color": mapColors.background,
-                          }}
-                        />
-                      </Source>
-                    )}
-
-                    <Marker
-                      longitude={activeTelemetry!.longitude!}
-                      latitude={activeTelemetry!.latitude!}
+                    <MapMarker
+                      position={{
+                        lat: activeTelemetry!.latitude!,
+                        lng: activeTelemetry!.longitude!,
+                      }}
                       anchor="center"
+                      zIndex={10}
                     >
                       <BusMapMarker
                         label={activeBus.registration_number}
@@ -1474,8 +1446,8 @@ export function BusLiveTelemetryPage() {
                         size="lg"
                         ariaLabel={`Live position of ${activeBus.registration_number}`}
                       />
-                    </Marker>
-                  </OpenFreeMap>
+                    </MapMarker>
+                  </GoogleMapView>
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 bg-surface-sunken px-6 text-center">
                     <MapPin className="size-8 text-muted-foreground" />

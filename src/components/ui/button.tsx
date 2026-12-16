@@ -12,14 +12,14 @@ const buttonVariants = cva(
         soft:
           "bg-brand-subtle text-brand-subtle-foreground border-brand-border/60 shadow-2xs hover:bg-selection hover:border-brand-border hover:text-selection-foreground",
         outline:
-          "border-border bg-card text-foreground shadow-2xs hover:bg-hover-surface hover:border-brand-border/70 hover:text-foreground aria-expanded:bg-brand-subtle aria-expanded:border-brand-border aria-expanded:text-brand-subtle-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-border bg-card text-foreground shadow-2xs hover:bg-hover-surface hover:border-brand-border/70 hover:text-foreground aria-expanded:bg-brand-subtle aria-expanded:border-brand-border aria-expanded:text-brand-subtle-foreground dark:border-input",
         secondary:
           "bg-secondary text-secondary-foreground border-border/50 hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground",
         ghost:
           "hover:bg-hover-surface hover:text-foreground aria-expanded:bg-hover-surface aria-expanded:text-foreground dark:hover:bg-muted/60",
         destructive:
-          "bg-destructive-subtle text-destructive border-destructive/20 hover:bg-destructive/15 hover:border-destructive/35 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-destructive-subtle text-destructive-subtle-foreground border-destructive/20 hover:border-destructive/50 focus-visible:border-ring focus-visible:ring-ring/40",
+        link: "text-brand-subtle-foreground underline-offset-4 hover:underline",
       },
       size: {
         default:

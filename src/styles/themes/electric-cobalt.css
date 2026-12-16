@@ -2,7 +2,7 @@
  * Category: Expressive | Mode: Light | Density: Compact | Radius: 6px
  */
 [data-theme="electric-cobalt"] {
-    --background: #D9E4FC;
+    --background: #F1F4FA;
     --foreground: #0F1C47;
     --card: #FFFFFF;
     --card-foreground: #0F1C47;
@@ -11,36 +11,36 @@
 
     --primary: #1A44BF;
     --primary-foreground: #FFFFFF;
-    --secondary: #C2D7FC;
+    --secondary: #DEE8FB;
     --secondary-foreground: #142B73;
-    --muted: #CCD8F2;
+    --muted: #E5EAF3;
     --muted-foreground: #2E4270;
-    --accent: #A5C7FA;
+    --accent: #C8DCF9;
     --accent-foreground: #0F1C47;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #9EB5E5;
-    --input: #7FA0DB;
+    --border: #C8D2E4;
+    --input: #6680AF;
     --ring: #1D4ED8;
 
     --surface: #EDF3FF;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #C6D6F5;
-    --surface-tinted: #D3E1FC;
+    --surface-sunken: #E4EAF3;
+    --surface-tinted: #ECF1FA;
     --surface-brand: #172554;
     --surface-brand-foreground: #DBEAFE;
-    --surface-hover: #C2D5FA;
-    --surface-selected: #ABC6FA;
+    --surface-hover: #DEE7F6;
+    --surface-selected: #C9DAF8;
     --surface-selected-foreground: #0B153B;
-    --surface-overlay: rgba(15, 28, 71, 0.36);
+    --surface-overlay: rgba(20, 29, 54, 0.32);
 
     --brand: #1D4ED8;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #C2D7FC;
+    --brand-subtle: #DBE7FA;
     --brand-subtle-foreground: #17348F;
     --brand-emphasis: #17348F;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #76A2F5;
+    --brand-border: #A2BDED;
 
     --success: #047857;
     --success-foreground: #FFFFFF;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { MapPin, Maximize2 } from "lucide-react";
 import { cn } from "cn";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,12 +7,7 @@ import {
   parseCoordinatePair,
   type StopDirection,
 } from "@/features/stops/utils/coordinates";
-import {
-  getCachedMapSnapshot,
-  getSnapshotCacheKey,
-  requestMapSnapshot,
-  retainMapSnapshotter,
-} from "@/features/stops/utils/mapSnapshotQueue";
+import { buildStaticMapUrl } from "@/features/stops/utils/staticMapUrl";
 
 const LazyStopCoordinatePreviewDialog = lazy(async () => {
   const mod = await import("./StopCoordinatePreviewDialog");
@@ -49,72 +44,15 @@ export function StopCoordinatePreview({
     () => parseCoordinatePair(oppositeLatitude, oppositeLongitude),
     [oppositeLatitude, oppositeLongitude],
   );
-  const coordKey = coords ? getSnapshotCacheKey(coords) : null;
-  const cachedInitial = coords ? getCachedMapSnapshot(coords) : null;
-
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const thumbnailUrl = useMemo(() => (coords ? buildStaticMapUrl(coords) : null), [coords]);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [snapshotState, setSnapshotState] = useState<{
-    key: string | null;
-    url: string | null;
-    failed: boolean;
-  }>({
-    key: coordKey,
-    url: cachedInitial,
-    failed: false,
-  });
-
-  useEffect(() => {
-    if (!coords || !coordKey) return;
-    const release = retainMapSnapshotter();
-    let cancelled = false;
-
-    const loadSnapshot = () => {
-      const cached = getCachedMapSnapshot(coords);
-      if (cached) {
-        setSnapshotState({ key: coordKey, url: cached, failed: false });
-        return;
-      }
-      void requestMapSnapshot(coords).then((url) => {
-        if (cancelled) return;
-        setSnapshotState({ key: coordKey, url, failed: !url });
-      });
-    };
-
-    const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      loadSnapshot();
-      return () => {
-        cancelled = true;
-        release();
-      };
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          loadSnapshot();
-        }
-      },
-      { rootMargin: "150px" },
-    );
-    observer.observe(el);
-
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-      release();
-    };
-  }, [coordKey, coords]);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!coords) {
     return <span className="text-xs text-muted-foreground/60">—</span>;
   }
 
-  const activeUrl =
-    snapshotState.key === coordKey ? snapshotState.url : cachedInitial;
-  const hasFailed = snapshotState.key === coordKey && snapshotState.failed;
+  const hasFailed = !thumbnailUrl || failedUrl === thumbnailUrl;
   const fullCoordText = `${formatCoordinate(coords.latitude, 6)}, ${formatCoordinate(coords.longitude, 6)}`;
   const compactCoordText = `${formatCoordinate(coords.latitude, 5)}, ${formatCoordinate(coords.longitude, 5)}`;
   const dirLabel = direction === "up" ? "Upward" : "Downward";
@@ -122,7 +60,6 @@ export function StopCoordinatePreview({
   return (
     <>
       <div
-        ref={containerRef}
         className="w-[164px] overflow-hidden rounded-md border border-border/70 bg-card shadow-2xs"
       >
         <button
@@ -132,18 +69,22 @@ export function StopCoordinatePreview({
           title="Click to open interactive map"
           className="group relative block h-[68px] w-full cursor-pointer overflow-hidden bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {activeUrl ? (
-            <img
-              src={activeUrl}
-              alt={`${dirLabel} map preview for ${stopName}`}
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-            />
-          ) : hasFailed ? (
-            <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
+          {hasFailed ? (
+            <div className="flex h-full w-full items-end justify-center pb-2 text-[10px] text-muted-foreground">
               Click to open map
             </div>
           ) : (
-            <Skeleton className="h-full w-full rounded-none" />
+            <>
+              <Skeleton className="absolute inset-0 rounded-none" />
+              <img
+                src={thumbnailUrl}
+                alt={`${dirLabel} map preview for ${stopName}`}
+                loading="lazy"
+                decoding="async"
+                onError={() => setFailedUrl(thumbnailUrl)}
+                className="relative h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+              />
+            </>
           )}
 
           <div className="pointer-events-none absolute inset-0 grid place-items-center">

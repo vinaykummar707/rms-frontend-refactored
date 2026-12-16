@@ -2,7 +2,7 @@
  * Category: Minimal | Mode: Light | Density: Balanced | Radius: 4px
  */
 [data-theme="nordic-frost"] {
-    --background: #D6E1EB;
+    --background: #F0F3F7;
     --foreground: #1B2B3A;
     --card: #FFFFFF;
     --card-foreground: #1B2B3A;
@@ -11,36 +11,36 @@
 
     --primary: #375A78;
     --primary-foreground: #FFFFFF;
-    --secondary: #C6D7E6;
+    --secondary: #DFE8F1;
     --secondary-foreground: #1B2B3A;
-    --muted: #CEDAE4;
+    --muted: #E6EBF0;
     --muted-foreground: #3B5063;
-    --accent: #B8D2E8;
+    --accent: #D2E1EF;
     --accent-foreground: #152330;
     --destructive: #B91C1C;
     --destructive-foreground: #FFFFFF;
-    --border: #A4BACB;
-    --input: #87A3B9;
+    --border: #C9D3DC;
+    --input: #6C8294;
     --ring: #456B8A;
 
     --surface: #ECF1F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #C8D5E1;
-    --surface-tinted: #D3E0EC;
+    --surface-sunken: #E4EAEF;
+    --surface-tinted: #ECF1F6;
     --surface-brand: #263849;
     --surface-brand-foreground: #F8FAFC;
-    --surface-hover: #C5D7E7;
-    --surface-selected: #B2CBE1;
+    --surface-hover: #DFE7F0;
+    --surface-selected: #CDDDEB;
     --surface-selected-foreground: #13212E;
-    --surface-overlay: rgba(27, 43, 58, 0.34);
+    --surface-overlay: rgba(25, 35, 48, 0.32);
 
     --brand: #375A78;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #C2D6E8;
+    --brand-subtle: #DBE6F1;
     --brand-subtle-foreground: #1E3A52;
     --brand-emphasis: #28455E;
     --brand-emphasis-foreground: #FFFFFF;
-    --brand-border: #87ABC9;
+    --brand-border: #ABC2D5;
 
     --success: #047857;
     --success-foreground: #FFFFFF;

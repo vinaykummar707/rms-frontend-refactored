@@ -407,12 +407,25 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--card-foreground", "--card"],
     ["--popover-foreground", "--popover"],
     ["--primary-foreground", "--primary"],
+    ["--brand-emphasis-foreground", "--brand-emphasis"],
     ["--secondary-foreground", "--secondary"],
+    ["--accent-foreground", "--accent"],
     ["--muted-foreground", "--muted"],
+    ["--muted-foreground", "--background"],
+    ["--muted-foreground", "--card"],
+    ["--muted-foreground", "--popover"],
+    ["--muted-foreground", "--surface-sunken"],
+    ["--muted-foreground", "--surface-tinted"],
+    ["--muted-foreground", "--surface-selected"],
     ["--destructive-foreground", "--destructive"],
     ["--brand-subtle-foreground", "--brand-subtle"],
+    ["--brand-subtle-foreground", "--card"],
+    ["--brand-subtle-foreground", "--background"],
+    ["--brand-subtle-foreground", "--surface-tinted"],
     ["--sidebar-foreground", "--sidebar"],
     ["--sidebar-primary-foreground", "--sidebar-primary"],
+    ["--sidebar-accent-foreground", "--sidebar-accent"],
+    ["--surface-selected-foreground", "--surface-selected"],
     ["--success-foreground", "--success"],
     ["--warning-foreground", "--warning"],
     ["--info-foreground", "--info"],
@@ -422,7 +435,12 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--destructive-subtle-foreground", "--destructive-subtle"],
   ];
 
-  it("defines the complete token contract and passes WCAG AA text contrast across all 28 CSS files", () => {
+  const CONTROL_SURFACES = [
+    "--background", "--card", "--popover", "--muted", "--surface-sunken",
+    "--surface-tinted", "--surface-hover",
+  ];
+
+  it("defines the complete token contract and passes shared text and control contrast across all 28 themes", () => {
     const themesDir = path.resolve(import.meta.dirname, "../../../styles/themes");
     const contrastFailures: string[] = [];
 
@@ -446,6 +464,27 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
             `${def.id}: ${fgToken} (${fg}) on ${bgToken} (${bg}) contrast ${ratio.toFixed(2)} < 4.5`
           );
         }
+      }
+
+      for (const indicator of ["--input", "--ring"]) {
+        const color = tokens.get(indicator) ?? "";
+        expect(color, `${def.id} ${indicator} must be hex`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+        for (const surface of CONTROL_SURFACES) {
+          const ratio = contrastRatio(color, tokens.get(surface) ?? "");
+          if (!(ratio >= 3)) {
+            contrastFailures.push(`${def.id}: ${indicator} on ${surface} contrast ${ratio.toFixed(2)} < 3`);
+          }
+        }
+      }
+
+      expect(def.preview.background).toBe(tokens.get("--background"));
+      expect(def.preview.border).toBe(tokens.get("--border"));
+      expect(def.preview.accent).toBe(tokens.get("--accent"));
+
+      if (def.mode === "light") {
+        const canvas = def.preview.background;
+        const channels = [1, 3, 5].map((start) => parseInt(canvas.slice(start, start + 2), 16));
+        expect(Math.max(...channels) - Math.min(...channels), `${def.id} canvas tint`).toBeLessThanOrEqual(12);
       }
     }
 

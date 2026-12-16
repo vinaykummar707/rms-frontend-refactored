@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker } from "@/components/maps/MapOverlays";
+import { GeoBounds } from "@/features/routes/utils/geoMath";
+import { fitMapBounds, flyToPoint } from "@/lib/maps/cameraUtils";
 import { BusMapMarker } from "@/components/common/BusMapMarker";
 import { getMapSeriesPalette } from "@/lib/theme/mapColors";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +85,8 @@ export function BusLiveTelemetryMap({
   onFleetScopeChange,
   canToggleScope = false,
 }: BusLiveTelemetryMapProps) {
-  const mapRef = useRef<MapRef | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const lastFitSignatureRef = useRef<string>("");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [selectedBusId, setSelectedBusId] = useState<string | null>(null);
@@ -173,36 +176,19 @@ export function BusLiveTelemetryMap({
   }, [mappedBuses, selectedBusId]);
 
   const fitFleetBounds = useCallback(() => {
-    if (!mapRef.current || mappedBuses.length === 0) return;
+    const map = mapRef.current;
+    if (!map || mappedBuses.length === 0) return;
     if (mappedBuses.length === 1) {
       const only = mappedBuses[0];
-      mapRef.current.flyTo({
-        center: [only.displayLng, only.displayLat],
-        zoom: 14,
-        duration: 600,
-      });
+      flyToPoint(map, { lat: only.displayLat, lng: only.displayLng }, 14, 600);
       return;
     }
 
-    let minLng = Infinity;
-    let maxLng = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-
+    const bounds = new GeoBounds();
     for (const item of mappedBuses) {
-      if (item.displayLng < minLng) minLng = item.displayLng;
-      if (item.displayLng > maxLng) maxLng = item.displayLng;
-      if (item.displayLat < minLat) minLat = item.displayLat;
-      if (item.displayLat > maxLat) maxLat = item.displayLat;
+      bounds.extend([item.displayLng, item.displayLat]);
     }
-
-    mapRef.current.fitBounds(
-      [
-        [minLng, minLat],
-        [maxLng, maxLat],
-      ],
-      { padding: 72, maxZoom: 15, duration: 600 }
-    );
+    fitMapBounds(map, bounds.toLiteral(), { padding: 72, maxZoom: 15 });
   }, [mappedBuses]);
 
   const mappedSignature = useMemo(
@@ -215,30 +201,31 @@ export function BusLiveTelemetryMap({
       lastFitSignatureRef.current = "";
       return;
     }
+    if (!mapReady) return;
     if (lastFitSignatureRef.current === mappedSignature) return;
     const timer = window.setTimeout(() => {
       fitFleetBounds();
       lastFitSignatureRef.current = mappedSignature;
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [fitFleetBounds, mappedBuses.length, mappedSignature]);
+  }, [fitFleetBounds, mapReady, mappedBuses.length, mappedSignature]);
 
-  const initialViewState = useMemo(() => {
+  const initialView = useMemo(() => {
     const first = mappedBuses[0];
     return {
-      longitude: first?.displayLng ?? 77.5946,
-      latitude: first?.displayLat ?? 12.9716,
+      center: {
+        lat: first?.displayLat ?? 12.9716,
+        lng: first?.displayLng ?? 77.5946,
+      },
       zoom: first ? 12 : 5,
     };
   }, [mappedBuses]);
 
   const focusBusOnMap = (entry: (typeof mappedBuses)[number]) => {
     setSelectedBusId(entry.bus.id);
-    mapRef.current?.flyTo({
-      center: [entry.displayLng, entry.displayLat],
-      zoom: 14.5,
-      duration: 600,
-    });
+    if (mapRef.current) {
+      flyToPoint(mapRef.current, { lat: entry.displayLat, lng: entry.displayLng }, 14.5, 600);
+    }
   };
 
   if (!isLoading && enrichedBuses.every((b) => !b.hasCoords)) {
@@ -346,27 +333,23 @@ export function BusLiveTelemetryMap({
       {/* Live Map + Fleet Roster Split */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div className="relative h-[540px] w-full overflow-hidden rounded-xl border border-border bg-card shadow-surface lg:col-span-8">
-          <OpenFreeMap
-            ref={mapRef}
-            initialViewState={initialViewState}
-            style={{ width: "100%", height: "100%" }}
+          <GoogleMapView
+            mapRef={mapRef}
+            defaultCenter={initialView.center}
+            defaultZoom={initialView.zoom}
+            onMapReady={() => setMapReady(true)}
           >
-            <NavigationControl position="top-right" />
-
             {mappedBuses.map((entry) => {
               const { bus, latest, status, displayLat, displayLng, markerColor } = entry;
               const isSelected = selectedEntry?.bus.id === bus.id;
 
               return (
-                <Marker
+                <MapMarker
                   key={bus.id}
-                  longitude={displayLng}
-                  latitude={displayLat}
+                  position={{ lat: displayLat, lng: displayLng }}
                   anchor="center"
-                  onClick={(e) => {
-                    e.originalEvent.stopPropagation();
-                    setSelectedBusId(bus.id);
-                  }}
+                  zIndex={isSelected ? 20 : 10}
+                  clickable
                 >
                   <BusMapMarker
                     label={bus.registration_number}
@@ -379,10 +362,10 @@ export function BusLiveTelemetryMap({
                     ariaLabel={`Select bus ${bus.registration_number}`}
                     onClick={() => setSelectedBusId(bus.id)}
                   />
-                </Marker>
+                </MapMarker>
               );
             })}
-          </OpenFreeMap>
+          </GoogleMapView>
 
           {/* Selected Bus Overlay Card */}
           {selectedEntry && selectedEntry.latest && (

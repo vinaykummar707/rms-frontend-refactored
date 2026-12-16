@@ -1,5 +1,5 @@
-import { LngLat } from "maplibre-gl";
 import type { RoadRoute, RouteManeuverStep } from "../services/roadRoutingService";
+import { GeoPoint } from "./geoMath";
 import { measureJourneyLeg } from "./journeyGeometry";
 import type { JourneyStop } from "./journeyStops";
 
@@ -39,7 +39,7 @@ export interface NavigationVoiceCue {
 }
 
 export interface NavigationSnapshot {
-  busPosition: LngLat;
+  busPosition: GeoPoint;
   bearing: number;
   currentLegIndex: number;
   nextStopName: string;
@@ -65,8 +65,8 @@ const EXECUTE_THRESHOLD_METERS = 35;
 const toRadians = (deg: number) => (deg * Math.PI) / 180;
 const toDegrees = (rad: number) => (rad * 180) / Math.PI;
 
-/** Computes forward azimuth in degrees [0, 360) matching MapLibre bearing. */
-export function computeBearingDegrees(from: LngLat, to: LngLat): number {
+/** Computes forward azimuth in degrees [0, 360) matching map heading. */
+export function computeBearingDegrees(from: GeoPoint, to: GeoPoint): number {
   if (from.lng === to.lng && from.lat === to.lat) return 0;
   const lat1 = toRadians(from.lat);
   const lat2 = toRadians(to.lat);
@@ -156,7 +156,7 @@ function computeLineVertexMeters(lines: RoadRoute["lines"]): {
       const coord = part[i]!;
       if (flattened.length > 0 && i > 0) {
         const prev = flattened[flattened.length - 1]!;
-        totalMeters += new LngLat(prev[0], prev[1]).distanceTo(new LngLat(coord[0], coord[1]));
+        totalMeters += new GeoPoint(prev[0], prev[1]).distanceTo(new GeoPoint(coord[0], coord[1]));
       }
       flattened.push(coord);
       vertexMeters.push(totalMeters);
@@ -170,8 +170,8 @@ function bearingAtVertex(coords: [number, number][], index: number): number {
   if (coords.length < 2) return 0;
   const start = Math.min(Math.max(0, index), coords.length - 2);
   for (let i = start; i < coords.length - 1; i++) {
-    const from = new LngLat(coords[i]![0], coords[i]![1]);
-    const to = new LngLat(coords[i + 1]![0], coords[i + 1]![1]);
+    const from = new GeoPoint(coords[i]![0], coords[i]![1]);
+    const to = new GeoPoint(coords[i + 1]![0], coords[i + 1]![1]);
     if (from.distanceTo(to) > 0.5) return computeBearingDegrees(from, to);
   }
   return 0;
@@ -248,8 +248,8 @@ export function buildLegNavigationSteps(params: {
   let anchorIndex = 0;
 
   for (let i = 0; i < flattened.length - 1; i++) {
-    const from = new LngLat(flattened[i]![0], flattened[i]![1]);
-    const to = new LngLat(flattened[i + 1]![0], flattened[i + 1]![1]);
+    const from = new GeoPoint(flattened[i]![0], flattened[i]![1]);
+    const to = new GeoPoint(flattened[i + 1]![0], flattened[i + 1]![1]);
     const segDist = from.distanceTo(to);
     if (segDist < 1) continue;
     const segBearing = computeBearingDegrees(from, to);
@@ -321,7 +321,7 @@ export function sampleJourneyLegWithSplit(
   lines: RoadRoute["lines"],
   progress: number,
 ): {
-  position: LngLat;
+  position: GeoPoint;
   bearing: number;
   traveledMeters: number;
   totalMeters: number;
@@ -337,7 +337,7 @@ export function sampleJourneyLegWithSplit(
   const traveledCoordinates: [number, number][][] = [];
   const remainingCoordinates: [number, number][][] = [];
 
-  let matchedPosition: LngLat | null = null;
+  let matchedPosition: GeoPoint | null = null;
   let matchedBearing = 0;
   let cursorMeters = 0;
   let splitReached = false;
@@ -350,8 +350,8 @@ export function sampleJourneyLegWithSplit(
     for (let i = 0; i < part.length - 1; i++) {
       const a = part[i]!;
       const b = part[i + 1]!;
-      const from = new LngLat(a[0], a[1]);
-      const to = new LngLat(b[0], b[1]);
+      const from = new GeoPoint(a[0], a[1]);
+      const to = new GeoPoint(b[0], b[1]);
       const segLen = from.distanceTo(to);
 
       if (splitReached) {
@@ -373,7 +373,7 @@ export function sampleJourneyLegWithSplit(
       const splitLng = a[0] + (b[0] - a[0]) * fraction;
       const splitLat = a[1] + (b[1] - a[1]) * fraction;
       const splitCoord: [number, number] = [splitLng, splitLat];
-      matchedPosition = new LngLat(splitLng, splitLat);
+      matchedPosition = new GeoPoint(splitLng, splitLat);
       matchedBearing = computeBearingDegrees(from, to);
 
       if (partTraveled.length === 0) partTraveled.push(a);

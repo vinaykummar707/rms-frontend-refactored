@@ -5,13 +5,13 @@ import {
   isValidCoordinates,
   parseCoordinatePair,
 } from "../utils/coordinates";
-import { searchAddresses } from "../services/addressSearchService";
+import { resolveAddress, searchAddresses } from "../services/addressSearchService";
 import { getCurrentLocation } from "../utils/geolocation";
 
-const originalKey = env.VITE_GEOAPIFY_API_KEY;
+const originalKey = env.VITE_GOOGLE_MAPS_API_KEY;
 
 afterEach(() => {
-  env.VITE_GEOAPIFY_API_KEY = originalKey;
+  env.VITE_GOOGLE_MAPS_API_KEY = originalKey;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -49,45 +49,63 @@ describe("Stop coordinate validation & parsing", () => {
   });
 });
 
-describe("Geoapify address search service", () => {
+describe("Google Places address search service", () => {
   it("returns empty array for queries shorter than 3 characters without calling fetch", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await searchAddresses("ba")).toEqual([]);
+    expect(await searchAddresses("ba", "session")).toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("throws descriptive error when Geoapify API key is missing", async () => {
-    env.VITE_GEOAPIFY_API_KEY = "";
-    await expect(searchAddresses("Majestic Bengaluru")).rejects.toThrow(
+  it("throws descriptive error when the Google Maps API key is missing", async () => {
+    env.VITE_GOOGLE_MAPS_API_KEY = "";
+    await expect(searchAddresses("Majestic Bengaluru", "session")).rejects.toThrow(
       "Address search is not configured."
     );
   });
 
-  it("filters by country, passes the cancellation signal and rejects out-of-range coordinates", async () => {
-    env.VITE_GEOAPIFY_API_KEY = "test-key";
+  it("restricts by country, sends the session token and signal, and de-duplicates suggestions", async () => {
+    env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
     const signal = new AbortController().signal;
-    const feature = { properties: { place_id: "a", formatted: "Stop A", lat: 0, lon: 0 } };
-    const invalid = { properties: { ...feature.properties, place_id: "b", lat: 91 } };
+    const prediction = { placePrediction: { placeId: "a", text: { text: "Stop A" } } };
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json({ features: [feature, feature, invalid] })
+      Response.json({ suggestions: [prediction, prediction, { queryPrediction: {} }] })
     );
-    await expect(searchAddresses(" Stop ", signal)).resolves.toEqual([
-      { id: "a", label: "Stop A", coordinates: { latitude: 0, longitude: 0 } },
+    await expect(searchAddresses(" Stop ", "session-1", signal)).resolves.toEqual([
+      { id: "a", label: "Stop A" },
     ]);
-    const [url, options] = fetch.mock.calls[0]!;
-    const params = new URL(String(url)).searchParams;
-    expect(params.get("filter")).toBe(`countrycode:${env.VITE_MAP_COUNTRY_CODE}`);
-    expect(params.get("text")).toBe("Stop");
+    const [, options] = fetch.mock.calls[0]!;
+    const body = JSON.parse(String(options?.body));
+    expect(body).toEqual({
+      input: "Stop",
+      includedRegionCodes: [env.VITE_MAP_COUNTRY_CODE],
+      sessionToken: "session-1",
+    });
     expect(options?.signal).toBe(signal);
   });
 
+  it("resolves a suggestion to validated coordinates within the same session", async () => {
+    env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
+    const fetch = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ location: { latitude: 0, longitude: 0 } }))
+      .mockResolvedValueOnce(Response.json({ location: { latitude: 91, longitude: 0 } }));
+    await expect(resolveAddress({ id: "a/b", label: "Stop A" }, "session-1")).resolves.toEqual({
+      id: "a/b",
+      label: "Stop A",
+      coordinates: { latitude: 0, longitude: 0 },
+    });
+    expect(String(fetch.mock.calls[0]![0])).toBe(
+      "https://places.googleapis.com/v1/places/a%2Fb?sessionToken=session-1"
+    );
+    await expect(resolveAddress({ id: "c", label: "Stop C" }, "session-1")).rejects.toThrow(/no usable location/);
+  });
+
   it("reports quota exhaustion and malformed responses", async () => {
-    env.VITE_GEOAPIFY_API_KEY = "test-key";
+    env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(null, { status: 429 }))
-      .mockResolvedValueOnce(Response.json({ features: [{ properties: {} }] }));
-    await expect(searchAddresses("Stop")).rejects.toThrow(/search limit reached/i);
-    await expect(searchAddresses("Stop")).rejects.toThrow(/unexpected response/i);
+      .mockResolvedValueOnce(Response.json({ suggestions: [{ placePrediction: {} }] }));
+    await expect(searchAddresses("Stop", "session")).rejects.toThrow(/search limit reached/i);
+    await expect(searchAddresses("Stop", "session")).rejects.toThrow(/unexpected response/i);
   });
 });
 

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LngLat } from "maplibre-gl";
-import { Layer, Marker, NavigationControl, Source, type MapRef } from "react-map-gl/maplibre";
 import { CircleAlert, LocateFixed, Maximize2, Move, Navigation, Pencil } from "lucide-react";
-import { OpenFreeMap } from "@/components/common/OpenFreeMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
+import { animateCamera, fitMapBounds } from "@/lib/maps/cameraUtils";
+import { googleMapsConfigured } from "@/lib/maps/googleMapsConfig";
+import { resolveCssColorForMap } from "@/lib/theme/mapColors";
 import { BusMapMarker } from "@/components/common/BusMapMarker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +14,7 @@ import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingSer
 import { isValidCoordinates, type Coordinates } from "@/features/stops/utils/coordinates";
 import { cn } from "cn";
 import { buildJourneyGeometry, getLegGuidePosition, measureJourneyLeg, positionAlongJourneyLeg } from "../utils/journeyGeometry";
+import { GeoPoint } from "../utils/geoMath";
 import { getJourneyLegKeys, type JourneyPathEdits } from "../utils/journeyPathEdits";
 import { computeNavigationSnapshot, smoothBearingDegrees } from "../utils/turnByTurnNavigation";
 import type { JourneyAnnouncementMarkerGroup } from "../utils/announcementMapMarkers";
@@ -58,38 +61,44 @@ export interface JourneyRouteMapProps {
 }
 
 const NO_PATH_EDITS: JourneyPathEdits = {};
-const ROUTE_LAYER_ID = "journey-road-legs";
-const ROUTE_LAYERS = [ROUTE_LAYER_ID];
 const distanceFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const formatDistance = (meters: number) => `${distanceFormat.format(meters / 1000)} km`;
 
+const wrapLongitude = (lng: number) => ((((lng + 180) % 360) + 360) % 360) - 180;
+
+let cachedRouteColor: string | null = null;
+
 function subscribeToTheme(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
+  cachedRouteColor = null;
+  const observer = new MutationObserver(() => {
+    cachedRouteColor = null;
+    onChange();
+  });
   observer.observe(document.documentElement, { attributeFilter: ["data-theme", "class"] });
   return () => observer.disconnect();
 }
 
-const getRouteColor = () => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+// Google rejects raw CSS variables, so the primary token is resolved to a concrete color once per theme change.
+const getRouteColor = () => (cachedRouteColor ??= resolveCssColorForMap("--primary"));
 
 function RouteGuideMarker({ position, label, onDrop }: {
-  position: LngLat;
+  position: GeoPoint;
   label: string;
-  onDrop: (position: LngLat) => void;
+  onDrop: (position: GeoPoint) => void;
 }) {
-  const [dragPosition, setDragPosition] = useState<LngLat | null>(null);
+  const [dragPosition, setDragPosition] = useState<GeoPoint | null>(null);
   const current = dragPosition ?? position;
   return (
-    <Marker
-      longitude={current.lng}
-      latitude={current.lat}
+    <MapMarker
+      position={current.toLiteral()}
       draggable
-      style={{ zIndex: 1 }}
-      onDrag={(event) => setDragPosition(event.lngLat)}
-      onDragEnd={(event) => {
+      clickable
+      zIndex={1}
+      onDrag={({ lat, lng }) => setDragPosition(new GeoPoint(lng, lat))}
+      onDragEnd={({ lat, lng }) => {
         setDragPosition(null);
-        onDrop(event.lngLat);
+        onDrop(new GeoPoint(lng, lat));
       }}
-      onClick={(event) => event.originalEvent.stopPropagation()}
     >
       <div
         role="img"
@@ -99,7 +108,7 @@ function RouteGuideMarker({ position, label, onDrop }: {
       >
         <Move aria-hidden="true" className="size-4" />
       </div>
-    </Marker>
+    </MapMarker>
   );
 }
 
@@ -120,7 +129,8 @@ export function JourneyRouteMap({
   bottomLeftOverlay,
   liveBus,
 }: JourneyRouteMapProps) {
-  const mapRef = useRef<MapRef>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const headingListenerRef = useRef<google.maps.MapsEventListener | null>(null);
   const smoothedBearingRef = useRef<number | null>(null);
   const justEnteredNavRef = useRef(false);
   const lastCamTickRef = useRef<number | null>(null);
@@ -131,15 +141,15 @@ export function JourneyRouteMap({
   const lastZoomRequestRef = useRef(navigationControls?.zoomRequest);
   const spokenKeysRef = useRef<Set<string>>(new Set());
   const activeVoiceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [tileError, setTileError] = useState(false);
-  const [focusedStop, setFocusedStop] = useState<LngLat | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(googleMapsConfigured ? "loading" : "ready");
+  const [mapHeading, setMapHeading] = useState(0);
+  const [focusedStop, setFocusedStop] = useState<GeoPoint | null>(null);
   const [editing, setEditing] = useState(false);
   const [localFollowBus, setLocalFollowBus] = useState(true);
   const [localNavMode, setLocalNavMode] = useState(() => Boolean(liveBus));
   const [localIs3D, setLocalIs3D] = useState(true);
   const [localVoiceEnabled, setLocalVoiceEnabled] = useState(false);
-  const [selectedLeg, setSelectedLeg] = useState<{ key: string; anchor?: LngLat } | null>(null);
+  const [selectedLeg, setSelectedLeg] = useState<{ key: string; anchor?: GeoPoint } | null>(null);
   const [selectedAnnouncementKey, setSelectedAnnouncementKey] = useState<string | null>(null);
 
   const navMode = navigationControls ? navigationControls.navEnabled : localNavMode;
@@ -230,28 +240,6 @@ export function JourneyRouteMap({
     [activeNavState, hasNavigableRoute, legLines, legSeconds, legSteps, legs, navMode, stops],
   );
 
-  const traveledGeoJson = useMemo(() => ({
-    type: "FeatureCollection" as const,
-    features: navSnapshot?.traveledCoordinates.length
-      ? [{
-        type: "Feature" as const,
-        properties: {},
-        geometry: { type: "MultiLineString" as const, coordinates: navSnapshot.traveledCoordinates },
-      }]
-      : [],
-  }), [navSnapshot]);
-
-  const remainingGeoJson = useMemo(() => ({
-    type: "FeatureCollection" as const,
-    features: navSnapshot?.remainingCoordinates.length
-      ? [{
-        type: "Feature" as const,
-        properties: {},
-        geometry: { type: "MultiLineString" as const, coordinates: navSnapshot.remainingCoordinates },
-      }]
-      : [],
-  }), [navSnapshot]);
-
   const busStopIndex = activeNavState?.currentStopIndex ?? -1;
   const busProgress = activeNavState?.segmentProgress ?? 0;
   const busLeg = legLines[busStopIndex + 1];
@@ -272,24 +260,27 @@ export function JourneyRouteMap({
   const activeGuide = guidePoints.get(activeIndex);
   const activeLabel = activeKey ? `${stops[activeIndex - 1].name} to ${stops[activeIndex].name}` : "";
 
-  function legPosition(index: number): LngLat {
+  function legPosition(index: number): GeoPoint {
     const guide = guidePoints.get(index);
     return guide
-      ? new LngLat(guide.longitude, guide.latitude)
+      ? new GeoPoint(guide.longitude, guide.latitude)
       : getLegGuidePosition(legLines[index], points[index - 1]!, points[index]!);
   }
 
-  function selectLeg(index: number, anchor?: LngLat) {
+  function selectLeg(index: number, anchor?: GeoPoint) {
     const key = legKeys[index];
     if (!key) return;
     setSelectedLeg({ key, anchor });
-    if (!anchor) mapRef.current?.easeTo({ center: legPosition(index), duration: 250 });
+    const map = mapRef.current;
+    if (!anchor && map) animateCamera(map, { center: legPosition(index).toLiteral() }, 250);
   }
 
-  function updatePathPoint(point: LngLat) {
+  function updatePathPoint(point: GeoPoint) {
     if (!activeKey || !onPathEdit) return;
-    const { lat, lng } = point.wrap();
-    const coordinates = { latitude: Number(lat.toFixed(7)), longitude: Number(lng.toFixed(7)) };
+    const coordinates = {
+      latitude: Number(point.lat.toFixed(7)),
+      longitude: Number(wrapLongitude(point.lng).toFixed(7)),
+    };
     if (isValidCoordinates(coordinates)) onPathEdit(activeKey, coordinates);
   }
 
@@ -299,17 +290,23 @@ export function JourneyRouteMap({
     return () => window.clearTimeout(timer);
   }, [status]);
 
-  const fitRoute = useCallback((animate = false) => {
-    if (!bounds.isEmpty()) {
-      mapRef.current?.fitBounds(bounds, {
-        padding: 42,
-        maxZoom: 16,
-        bearing: 0,
-        pitch: 0,
-        duration: animate ? 400 : 0,
-      });
-    }
+  const fitRoute = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || bounds.isEmpty()) return;
+    // Google fits bounds against the current heading, so the camera is squared up first.
+    if (map.getHeading() || map.getTilt()) animateCamera(map, { heading: 0, tilt: 0 }, 0);
+    fitMapBounds(map, bounds.toLiteral(), { padding: 42, maxZoom: 16 });
   }, [bounds]);
+
+  const handleMapReady = useCallback((map: google.maps.Map) => {
+    headingListenerRef.current?.remove();
+    headingListenerRef.current = map.addListener("heading_changed", () => {
+      setMapHeading(Math.round((map.getHeading() ?? 0) * 10) / 10);
+    });
+    setStatus("ready");
+  }, []);
+
+  useEffect(() => () => headingListenerRef.current?.remove(), []);
 
   function enterNavigationMode() {
     setEditing(false);
@@ -326,12 +323,11 @@ export function JourneyRouteMap({
     smoothedBearingRef.current = null;
     justEnteredNavRef.current = false;
     if (!liveBus) previewSim.pause();
-    fitRoute(true);
+    fitRoute();
   }
 
   useEffect(() => {
     if (status !== "ready") return;
-    mapRef.current?.resize();
     if (!editing && !navMode) fitRoute();
   }, [editing, expanded, fitRoute, navMode, status]);
 
@@ -339,7 +335,7 @@ export function JourneyRouteMap({
     const key = navigationControls?.fitRequestKey ?? 0;
     if (status !== "ready" || key === lastFitKeyRef.current) return;
     lastFitKeyRef.current = key;
-    fitRoute(true);
+    fitRoute();
   }, [fitRoute, navigationControls?.fitRequestKey, status]);
 
   const zoomRequest = navigationControls?.zoomRequest;
@@ -347,16 +343,15 @@ export function JourneyRouteMap({
     const map = mapRef.current;
     if (!map || status !== "ready" || !zoomRequest || lastZoomRequestRef.current === zoomRequest) return;
     lastZoomRequestRef.current = zoomRequest;
-    map.easeTo({ zoom: map.getZoom() + zoomRequest.delta, duration: 200 });
+    animateCamera(map, { zoom: (map.getZoom() ?? 15) + zoomRequest.delta }, 200);
   }, [status, zoomRequest]);
 
   useEffect(() => {
     if (prevIs3DRef.current === is3D) return;
     prevIs3DRef.current = is3D;
     if (!navigationControls || status !== "ready") return;
-    if (!navMode || !followBus) {
-      mapRef.current?.easeTo({ pitch: is3D ? 50 : 0, duration: 300 });
-    }
+    const map = mapRef.current;
+    if (map && (!navMode || !followBus)) animateCamera(map, { tilt: is3D ? 50 : 0 }, 300);
   }, [followBus, is3D, navMode, navigationControls, status]);
 
   const selectedAnnouncementGroup = showAnnouncementMarkers
@@ -421,7 +416,7 @@ export function JourneyRouteMap({
     if (prevNavEnabledRef.current && !navMode) {
       smoothedBearingRef.current = null;
       justEnteredNavRef.current = false;
-      fitRoute(true);
+      fitRoute();
     } else if (!prevNavEnabledRef.current && navMode) {
       smoothedBearingRef.current = null;
       justEnteredNavRef.current = true;
@@ -457,16 +452,16 @@ export function JourneyRouteMap({
       const enteredNow = justEnteredNavRef.current;
       justEnteredNavRef.current = false;
       const cameraTarget = {
-        center: navSnapshot.busPosition,
-        bearing: nextBearing,
-        pitch: is3D ? 55 : 0,
-        zoom: Math.max(16.8, map.getZoom()),
+        center: navSnapshot.busPosition.toLiteral(),
+        heading: nextBearing,
+        tilt: is3D ? 55 : 0,
+        zoom: Math.max(16.8, map.getZoom() ?? 16.8),
       };
       if (enteredNow) {
         entryEaseUntilRef.current = now + 550;
-        map.easeTo({ ...cameraTarget, duration: 550 });
+        animateCamera(map, cameraTarget, 550);
       } else if (now >= entryEaseUntilRef.current) {
-        map.jumpTo(cameraTarget);
+        animateCamera(map, cameraTarget, 0);
       }
       return;
     }
@@ -476,9 +471,9 @@ export function JourneyRouteMap({
       justEnteredNavRef.current = false;
       if (enteredNow) {
         entryEaseUntilRef.current = now + 300;
-        map.easeTo({ center: busPosition, bearing: 0, pitch: 0, duration: 300 });
+        animateCamera(map, { center: busPosition.toLiteral(), heading: 0, tilt: 0 }, 300);
       } else if (now >= entryEaseUntilRef.current) {
-        map.jumpTo({ center: busPosition, bearing: 0, pitch: 0 });
+        animateCamera(map, { center: busPosition.toLiteral(), heading: 0, tilt: 0 }, 0);
       }
     }
   }, [busPosition, busProgress, busStopIndex, followBus, is3D, navMode, navSnapshot, status]);
@@ -489,7 +484,7 @@ export function JourneyRouteMap({
     if (!map || !point) return;
     if (navMode) setFollowBus(false);
     setFocusedStop(point);
-    map.easeTo({ center: point, zoom: Math.max(15, map.getZoom()), duration: 400 });
+    animateCamera(map, { center: point.toLiteral(), zoom: Math.max(15, map.getZoom() ?? 15) }, 400);
   }
 
   const firstPoint = points.find((point) => point !== null);
@@ -529,90 +524,50 @@ export function JourneyRouteMap({
           ),
       )}
     >
-      <OpenFreeMap
-        ref={mapRef}
-        initialViewState={{ latitude: firstPoint.lat, longitude: firstPoint.lng, zoom: 15 }}
-        style={{ width: "100%", height: "100%" }}
-        dragRotate={navMode || (Boolean(navigationControls) && is3D)}
-        touchPitch={navMode || (Boolean(navigationControls) && is3D)}
-        cooperativeGestures={!navMode && !headless}
-        interactiveLayerIds={editing && routeColor && line.features.length > 0 ? ROUTE_LAYERS : undefined}
-        onDragStart={() => {
+      <GoogleMapView
+        mapRef={mapRef}
+        defaultCenter={firstPoint.toLiteral()}
+        defaultZoom={15}
+        zoomControl={!headless}
+        gestureHandling={navMode || headless ? "greedy" : "cooperative"}
+        onMapReady={handleMapReady}
+        onDragstart={() => {
           if (navMode) setFollowBus(false);
         }}
-        onClick={(event) => {
-          setSelectedAnnouncementKey(null);
-          if (!editing) return;
-          const index: unknown = event.features?.[0]?.properties.legIndex;
-          if (typeof index === "number") selectLeg(index, event.lngLat);
-        }}
-        onLoad={() => {
-          setTileError(false);
-          setStatus("ready");
-        }}
-        onError={() => {
-          if (status === "ready") setTileError(true);
-          else setStatus("failed");
-        }}
+        onClick={() => setSelectedAnnouncementKey(null)}
       >
-        {!headless && <NavigationControl position="top-right" showCompass={navMode} />}
-        {routeColor && line.features.length > 0 && (
-          <Source
-            type="geojson"
-            data={line}
-            attribution='<a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">© Geoapify</a>'
-          >
-            <Layer
-              id={ROUTE_LAYER_ID}
-              type="line"
-              layout={{ "line-cap": "round", "line-join": "round" }}
-              paint={{
-                "line-color": routeColor,
-                "line-opacity": navMode && navSnapshot ? 0.3 : 1,
-                "line-width": ["case", ["==", ["get", "legIndex"], activeIndex], 7, 4],
+        {routeColor && line.features.flatMap((feature) => {
+          const legIndex = feature.properties.legIndex;
+          const isActive = legIndex === activeIndex;
+          return feature.geometry.coordinates.map((positions, partIndex) => (
+            <MapPolyline
+              key={`${legIndex}-${partIndex}`}
+              positions={positions}
+              color={routeColor}
+              weight={isActive ? 7 : 4}
+              opacity={navMode && navSnapshot ? 0.3 : 1}
+              clickable={editing}
+              zIndex={isActive ? 2 : 1}
+              onClick={(event) => {
+                setSelectedAnnouncementKey(null);
+                if (!editing) return;
+                const latLng = event.latLng;
+                selectLeg(legIndex, latLng ? new GeoPoint(latLng.lng(), latLng.lat()) : undefined);
               }}
             />
-          </Source>
-        )}
-        {navMode && navSnapshot && routeColor && traveledGeoJson.features.length > 0 && (
-          <Source type="geojson" data={traveledGeoJson}>
-            <Layer
-              id="journey-nav-traveled"
-              type="line"
-              layout={{ "line-cap": "round", "line-join": "round" }}
-              paint={{
-                "line-color": routeColor,
-                "line-opacity": 0.35,
-                "line-width": 6,
-              }}
-            />
-          </Source>
-        )}
-        {navMode && navSnapshot && routeColor && remainingGeoJson.features.length > 0 && (
-          <Source type="geojson" data={remainingGeoJson}>
-            <Layer
-              id="journey-nav-remaining-casing"
-              type="line"
-              layout={{ "line-cap": "round", "line-join": "round" }}
-              paint={{
-                "line-color": routeColor,
-                "line-opacity": 0.25,
-                "line-width": 11,
-              }}
-            />
-            <Layer
-              id="journey-nav-remaining"
-              type="line"
-              layout={{ "line-cap": "round", "line-join": "round" }}
-              paint={{
-                "line-color": routeColor,
-                "line-width": 6.5,
-              }}
-            />
-          </Source>
-        )}
+          ));
+        })}
+        {navMode && navSnapshot && routeColor && navSnapshot.traveledCoordinates.map((positions, index) => (
+          <MapPolyline key={`traveled-${index}`} positions={positions} color={routeColor} weight={6} opacity={0.35} zIndex={3} />
+        ))}
+        {navMode && navSnapshot && routeColor && navSnapshot.remainingCoordinates.map((positions, index) => (
+          <MapPolyline key={`remaining-casing-${index}`} positions={positions} color={routeColor} weight={11} opacity={0.25} zIndex={4} />
+        ))}
+        {navMode && navSnapshot && routeColor && navSnapshot.remainingCoordinates.map((positions, index) => (
+          <MapPolyline key={`remaining-${index}`} positions={positions} color={routeColor} weight={6.5} zIndex={5} />
+        ))}
         {points.map((point, index) => point && (
-          <Marker key={index} latitude={point.lat} longitude={point.lng} style={{ zIndex: 2 }}>
+          <MapMarker key={index} position={point.toLiteral()} clickable zIndex={2}>
             <Button
               type="button"
               size="icon-xs"
@@ -626,34 +581,34 @@ export function JourneyRouteMap({
                 {stops[index].name}
               </span>
             </Button>
-          </Marker>
+          </MapMarker>
         ))}
         {showAnnouncementMarkers && announcementMarkers?.map((group) => {
           const isSelected = selectedAnnouncementGroup?.key === group.key;
           const isPlaying = group.items.some((item) => item.status === "playing");
           return (
-            <Marker
+            <MapMarker
               key={group.key}
-              longitude={group.lng}
-              latitude={group.lat}
-              anchor={group.atStopPin ? "top" : "center"}
-              offset={group.atStopPin ? [0, 14] : undefined}
-              style={{ zIndex: isSelected ? 20 : isPlaying ? 10 : 1 }}
+              position={{ lat: group.lat, lng: group.lng }}
+              clickable
+              zIndex={isSelected ? 20 : isPlaying ? 10 : 1}
             >
-              <AnnouncementMarkerButton
-                group={group}
-                selected={isSelected}
-                onSelect={() => setSelectedAnnouncementKey((prev) => (prev === group.key ? null : group.key))}
-              />
-            </Marker>
+              {/* Markers sitting on a stop pin hang 14px below it instead of covering it. */}
+              <div className={cn(group.atStopPin && "translate-y-[calc(50%+14px)]")}>
+                <AnnouncementMarkerButton
+                  group={group}
+                  selected={isSelected}
+                  onSelect={() => setSelectedAnnouncementKey((prev) => (prev === group.key ? null : group.key))}
+                />
+              </div>
+            </MapMarker>
           );
         })}
         {navMode && navSnapshot && navSnapshot.primaryManeuver.maneuverKind !== "depart" && (
-          <Marker
-            longitude={navSnapshot.primaryManeuver.coordinate[0]}
-            latitude={navSnapshot.primaryManeuver.coordinate[1]}
-            anchor="center"
-          >
+          <MapMarker position={{
+            lat: navSnapshot.primaryManeuver.coordinate[1],
+            lng: navSnapshot.primaryManeuver.coordinate[0],
+          }}>
             <div
               role="img"
               aria-label={navSnapshot.primaryManeuver.instructionText}
@@ -661,26 +616,22 @@ export function JourneyRouteMap({
             >
               <ManeuverIcon kind={navSnapshot.primaryManeuver.maneuverKind} className="size-3.5" />
             </div>
-          </Marker>
+          </MapMarker>
         )}
         {busPosition && (
-          <Marker
-            longitude={busPosition.lng}
-            latitude={busPosition.lat}
-            anchor="center"
-            rotation={navMode && navSnapshot ? navSnapshot.bearing : undefined}
-            rotationAlignment={navMode && navSnapshot ? "map" : "viewport"}
-            pitchAlignment={navMode && navSnapshot ? "map" : "viewport"}
-          >
-            <BusMapMarker
-              size="md"
-              bearing={navMode && navSnapshot ? 0 : null}
-              activePulse={Boolean(navMode && navSnapshot)}
-              ariaLabel={
-                navMode && navSnapshot ? "Simulated bus heading" : "Simulated bus location"
-              }
-            />
-          </Marker>
+          <MapMarker position={busPosition.toLiteral()}>
+            {/* Google markers cannot align to the map, so the bus counter-rotates against the camera heading. */}
+            <div style={{ transform: `rotate(${navMode && navSnapshot ? navSnapshot.bearing - mapHeading : 0}deg)` }}>
+              <BusMapMarker
+                size="md"
+                bearing={navMode && navSnapshot ? 0 : null}
+                activePulse={Boolean(navMode && navSnapshot)}
+                ariaLabel={
+                  navMode && navSnapshot ? "Simulated bus heading" : "Simulated bus location"
+                }
+              />
+            </div>
+          </MapMarker>
         )}
         {activeKey && (
           <RouteGuideMarker
@@ -690,7 +641,7 @@ export function JourneyRouteMap({
             onDrop={updatePathPoint}
           />
         )}
-      </OpenFreeMap>
+      </GoogleMapView>
       {navMode && navSnapshot && status === "ready" && (
         <NavigationHud
           snapshot={navSnapshot}
@@ -794,7 +745,8 @@ export function JourneyRouteMap({
                 onClick={() => {
                   if (!followBus) {
                     justEnteredNavRef.current = true;
-                    if (!navMode && busPosition) mapRef.current?.easeTo({ center: busPosition, duration: 180 });
+                    const map = mapRef.current;
+                    if (!navMode && busPosition && map) animateCamera(map, { center: busPosition.toLiteral() }, 180);
                   }
                   setFollowBus(!followBus);
                 }}
@@ -805,7 +757,7 @@ export function JourneyRouteMap({
             <Button type="button" size="sm" variant="secondary" disabled={status !== "ready"} onClick={() => {
               if (liveBus || navMode) setFollowBus(false);
               setFocusedStop(null);
-              fitRoute(true);
+              fitRoute();
             }}>
               <Maximize2 data-icon="inline-start" /> Fit route
             </Button>
@@ -821,7 +773,7 @@ export function JourneyRouteMap({
                 <span className="font-semibold">{activeLabel}</span>
                 <Button type="button" size="xs" variant="secondary" onClick={() => {
                   const center = mapRef.current?.getCenter();
-                  if (center) updatePathPoint(center);
+                  if (center) updatePathPoint(new GeoPoint(center.lng(), center.lat()));
                 }}>
                   <LocateFixed data-icon="inline-start" /> Use map center
                 </Button>
@@ -843,7 +795,7 @@ export function JourneyRouteMap({
         <p className="text-xs text-muted-foreground">
           {direction} · {mappedCount} of {stops.length} stops mapped.
           {!complete && " The full route requires coordinates for the source, destination, and every via stop."}
-          {sections.length > 0 && !roadRoutingConfigured && " Set a Geoapify API key to calculate driving distances."}
+          {sections.length > 0 && !roadRoutingConfigured && " Set a Google Maps API key to calculate driving distances."}
           {liveBus && !isRouting && !busPosition && " Simulated bus location is unavailable for the current leg."}
         </p>
         {error && (
@@ -855,7 +807,6 @@ export function JourneyRouteMap({
             </AlertDescription>
           </Alert>
         )}
-        {tileError && <p role="status" className="text-xs text-muted-foreground">Some map tiles could not load.</p>}
       </div>
 
       {!liveBus && <div className={cn("min-w-0 flex flex-col gap-2", expanded && "min-h-0")}>

@@ -144,7 +144,7 @@ export function InternalStopsTimeline({
                         <Button
                           type="button"
                           size="xs"
-                          variant={isPlayingThisStop ? "default" : "outline"}
+                          variant={isPlayingThisStop ? "primary" : "neutral"}
                           aria-label={
                             isPlayingThisStop
                               ? `Stop audio for ${stop.stopName}`
@@ -200,7 +200,7 @@ export function InternalStopsTimeline({
                             key={`${stop.stopId}_${langRec.language}`}
                             type="button"
                             size="xs"
-                            variant={isActiveLang ? "default" : "outline"}
+                            variant={isActiveLang ? "primary" : "neutral"}
                             onClick={() => onPreviewStopLanguage(stop, langRec.language)}
                             aria-label={
                               isPlayingThisLang

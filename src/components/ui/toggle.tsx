@@ -2,21 +2,24 @@ import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+const secondaryToggleClasses =
+  "border border-border/60 bg-secondary text-secondary-foreground shadow-2xs hover:bg-accent hover:text-accent-foreground hover:border-brand-border/60 data-[pressed]:bg-primary data-[pressed]:border-primary data-[pressed]:text-primary-foreground data-[pressed]:font-semibold data-[pressed]:shadow-xs data-[state=on]:bg-primary data-[state=on]:border-primary data-[state=on]:text-primary-foreground aria-pressed:bg-primary aria-pressed:border-primary aria-pressed:text-primary-foreground aria-pressed:font-semibold"
+
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:bg-hover-surface hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "bg-transparent data-[pressed]:bg-primary data-[pressed]:text-primary-foreground data-[pressed]:font-semibold data-[pressed]:shadow-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:font-semibold",
-        outline:
-          "border border-input bg-card shadow-2xs hover:bg-hover-surface hover:border-brand-border/70 data-[pressed]:bg-primary data-[pressed]:border-primary data-[pressed]:text-primary-foreground data-[pressed]:font-semibold data-[pressed]:shadow-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:font-semibold",
+        default: secondaryToggleClasses,
+        secondary: secondaryToggleClasses,
+        neutral: secondaryToggleClasses,
+        outline: secondaryToggleClasses,
       },
       size: {
         default:
-          "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+          "h-(--control-height-md) min-w-(--control-height-md) px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        sm: "h-(--control-height-sm) min-w-(--control-height-sm) rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-(--control-height-lg) min-w-(--control-height-lg) px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },
     defaultVariants: {

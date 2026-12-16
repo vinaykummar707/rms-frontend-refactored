@@ -93,12 +93,11 @@ export function GlobalOrgSelector() {
       <DropdownMenuTrigger
         render={
           <Button
-            variant="outline"
-            size="sm"
+            variant="neutral"
             className={
               selectedOrganization
-                ? "h-8 gap-2 px-2.5 max-w-[170px] sm:max-w-[240px] justify-between border-brand-border bg-brand-subtle/50 text-foreground hover:bg-brand-subtle"
-                : "h-8 gap-2 px-2.5 max-w-[170px] sm:max-w-[240px] justify-between"
+                ? "gap-2 px-2.5 max-w-[170px] sm:max-w-[240px] justify-between border-brand-border bg-brand-subtle/50 text-foreground hover:bg-brand-subtle"
+                : "gap-2 px-2.5 max-w-[170px] sm:max-w-[240px] justify-between"
             }
           />
         }
@@ -133,7 +132,6 @@ export function GlobalOrgSelector() {
             onChange={setSearchTerm}
             onKeyDown={(e) => e.stopPropagation()}
             placeholder="Filter organizations..."
-            containerClassName="h-8"
             className="text-xs"
             autoFocus={false}
           />

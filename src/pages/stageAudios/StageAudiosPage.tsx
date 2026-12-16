@@ -187,7 +187,7 @@ export function StageAudiosPage() {
           <>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleExportAudios}
               disabled={isExporting || isLoading || stageAudios.length === 0}
@@ -212,7 +212,7 @@ export function StageAudiosPage() {
 
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={() => refetch()}
               disabled={isLoading}

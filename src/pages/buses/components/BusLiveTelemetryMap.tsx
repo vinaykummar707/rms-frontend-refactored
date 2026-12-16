@@ -237,7 +237,7 @@ export function BusLiveTelemetryMap({
               <Button
                 type="button"
                 size="xs"
-                variant={fleetScope === "depot" ? "default" : "outline"}
+                variant={fleetScope === "depot" ? "primary" : "neutral"}
                 onClick={() => onFleetScopeChange("depot")}
               >
                 <Warehouse className="size-3.5" data-icon="inline-start" />
@@ -246,7 +246,7 @@ export function BusLiveTelemetryMap({
               <Button
                 type="button"
                 size="xs"
-                variant={fleetScope === "org" ? "default" : "outline"}
+                variant={fleetScope === "org" ? "primary" : "neutral"}
                 onClick={() => onFleetScopeChange("org")}
               >
                 <Building2 className="size-3.5" data-icon="inline-start" />
@@ -282,7 +282,7 @@ export function BusLiveTelemetryMap({
               key={pill.key}
               type="button"
               size="xs"
-              variant={filter === pill.key ? "default" : "outline"}
+              variant={filter === pill.key ? "primary" : "neutral"}
               onClick={() => setFilter(pill.key)}
             >
               <span>{pill.label}</span>
@@ -299,7 +299,7 @@ export function BusLiveTelemetryMap({
               <Button
                 type="button"
                 size="xs"
-                variant={fleetScope === "depot" ? "default" : "outline"}
+                variant={fleetScope === "depot" ? "primary" : "neutral"}
                 onClick={() => onFleetScopeChange("depot")}
               >
                 <Warehouse className="size-3.5" data-icon="inline-start" />
@@ -308,7 +308,7 @@ export function BusLiveTelemetryMap({
               <Button
                 type="button"
                 size="xs"
-                variant={fleetScope === "org" ? "default" : "outline"}
+                variant={fleetScope === "org" ? "primary" : "neutral"}
                 onClick={() => onFleetScopeChange("org")}
               >
                 <Building2 className="size-3.5" data-icon="inline-start" />
@@ -320,7 +320,7 @@ export function BusLiveTelemetryMap({
           <Button
             type="button"
             size="xs"
-            variant="outline"
+            variant="neutral"
             onClick={fitFleetBounds}
             disabled={mappedBuses.length === 0}
           >
@@ -544,7 +544,7 @@ export function BusLiveTelemetryMap({
                       <Button
                         type="button"
                         size="icon-xs"
-                        variant="soft"
+                        variant="secondary"
                         onClick={() => onOpenTelemetry(item.bus)}
                         aria-label={`Open telemetry page for ${item.bus.registration_number}`}
                       >

@@ -245,7 +245,7 @@ export function StopAudioStudio({
             <Button
               type="button"
               size="sm"
-              variant={playingAudioUrl === existingAudio.url ? "default" : "outline"}
+              variant={playingAudioUrl === existingAudio.url ? "primary" : "neutral"}
               onClick={() => togglePlayAudio(existingAudio.url)}
             >
               {playingAudioUrl === existingAudio.url ? (
@@ -263,7 +263,7 @@ export function StopAudioStudio({
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="neutral"
               title="Replace Audio"
               onClick={() => fileInputRef.current?.click()}
             >
@@ -273,8 +273,7 @@ export function StopAudioStudio({
             <Button
               type="button"
               size="icon-sm"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              variant="destructive"
               aria-label="Remove audio"
               title="Remove Audio"
               onClick={() => {
@@ -311,7 +310,7 @@ export function StopAudioStudio({
               <Button
                 type="button"
                 size="sm"
-                variant={playingAudioUrl === selectedFileUrl ? "default" : "outline"}
+                variant={playingAudioUrl === selectedFileUrl ? "primary" : "neutral"}
                 onClick={() => togglePlayAudio(selectedFileUrl)}
               >
                 {playingAudioUrl === selectedFileUrl ? (
@@ -331,7 +330,7 @@ export function StopAudioStudio({
             <Button
               type="button"
               size="icon-sm"
-              variant="ghost"
+              variant="neutral"
               className="text-muted-foreground hover:text-destructive"
               aria-label="Cancel file selection"
               title="Cancel file selection"
@@ -356,7 +355,7 @@ export function StopAudioStudio({
           </span>
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={() => onSetMarkedDeleteExistingAudio(false)}
           >
@@ -498,7 +497,7 @@ export function StopAudioStudio({
         <div className="flex items-center gap-2.5">
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
           >

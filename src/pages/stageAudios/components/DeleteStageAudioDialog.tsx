@@ -141,7 +141,7 @@ export function DeleteStageAudioDialog({
             <span className="text-muted-foreground">Preview audio before deleting:</span>
             <Button
               type="button"
-              variant={isPlaying ? "default" : "outline"}
+              variant={isPlaying ? "primary" : "neutral"}
               size="sm"
               onClick={togglePlay}
             >
@@ -163,7 +163,7 @@ export function DeleteStageAudioDialog({
         <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => onOpenChange(false)}
             disabled={isDeleting}
           >

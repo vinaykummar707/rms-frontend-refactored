@@ -209,14 +209,14 @@ export function TerritoryCoverageMap({
           <Button
             type="button"
             size="xs"
-            variant={showStopCoverage ? "soft" : "outline"}
+            variant={showStopCoverage ? "secondary" : "neutral"}
             onClick={() => setShowStopCoverage((prev) => !prev)}
           >
             <LocateFixed className="size-3.5" data-icon="inline-start" />
             {showStopCoverage ? "Stop Coverage: On" : "Stop Coverage: Off"}
           </Button>
           {locatedSummaries.length > 0 && (
-            <Button type="button" size="xs" variant="outline" onClick={fitAllDepots}>
+            <Button type="button" size="xs" variant="neutral" onClick={fitAllDepots}>
               <Maximize2 className="size-3.5" data-icon="inline-start" />
               Fit All
             </Button>
@@ -348,7 +348,7 @@ export function TerritoryCoverageMap({
               </div>
               <Button
                 type="button"
-                variant="ghost"
+                variant="neutral"
                 size="icon-xs"
                 aria-label="Close depot summary"
                 onClick={() => setFocusedDepotId(null)}
@@ -411,7 +411,7 @@ export function TerritoryCoverageMap({
                   <Button
                     type="button"
                     size="xs"
-                    variant="outline"
+                    variant="neutral"
                     onClick={() => onNavigateModule("routes", effectiveFocusedSummary)}
                   >
                     Routes
@@ -419,7 +419,7 @@ export function TerritoryCoverageMap({
                   <Button
                     type="button"
                     size="xs"
-                    variant="outline"
+                    variant="neutral"
                     onClick={() => onNavigateModule("buses", effectiveFocusedSummary)}
                   >
                     Buses
@@ -427,7 +427,7 @@ export function TerritoryCoverageMap({
                   <Button
                     type="button"
                     size="xs"
-                    variant="outline"
+                    variant="neutral"
                     onClick={() => onNavigateModule("stops", effectiveFocusedSummary)}
                   >
                     Stops

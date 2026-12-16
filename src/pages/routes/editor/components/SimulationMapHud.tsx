@@ -24,13 +24,13 @@ function HudIconButton({
         render={
           <Button
             type="button"
-            size="icon-sm"
-            variant={pressed ? "default" : "ghost"}
+            size="icon"
+            variant={pressed ? "primary" : "neutral"}
             aria-label={label}
             aria-pressed={pressed}
             onClick={onClick}
             className={cn(
-              "size-8 rounded-lg [@media(pointer:coarse)]:size-11",
+              "rounded-lg [@media(pointer:coarse)]:size-11",
               pressed && "shadow-xs",
             )}
           >

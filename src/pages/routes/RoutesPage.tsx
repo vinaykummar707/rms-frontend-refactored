@@ -647,7 +647,7 @@ export function RoutesPage() {
             {canWifiTransfer && <WifiTransferStatusBadge />}
 
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -663,7 +663,7 @@ export function RoutesPage() {
               <>
                 {canV1 && (
                   <Button
-                    variant={canV2 ? "soft" : "default"}
+                    variant={canV2 ? "secondary" : "primary"}
                     size="sm"
                     onClick={handleAddV1Route}
                     disabled={!selectedDepot}
@@ -676,7 +676,7 @@ export function RoutesPage() {
 
                 {canExcelImportV2 && (
                   <Button
-                    variant="outline"
+                    variant="neutral"
                     size="sm"
                     onClick={() => setIsImportV2Open(true)}
                     disabled={!selectedDepot}
@@ -892,7 +892,7 @@ export function RoutesPage() {
           }
           action={
             searchTerm ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search Filter
               </Button>
             ) : canManage && selectedDepot ? (
@@ -900,7 +900,7 @@ export function RoutesPage() {
                 {canV1 && (
                   <Button
                     size="sm"
-                    variant={canV2 ? "outline" : "default"}
+                    variant={canV2 ? "neutral" : "primary"}
                     onClick={handleAddV1Route}
                   >
                     <Plus data-icon="inline-start" />
@@ -909,7 +909,7 @@ export function RoutesPage() {
                 )}
                 {canExcelImportV2 && (
                   <Button
-                    variant="outline"
+                    variant="neutral"
                     size="sm"
                     onClick={() => setIsImportV2Open(true)}
                     disabled={!selectedDepot}

@@ -286,7 +286,7 @@ export function RoutesNetworkMap({
                       <div className="flex shrink-0 items-center gap-1">
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="neutral"
                           size="icon-xs"
                           title="Preview full road path & Up/Down comparison"
                           onClick={() => onPreviewRoute(entry.route)}
@@ -296,7 +296,7 @@ export function RoutesNetworkMap({
                         {canManage && onEditRoute && (
                           <Button
                             type="button"
-                            variant="soft"
+                            variant="secondary"
                             size="icon-xs"
                             title="Open route in editor"
                             onClick={() => onEditRoute(entry.route.id)}
@@ -327,7 +327,7 @@ export function RoutesNetworkMap({
           <Button
             type="button"
             size="xs"
-            variant={showAllStopDots ? "soft" : "ghost"}
+            variant={showAllStopDots ? "secondary" : "neutral"}
             onClick={() => setShowAllStopDots((prev) => !prev)}
           >
             <MapPin className="size-3.5" data-icon="inline-start" />
@@ -336,7 +336,7 @@ export function RoutesNetworkMap({
           <Button
             type="button"
             size="xs"
-            variant={highlightReturnDashed ? "soft" : "ghost"}
+            variant={highlightReturnDashed ? "secondary" : "neutral"}
             onClick={() => setHighlightReturnDashed((prev) => !prev)}
           >
             <ArrowLeftRight className="size-3.5" data-icon="inline-start" />
@@ -345,7 +345,7 @@ export function RoutesNetworkMap({
           <Button
             type="button"
             size="xs"
-            variant="ghost"
+            variant="neutral"
             onClick={() => {
               setSelectedRouteId(null);
               fitNetworkBounds(null);
@@ -438,7 +438,7 @@ export function RoutesNetworkMap({
             <Button
               type="button"
               size="xs"
-              variant="soft"
+              variant="secondary"
               onClick={() => onPreviewRoute(selectedEntry.route)}
             >
               Road Preview &amp; Up/Down Compare

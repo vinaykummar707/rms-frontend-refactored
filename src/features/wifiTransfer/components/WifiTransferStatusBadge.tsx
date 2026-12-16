@@ -25,7 +25,7 @@ export const WifiTransferStatusBadge: React.FC<{ className?: string }> = ({
 
   return (
     <Button
-      variant={isUploading ? "default" : hasPackage ? "default" : "outline"}
+      variant={isUploading ? "primary" : hasPackage ? "primary" : "neutral"}
       size="sm"
       onClick={openDialog}
       className={cn(

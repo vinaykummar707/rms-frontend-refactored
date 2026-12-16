@@ -1,8 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { MapPin, Maximize2 } from "lucide-react";
 import { cn } from "cn";
-import { GoogleMapView } from "@/components/maps/GoogleMapView";
-import { googleMapsConfigured } from "@/lib/maps/googleMapsConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatCoordinate,
@@ -30,6 +28,9 @@ const DIRECTION_PIN_CLASSES: Record<StopDirection, string> = {
   down: "bg-warning text-warning-foreground",
 };
 
+// Avoid re-requesting static map images across rows once Static Maps API fails or hits quota.
+let staticMapUnavailable = false;
+
 export function StopCoordinatePreview({
   latitude,
   longitude,
@@ -46,31 +47,12 @@ export function StopCoordinatePreview({
     () => parseCoordinatePair(oppositeLatitude, oppositeLongitude),
     [oppositeLatitude, oppositeLongitude],
   );
-  const thumbnailUrl = useMemo(() => (coords ? buildStaticMapUrl(coords) : null), [coords]);
+  const thumbnailUrl = useMemo(
+    () => (coords && !staticMapUnavailable ? buildStaticMapUrl(coords) : null),
+    [coords],
+  );
   const [previewOpen, setPreviewOpen] = useState(false);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [isVisible, setIsVisible] = useState(
-    () => typeof IntersectionObserver === "undefined"
-  );
-
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setIsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "120px" }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
 
   if (!coords) {
     return <span className="text-xs text-muted-foreground/60">—</span>;
@@ -83,10 +65,7 @@ export function StopCoordinatePreview({
 
   return (
     <>
-      <div
-        ref={containerRef}
-        className="w-[164px] overflow-hidden rounded-md border border-border/70 bg-card shadow-2xs"
-      >
+      <div className="w-[164px] overflow-hidden rounded-md border border-border/70 bg-card shadow-2xs">
         <button
           type="button"
           onClick={() => setPreviewOpen(true)}
@@ -95,25 +74,43 @@ export function StopCoordinatePreview({
           className="group relative block h-[68px] w-full cursor-pointer overflow-hidden bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {hasFailed ? (
-            googleMapsConfigured && isVisible ? (
-              <div className="pointer-events-none relative h-full w-full">
-                <GoogleMapView
-                  key={`thumb-${coords.latitude.toFixed(6)}-${coords.longitude.toFixed(6)}`}
-                  defaultCenter={{ lat: coords.latitude, lng: coords.longitude }}
-                  defaultZoom={16}
-                  gestureHandling="none"
-                  zoomControl={false}
-                  rotateTiltEnabled={false}
-                  clickableIcons={false}
-                  renderingType="RASTER"
-                  className="h-full w-full"
-                />
+            <div className="relative flex h-full w-full items-center justify-center bg-surface-tinted">
+              <svg
+                aria-hidden="true"
+                className="absolute inset-0 size-full text-border/50"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <defs>
+                  <pattern
+                    id={`stop-grid-${direction}`}
+                    width="18"
+                    height="18"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <path
+                      d="M 18 0 L 0 0 0 18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="0.75"
+                    />
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill={`url(#stop-grid-${direction})`} />
+              </svg>
+              <div className="relative flex flex-col items-center gap-1">
+                <span
+                  className={cn(
+                    "grid size-5 place-items-center rounded-full border border-background shadow-sm transition-transform duration-200 group-hover:scale-110",
+                    DIRECTION_PIN_CLASSES[direction],
+                  )}
+                >
+                  <MapPin aria-hidden="true" className="size-3" />
+                </span>
+                <span className="rounded bg-card/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-2xs">
+                  View on map
+                </span>
               </div>
-            ) : (
-              <div className="flex h-full w-full items-end justify-center pb-2 text-[10px] text-muted-foreground">
-                Click to open map
-              </div>
-            )
+            </div>
           ) : (
             <>
               <Skeleton className="absolute inset-0 rounded-none" />
@@ -122,22 +119,14 @@ export function StopCoordinatePreview({
                 alt={`${dirLabel} map preview for ${stopName}`}
                 loading="lazy"
                 decoding="async"
-                onError={() => setFailedUrl(thumbnailUrl)}
+                onError={() => {
+                  staticMapUnavailable = true;
+                  setFailedUrl(thumbnailUrl);
+                }}
                 className="relative h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
               />
             </>
           )}
-
-          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
-            <span
-              className={cn(
-                "grid size-5 place-items-center rounded-full border border-background shadow-sm",
-                DIRECTION_PIN_CLASSES[direction],
-              )}
-            >
-              <MapPin aria-hidden="true" className="size-3" />
-            </span>
-          </div>
 
           <span
             aria-hidden="true"

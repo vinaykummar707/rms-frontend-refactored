@@ -195,7 +195,7 @@ export function SloganAudioStudioPanel({
           <Button
             type="button"
             size="xs"
-            variant="ghost"
+            variant="secondary"
             onClick={onOpenPremadePicker}
             disabled={isSynthesizing || isDeleting}
           >
@@ -219,7 +219,7 @@ export function SloganAudioStudioPanel({
             <Button
               type="button"
               size="xs"
-              variant={isPlayingAudio ? "default" : "outline"}
+              variant={isPlayingAudio ? "primary" : "neutral"}
               onClick={() => onTogglePlay(audioFileUrl)}
               disabled={isDeleting}
             >
@@ -246,8 +246,7 @@ export function SloganAudioStudioPanel({
               <Button
                 type="button"
                 size="icon-xs"
-                variant="ghost"
-                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                variant="destructive"
                 onClick={handleDeleteAudio}
                 disabled={isDeleting || isSynthesizing}
                 aria-label={

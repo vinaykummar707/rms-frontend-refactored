@@ -503,13 +503,12 @@ export function StageAudioStudioDialog({
               {nativePreset && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="xs"
                   onClick={() => {
                     setAnnouncementText(nativePreset);
                     if (announcementTextError) setAnnouncementTextError("");
                   }}
-                  className="bg-primary/10 text-primary hover:bg-primary/15"
                   title={`Insert preset: "${nativePreset}"`}
                 >
                   <Lightbulb data-icon="inline-start" className="text-warning" />
@@ -619,7 +618,7 @@ export function StageAudioStudioDialog({
 
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => fileInputRef.current?.click()}
                   title="Upload studio .mp3 or .wav"
                 >
@@ -651,7 +650,7 @@ export function StageAudioStudioDialog({
                   <Button
                     type="button"
                     size="sm"
-                    variant={isPlayingAudio ? "default" : "outline"}
+                    variant={isPlayingAudio ? "primary" : "neutral"}
                     onClick={() => togglePlayAudio(previewUrl)}
                   >
                     {isPlayingAudio ? (
@@ -671,7 +670,7 @@ export function StageAudioStudioDialog({
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant="ghost"
+                  variant="neutral"
                   className="text-muted-foreground hover:text-destructive"
                   aria-label="Remove selection"
                   title="Remove selection"
@@ -707,7 +706,7 @@ export function StageAudioStudioDialog({
               <Button
                 type="button"
                 size="sm"
-                variant={isPlayingAudio ? "default" : "outline"}
+                variant={isPlayingAudio ? "primary" : "neutral"}
                 onClick={() => togglePlayAudio(audio.url)}
               >
                 {isPlayingAudio ? (
@@ -736,7 +735,7 @@ export function StageAudioStudioDialog({
         <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => onOpenChange(false)}
             disabled={isSaving || isCheckingDuplicate || isSynthesizing}
           >

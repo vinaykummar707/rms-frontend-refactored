@@ -142,8 +142,8 @@ export function NavigationHud({
             <Button
               type="button"
               size="icon-xs"
-              variant="ghost"
-              className="shrink-0 text-current hover:bg-background/15 hover:text-current"
+              variant="neutral"
+              className="shrink-0"
               aria-expanded={stepsOpen}
               aria-label={stepsOpen ? "Hide upcoming turns" : "Show upcoming turns"}
               onClick={() => setStepsOpen((open) => !open)}
@@ -208,7 +208,7 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="sm"
-                    variant="default"
+                    variant="primary"
                     className="pointer-events-auto shadow-md"
                     onClick={onRecenter}
                   >
@@ -221,7 +221,7 @@ export function NavigationHud({
                 <Button
                   type="button"
                   size="xs"
-                  variant={is3D ? "default" : "ghost"}
+                  variant={is3D ? "primary" : "neutral"}
                   aria-pressed={is3D}
                   onClick={onToggle3D}
                   title={is3D ? "Switch to 2D top-down view" : "Switch to 3D navigation tilt"}
@@ -232,7 +232,7 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="xs"
-                    variant={voiceEnabled ? "soft" : "ghost"}
+                    variant={voiceEnabled ? "secondary" : "neutral"}
                     aria-pressed={voiceEnabled}
                     onClick={onToggleVoice}
                     title={voiceEnabled ? "Mute turn voice prompts" : "Enable turn voice prompts"}
@@ -278,7 +278,7 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="xs"
-                    variant={previewControls.isPlaying ? "secondary" : "default"}
+                    variant={previewControls.isPlaying ? "secondary" : "primary"}
                     onClick={previewControls.isPlaying ? previewControls.pause : previewControls.play}
                   >
                     {previewControls.isPlaying ? (
@@ -295,7 +295,7 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="icon-xs"
-                    variant="outline"
+                    variant="neutral"
                     disabled={previewControls.currentStopIndex === 0 && previewControls.segmentProgress === 0}
                     onClick={() => previewControls.jumpToStop(Math.max(0, previewControls.currentStopIndex - 1))}
                     aria-label="Previous stop"
@@ -306,7 +306,7 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="icon-xs"
-                    variant="outline"
+                    variant="neutral"
                     disabled={previewControls.isFinished || totalStops < 2}
                     onClick={() =>
                       previewControls.jumpToStop(Math.min(totalStops - 1, previewControls.currentStopIndex + 1))
@@ -319,21 +319,21 @@ export function NavigationHud({
                   <Button
                     type="button"
                     size="icon-xs"
-                    variant="outline"
+                    variant="neutral"
                     onClick={previewControls.reset}
                     aria-label="Reset preview simulation"
                     title="Reset"
                   >
                     <RotateCcw className="size-3.5" />
                   </Button>
-                  <div className="flex items-center rounded-md border border-border bg-surface-sunken p-0.5">
+                  <div className="flex items-center gap-1 rounded-md border border-border bg-surface-sunken p-0.5">
                     {[1, 4, 10, 25].map((scale) => (
                       <Button
                         key={scale}
                         type="button"
                         size="xs"
-                        variant={previewControls.timeScale === scale ? "secondary" : "ghost"}
-                        className="h-5 px-1.5 font-mono text-[10px]"
+                        variant={previewControls.timeScale === scale ? "secondary" : "neutral"}
+                        className="px-1.5 font-mono text-[10px]"
                         onClick={() => previewControls.setTimeScale(scale)}
                       >
                         {scale}x

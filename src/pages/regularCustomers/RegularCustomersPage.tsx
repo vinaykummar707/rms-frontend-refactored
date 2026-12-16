@@ -449,7 +449,7 @@ export function RegularCustomersPage() {
               </Button>
             )}
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -536,7 +536,7 @@ export function RegularCustomersPage() {
           }
           action={
             searchTerm ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
             ) : canManage ? (
@@ -644,7 +644,7 @@ export function RegularCustomersPage() {
                 {canManage && (
                   <CardFooter className="justify-end gap-2">
                     <Button
-                      variant="outline"
+                      variant="neutral"
                       size="sm"
                       onClick={() => handleOpenEdit(customer)}
                     >
@@ -652,10 +652,9 @@ export function RegularCustomersPage() {
                       Edit
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="destructive"
                       size="sm"
                       onClick={() => setDeletingCustomer(customer)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 data-icon="inline-start" />
                       Delete
@@ -743,7 +742,7 @@ export function RegularCustomersPage() {
                     />
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="neutral"
                       size="icon-sm"
                       className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       onClick={() => setShowPassword((prev) => !prev)}
@@ -774,7 +773,7 @@ export function RegularCustomersPage() {
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => setIsFormOpen(false)}
                   disabled={isSubmitting}
                 >

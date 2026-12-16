@@ -71,7 +71,7 @@ export function PasswordViewerCell({ password, className }: PasswordViewerCellPr
       <div className="flex items-center gap-0.5 shrink-0">
         <Button
           type="button"
-          variant="ghost"
+          variant="neutral"
           size="icon-xs"
           className="shrink-0 text-muted-foreground hover:text-foreground"
           onClick={handleToggle}
@@ -82,7 +82,7 @@ export function PasswordViewerCell({ password, className }: PasswordViewerCellPr
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="neutral"
           size="icon-xs"
           className="shrink-0 text-muted-foreground hover:text-foreground"
           onClick={handleCopy}

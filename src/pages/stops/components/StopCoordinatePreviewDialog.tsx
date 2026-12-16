@@ -133,7 +133,7 @@ export function StopCoordinatePreviewDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Close
           </Button>
         </DialogFooter>

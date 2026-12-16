@@ -170,7 +170,7 @@ export function ExcelImportDialog<TPayload>({
 
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => downloadExcelTemplate(entity, sampleRows)}
               className="shrink-0"
@@ -191,7 +191,7 @@ export function ExcelImportDialog<TPayload>({
             />
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               onClick={() => fileInputRef.current?.click()}
               disabled={isParsing || isImporting}
             >
@@ -307,7 +307,7 @@ export function ExcelImportDialog<TPayload>({
         <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => handleOpenChange(false)}
             disabled={isImporting}
           >

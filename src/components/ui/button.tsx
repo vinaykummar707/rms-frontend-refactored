@@ -2,41 +2,39 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+const secondaryButtonClasses =
+  "bg-secondary text-secondary-foreground border-border/60 shadow-2xs hover:bg-accent hover:text-accent-foreground hover:border-brand-border/60 aria-expanded:bg-accent aria-expanded:text-accent-foreground"
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
+        primary:
           "bg-primary text-primary-foreground shadow-xs hover:bg-brand-emphasis hover:text-brand-emphasis-foreground",
-        soft:
-          "bg-brand-subtle text-brand-subtle-foreground border-brand-border/60 shadow-2xs hover:bg-selection hover:border-brand-border hover:text-selection-foreground",
-        outline:
-          "border-border bg-card text-foreground shadow-2xs hover:bg-hover-surface hover:border-brand-border/70 hover:text-foreground aria-expanded:bg-brand-subtle aria-expanded:border-brand-border aria-expanded:text-brand-subtle-foreground dark:border-input",
-        secondary:
-          "bg-secondary text-secondary-foreground border-border/50 hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground",
-        ghost:
-          "hover:bg-hover-surface hover:text-foreground aria-expanded:bg-hover-surface aria-expanded:text-foreground dark:hover:bg-muted/60",
+        secondary: secondaryButtonClasses,
+        neutral: secondaryButtonClasses,
+        outline: secondaryButtonClasses,
         destructive:
-          "bg-destructive-subtle text-destructive-subtle-foreground border-destructive/20 hover:border-destructive/50 focus-visible:border-ring focus-visible:ring-ring/40",
-        link: "text-brand-subtle-foreground underline-offset-4 hover:underline",
+          "bg-destructive-subtle text-destructive-subtle-foreground border-destructive/25 shadow-2xs hover:bg-destructive hover:text-destructive-foreground hover:border-destructive focus-visible:border-ring focus-visible:ring-ring/40",
       },
       size: {
         default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
+          "h-(--control-height-md) gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        xs: "h-(--control-height-xs) gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-(--control-height-sm) gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-(--control-height-lg) gap-1.5 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        xl: "h-(--control-height-xl) gap-2 px-4 text-sm has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        icon: "size-(--control-height-md)",
         "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+          "size-(--control-height-xs) rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-lg": "size-9",
+          "size-(--control-height-sm) rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-lg": "size-(--control-height-lg)",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "primary",
       size: "default",
     },
   }
@@ -44,7 +42,7 @@ const buttonVariants = cva(
 
 function Button({
   className,
-  variant = "default",
+  variant = "primary",
   size = "default",
   nativeButton,
   ...props
@@ -52,6 +50,7 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      data-variant={variant}
       nativeButton={nativeButton ?? (props.render ? false : true)}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
@@ -59,4 +58,25 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+type IconButtonSize = "icon" | "icon-xs" | "icon-sm" | "icon-lg"
+
+function IconButton({
+  className,
+  variant = "neutral",
+  size = "icon",
+  ...props
+}: Omit<ButtonPrimitive.Props & VariantProps<typeof buttonVariants>, "size"> & {
+  size?: IconButtonSize
+}) {
+  return (
+    <Button
+      data-slot="icon-button"
+      variant={variant}
+      size={size}
+      className={className}
+      {...props}
+    />
+  )
+}
+
+export { Button, IconButton, buttonVariants }

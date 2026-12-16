@@ -168,7 +168,7 @@ export function LoginPage() {
                       placeholder="name@transport.gov.in"
                       autoComplete="email"
                       disabled={isSubmitting}
-                      className="h-10 pl-9 text-sm"
+                      className="h-(--control-height-xl) pl-9 text-sm"
                       required
                     />
                   </div>
@@ -179,13 +179,12 @@ export function LoginPage() {
                     <FieldLabel htmlFor="password">Password</FieldLabel>
                     <Button
                       type="button"
-                      variant="link"
+                      variant="secondary"
                       size="xs"
                       onClick={() => {
                         setResetEmail(email);
                         setIsResetOpen(true);
                       }}
-                      className="h-auto px-0 text-xs"
                     >
                       Forgot password?
                     </Button>
@@ -201,12 +200,12 @@ export function LoginPage() {
                       placeholder="Enter your password"
                       autoComplete="current-password"
                       disabled={isSubmitting}
-                      className="h-10 pr-10 pl-9 text-sm"
+                      className="h-(--control-height-xl) pr-10 pl-9 text-sm"
                       required
                     />
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="neutral"
                       size="icon-sm"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
@@ -220,7 +219,7 @@ export function LoginPage() {
             </CardContent>
 
             <CardFooter className="flex-col gap-3">
-              <Button type="submit" disabled={isSubmitting} className="h-10 w-full">
+              <Button type="submit" variant="primary" size="xl" disabled={isSubmitting} className="w-full">
                 {isSubmitting ? (
                   <>
                     <Spinner data-icon="inline-start" />
@@ -266,7 +265,7 @@ export function LoginPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 onClick={() => setIsResetOpen(false)}
                 disabled={isResetting}
               >

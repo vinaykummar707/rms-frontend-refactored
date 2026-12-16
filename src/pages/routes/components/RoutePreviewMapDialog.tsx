@@ -233,7 +233,7 @@ export function RoutePreviewMapDialog({
               <Button
                 type="button"
                 size="xs"
-                variant={compareDirections ? "default" : "outline"}
+                variant={compareDirections ? "primary" : "neutral"}
                 onClick={() => setCompareDirections((prev) => !prev)}
                 disabled={allMappedPoints.length === 0}
               >
@@ -241,7 +241,7 @@ export function RoutePreviewMapDialog({
                 {compareDirections ? "Hide Up vs Down" : "Compare Up vs Down"}
               </Button>
               {allMappedPoints.length > 0 && (
-                <Button type="button" size="xs" variant="outline" onClick={fitBoundsToRoute}>
+                <Button type="button" size="xs" variant="neutral" onClick={fitBoundsToRoute}>
                   <Maximize2 className="size-3.5" data-icon="inline-start" />
                   Fit Route
                 </Button>
@@ -515,7 +515,7 @@ export function RoutePreviewMapDialog({
         </div>
 
         <DialogFooter className="mx-0 mb-0 border-t border-border/80 bg-surface-tinted px-5 py-3">
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="neutral" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           {onEditRoute && (

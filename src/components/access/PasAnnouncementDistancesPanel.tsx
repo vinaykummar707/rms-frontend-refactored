@@ -103,7 +103,7 @@ export function PasAnnouncementDistancesPanel() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               size="sm"
               disabled={isLoading || saveMutation.isPending}
               onClick={resetToDefaults}

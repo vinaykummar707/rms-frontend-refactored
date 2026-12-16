@@ -46,7 +46,7 @@ export function StageAudioCell({
           <Button
             type="button"
             size="sm"
-            variant="soft"
+            variant="secondary"
             onClick={() => onAdd(language, stageType)}
           >
             <Plus data-icon="inline-start" />
@@ -67,7 +67,7 @@ export function StageAudioCell({
           <Button
             type="button"
             size="icon"
-            variant={isPlaying ? "default" : "soft"}
+            variant={isPlaying ? "primary" : "secondary"}
             className={cn("shrink-0", isPlaying && "ring-2 ring-ring/40")}
             onClick={() => onPlay(audio.url)}
             aria-label={isPlaying ? "Stop audio preview" : "Play announcement preview"}
@@ -112,7 +112,7 @@ export function StageAudioCell({
             <ActionTooltip label="Edit / Regenerate audio" side="top">
               <Button
                 type="button"
-                variant="ghost"
+                variant="neutral"
                 size="icon-xs"
                 className="text-muted-foreground hover:text-foreground"
                 onClick={() => onEdit(audio, language)}
@@ -125,9 +125,8 @@ export function StageAudioCell({
             <ActionTooltip label="Delete audio" side="top">
               <Button
                 type="button"
-                variant="ghost"
+                variant="destructive"
                 size="icon-xs"
-                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => onDelete(audio)}
                 aria-label={`Delete audio ${audio.reference_text}`}
               >

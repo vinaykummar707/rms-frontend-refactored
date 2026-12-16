@@ -118,7 +118,7 @@ export function MaintenanceScreen({
           {onRefresh && (
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={onRefresh}
               disabled={isRefreshing}

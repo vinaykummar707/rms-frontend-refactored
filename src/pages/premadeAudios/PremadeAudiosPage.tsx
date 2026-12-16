@@ -282,7 +282,7 @@ export function PremadeAudiosPage() {
           <>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleExportAudios}
               disabled={isExporting || isLoading || filteredAudios.length === 0}
@@ -307,7 +307,7 @@ export function PremadeAudiosPage() {
 
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing || isLoading}

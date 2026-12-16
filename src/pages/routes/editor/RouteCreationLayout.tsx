@@ -2947,7 +2947,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             <div className="flex items-center gap-2 min-w-0 shrink-0">
               <ActionTooltip content="Return to Routes list" side="bottom">
                 <Button
-                  variant="outline"
+                  variant="neutral"
                   size="sm"
                   onClick={handleBackClick}
                 >
@@ -2972,7 +2972,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
             {/* Center: Zoom & Reset Controls */}
             <div hidden={selectedTab === Tab.ROUTE_INFO} className="lg:absolute lg:left-1/2 lg:-translate-x-1/2 order-3 lg:order-none w-full lg:w-auto flex items-center justify-center gap-1 bg-muted/60 border border-border px-2 py-0.5 rounded-lg z-10">
               <Button
-                variant="ghost"
+                variant="neutral"
                 size="icon-xs"
                 aria-label="Zoom out signboard preview"
                 disabled={zoom <= 50}
@@ -2984,7 +2984,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 <Search className="size-3" /> {zoom}%
               </span>
               <Button
-                variant="ghost"
+                variant="neutral"
                 size="icon-xs"
                 aria-label="Zoom in signboard preview"
                 disabled={zoom >= 100}
@@ -2994,7 +2994,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </Button>
               <ActionTooltip content="Reset display zoom to fit the available width" side="bottom">
                 <Button
-                  variant="outline"
+                  variant="neutral"
                   size="xs"
                   className="ml-0.5"
                   onClick={() => setManualZoom(null)}
@@ -3017,7 +3017,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 <>
                   <ActionTooltip content="Inspect raw JSON configuration" side="bottom">
                     <Button
-                      variant="outline"
+                      variant="neutral"
                       size="sm"
                       onClick={async () => {
                         try {
@@ -3078,7 +3078,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               {/* Fullscreen */}
               <ActionTooltip content="Toggle fullscreen editor view" side="bottom">
                 <Button
-                  variant="outline"
+                  variant="neutral"
                   size="sm"
                   aria-label="Toggle fullscreen editor view"
                   onClick={handleToggleFullscreen}
@@ -3382,10 +3382,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 {sourceVal && (
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="destructive"
                                     size="xs"
                                     onClick={() => setValue("source", "", { shouldDirty: true })}
-                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                     title="Clear stop selection"
                                   >
                                     <X className="size-3" data-icon="inline-start" /> Clear
@@ -3394,7 +3393,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 {canSelectStops && depotStops.length > 0 && (
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="neutral"
                                     size="xs"
                                     onClick={() =>
                                       setSourceInputMode((prev) => (prev === "select" ? "manual" : "select"))
@@ -3455,10 +3454,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 {destVal && (
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="destructive"
                                     size="xs"
                                     onClick={() => setValue("destination", "", { shouldDirty: true })}
-                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                     title="Clear stop selection"
                                   >
                                     <X className="size-3" data-icon="inline-start" /> Clear
@@ -3467,7 +3465,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 {canSelectStops && depotStops.length > 0 && (
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="neutral"
                                     size="xs"
                                     onClick={() =>
                                       setDestInputMode((prev) => (prev === "select" ? "manual" : "select"))
@@ -3533,7 +3531,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             {canSelectStops && depotStops.length > 0 && (
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="neutral"
                                 size="xs"
                                 onClick={() =>
                                   setViaInputMode((prev) => (prev === "select" ? "manual" : "select"))
@@ -3657,12 +3655,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                             }
                                           }}
                                           autoFocus
-                                          className="h-7 text-xs px-2 flex-1"
+                                          className="h-(--control-height-sm) text-xs px-2 flex-1"
                                           placeholder="Edit waypoint name..."
                                         />
                                         <Button
                                           type="button"
-                                          variant="ghost"
+                                          variant="secondary"
                                           size="icon-xs"
                                           onClick={() => handleSaveEditVia(idx)}
                                           className="text-success hover:text-success hover:bg-success/10"
@@ -3672,7 +3670,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                         </Button>
                                         <Button
                                           type="button"
-                                          variant="ghost"
+                                          variant="neutral"
                                           size="icon-xs"
                                           onClick={handleCancelEditVia}
                                           aria-label="Cancel waypoint edit"
@@ -3701,7 +3699,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                         <div className="flex items-center gap-0.5 shrink-0">
                                           <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="neutral"
                                             size="icon-xs"
                                             onClick={() => handleStartEditVia(idx, via.name)}
                                             aria-label={`Edit waypoint ${via.name}`}
@@ -3710,10 +3708,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                           </Button>
                                           <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="destructive"
                                             size="icon-xs"
                                             onClick={() => handleRemoveVia(idx)}
-                                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                             aria-label={`Remove waypoint ${via.name}`}
                                           >
                                             <Trash2 className="size-3" />
@@ -3900,7 +3897,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             <>
                               <IMEInput
                                 langCode={activeStopLang}
-                                className="w-full text-xs font-medium h-8"
+                                className="w-full text-xs font-medium"
                                 value={activeStopInputText}
                                 onChange={(e) => {
                                   const val = e.target.value;
@@ -3961,7 +3958,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     render={
                                       <Button
                                         type="button"
-                                        variant={showStopsAutoText ? "default" : "outline"}
+                                        variant={showStopsAutoText ? "primary" : "neutral"}
                                         size="sm"
                                         title="Auto-generate destination variations & translations"
                                       >
@@ -3983,7 +3980,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                       </span>
                                       <Button
                                         type="button"
-                                        variant="ghost"
+                                        variant="neutral"
                                         size="icon-xs"
                                         aria-label="Close stop suggestions"
                                         onClick={() => setShowStopsAutoText(false)}
@@ -4014,7 +4011,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   <ActionTooltip content="Reset stop text to auto-translated value" side="top">
                                     <Button
                                       type="button"
-                                      variant="outline"
+                                      variant="neutral"
                                       size="sm"
                                       onClick={() => {
                                         setStopsCustomTexts((prev) => {
@@ -4069,101 +4066,83 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Zone Sub-Tabs */}
                   {currentSimulation && currentFormat !== "single" && (
-                    <div className="flex flex-none items-center gap-4 border-b border-border/80 w-full px-(--card-spacing) pt-1">
+                    <div className="flex flex-none items-center gap-1.5 border-b border-border/80 w-full px-(--card-spacing) py-2">
                       {isSplitRoute ? (
                         <>
                           <ActionTooltip content="Switch to Route #1 zone editor" side="top">
-                            <button
+                            <Button
                               type="button"
+                              size="xs"
+                              variant={activeTextZone === "routeNumber1" ? "secondary" : "neutral"}
                               onClick={() => setUserTextZone("routeNumber1")}
-                              className={cn(
-                                "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                                activeTextZone === "routeNumber1"
-                                  ? "border-b-2 border-primary text-primary font-bold"
-                                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                              )}
+                              className="truncate"
                             >
                               Route #1
-                            </button>
+                            </Button>
                           </ActionTooltip>
                           <ActionTooltip content="Switch to Route #2 zone editor" side="top">
-                            <button
+                            <Button
                               type="button"
+                              size="xs"
+                              variant={activeTextZone === "routeNumber2" ? "secondary" : "neutral"}
                               onClick={() => setUserTextZone("routeNumber2")}
-                              className={cn(
-                                "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                                activeTextZone === "routeNumber2"
-                                  ? "border-b-2 border-primary text-primary font-bold"
-                                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                              )}
+                              className="truncate"
                             >
                               Route #2
-                            </button>
+                            </Button>
                           </ActionTooltip>
                         </>
                       ) : (
                         <ActionTooltip content="Switch to Route Number zone editor" side="top">
-                          <button
+                          <Button
                             type="button"
+                            size="xs"
+                            variant={activeTextZone === "routeNumber" ? "secondary" : "neutral"}
                             onClick={() => setUserTextZone("routeNumber")}
-                            className={cn(
-                              "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                              activeTextZone === "routeNumber"
-                                ? "border-b-2 border-primary text-primary font-bold"
-                                : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                            )}
+                            className="truncate"
                           >
                             Route No
-                          </button>
+                          </Button>
                         </ActionTooltip>
                       )}
 
                       {currentFormat === "two" && (
                         <ActionTooltip content="Switch to Destination Text zone editor" side="top">
-                          <button
+                          <Button
                             type="button"
+                            size="xs"
+                            variant={activeTextZone === "text" ? "secondary" : "neutral"}
                             onClick={() => setUserTextZone("text")}
-                            className={cn(
-                              "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                              activeTextZone === "text"
-                                ? "border-b-2 border-primary text-primary font-bold"
-                                : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                            )}
+                            className="truncate"
                           >
                             Text
-                          </button>
+                          </Button>
                         </ActionTooltip>
                       )}
 
                       {currentFormat === "three" && (
                         <>
                           <ActionTooltip content="Switch to Upper Line zone editor" side="top">
-                            <button
+                            <Button
                               type="button"
+                              size="xs"
+                              variant={activeTextZone === "upperHalfText" ? "secondary" : "neutral"}
                               onClick={() => setUserTextZone("upperHalfText")}
-                              className={cn(
-                                "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                                activeTextZone === "upperHalfText"
-                                  ? "border-b-2 border-primary text-primary font-bold"
-                                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                              )}
+                              className="truncate"
                             >
                               Upper Line
-                            </button>
+                            </Button>
                           </ActionTooltip>
                           <ActionTooltip content="Switch to Lower Line zone editor" side="top">
-                            <button
+                            <Button
                               type="button"
+                              size="xs"
+                              variant={activeTextZone === "lowerHalfText" ? "secondary" : "neutral"}
                               onClick={() => setUserTextZone("lowerHalfText")}
-                              className={cn(
-                                "pb-1.5 text-xs font-semibold transition-all cursor-pointer truncate -mb-px",
-                                activeTextZone === "lowerHalfText"
-                                  ? "border-b-2 border-primary text-primary font-bold"
-                                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
-                              )}
+                              className="truncate"
                             >
                               Lower Line
-                            </button>
+                            </Button>
                           </ActionTooltip>
                         </>
                       )}
@@ -4186,7 +4165,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         render={({ field }) => (
                           <IMEInput
                             langCode={currentLanguage}
-                            className="w-full text-xs font-medium h-8"
+                            className="w-full text-xs font-medium"
                             {...field}
                           />
                         )}
@@ -4248,7 +4227,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             render={
                               <Button
                                 type="button"
-                                variant={showAutoText ? "default" : "outline"}
+                                variant={showAutoText ? "primary" : "neutral"}
                                 size="sm"
                                 title="Auto-generate destination variations & translations"
                               >
@@ -4270,7 +4249,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               </span>
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="neutral"
                                 size="icon-xs"
                                 aria-label="Close suggestions"
                                 onClick={() => setShowAutoText(false)}
@@ -4297,7 +4276,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         {iconsAllowed && (
                           <ActionTooltip content="Select and insert transit symbol icon" side="top">
                             <Button
-                              variant="outline"
+                              variant="neutral"
                               size="sm"
                               onClick={() => setIsIconPickerOpen(true)}
                             >
@@ -4323,7 +4302,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             {iconsAllowed && (
                               <ActionTooltip content="Choose different icon symbol" side="top">
                                 <Button
-                                  variant="outline"
+                                  variant="neutral"
                                   size="xs"
                                   onClick={() => setIsIconPickerOpen(true)}
                                 >
@@ -4674,7 +4653,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       {(playbackPhase !== "idle" || playingSlideAudioUrl) && (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="neutral"
                           size="sm"
                           onClick={stopChainedAudio}
                         >
@@ -4692,7 +4671,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       side="bottom"
                     >
                       <Button
-                        variant={isCycling ? "default" : "outline"}
+                        variant={isCycling ? "primary" : "neutral"}
                         size="sm"
                         disabled={!isCycling && visibleSimulations.length <= 1}
                         onClick={() => setIsCycling(!isCycling)}
@@ -4769,7 +4748,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
-                          <Button type="button" variant="outline" size="sm" title="Copy all slides to another signboard display">
+                          <Button type="button" variant="secondary" size="sm" title="Copy all slides to another signboard display">
                             <Copy className="size-3.5" data-icon="inline-start" /> Copy To
                           </Button>
                         }
@@ -4891,7 +4870,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       </span>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="neutral"
                         size="sm"
                         className="mt-1"
                         onClick={() => handleTabChange(Tab.ROUTE_INFO)}
@@ -5009,7 +4988,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           >
                             <ActionTooltip content="Move slide up in playback sequence" side="top">
                               <Button
-                                variant="outline"
+                                variant="neutral"
                                 size="icon-xs"
                                 aria-label="Move slide up in playback sequence"
                                 disabled={visiblePos === 0}
@@ -5020,7 +4999,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </ActionTooltip>
                             <ActionTooltip content="Move slide down in playback sequence" side="top">
                               <Button
-                                variant="outline"
+                                variant="neutral"
                                 size="icon-xs"
                                 aria-label="Move slide down in playback sequence"
                                 disabled={visiblePos === visibleSimulations.length - 1}
@@ -5031,7 +5010,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                             </ActionTooltip>
                             <ActionTooltip content="Duplicate this slide" side="top">
                               <Button
-                                variant="outline"
+                                variant="secondary"
                                 size="icon-xs"
                                 aria-label="Duplicate this slide"
                                 onClick={() => handleDuplicateSlide(index)}
@@ -5121,7 +5100,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 <Button
                                   type="button"
                                   size="xs"
-                                  variant={playingSlideAudioUrl === sim.audioFileUrl ? "default" : "outline"}
+                                  variant={playingSlideAudioUrl === sim.audioFileUrl ? "primary" : "neutral"}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     toggleSlideAudio(sim.audioFileUrl);
@@ -5249,7 +5228,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               </DialogHeader>
               <div className="flex flex-col gap-2 w-full">
                 <Button
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => setShowConfirmDialog(false)}
                 >
                   Keep Editing

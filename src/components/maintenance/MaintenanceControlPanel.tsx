@@ -441,7 +441,7 @@ export function MaintenanceControlPanel() {
             </span>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               disabled={!migrated || upsertMutation.isPending}
               onClick={handleSaveGlobalNotice}
@@ -488,7 +488,7 @@ export function MaintenanceControlPanel() {
             {activePageCount > 0 && (
               <Button
                 type="button"
-                variant="soft"
+                variant="secondary"
                 size="sm"
                 disabled={!migrated || bulkClearMutation.isPending}
                 onClick={() => bulkClearMutation.mutate()}
@@ -642,7 +642,7 @@ export function MaintenanceControlPanel() {
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
                                   type="button"
-                                  variant={isEditing ? "soft" : "ghost"}
+                                  variant={isEditing ? "secondary" : "neutral"}
                                   size="icon-xs"
                                   disabled={!migrated}
                                   onClick={() => handleOpenPageEditor(target, record)}

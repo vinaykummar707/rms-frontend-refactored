@@ -46,7 +46,7 @@ function PaginationLink({
 }: PaginationLinkProps) {
   return (
     <Button
-      variant={isActive ? "outline" : "ghost"}
+      variant={isActive ? "secondary" : "neutral"}
       size={size}
       className={cn(className)}
       nativeButton={false}
@@ -107,7 +107,7 @@ function PaginationEllipsis({
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
+        "flex size-(--control-height-md) items-center justify-center [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

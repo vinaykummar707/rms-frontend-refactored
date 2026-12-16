@@ -613,7 +613,7 @@ export function StopDialog({
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 onClick={handleClose}
                 disabled={isSubmitting || isCheckingStep}
               >
@@ -643,7 +643,7 @@ export function StopDialog({
             <DialogFooter className="sm:items-center sm:justify-between">
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 onClick={handleBack}
                 disabled={isSubmitting}
               >

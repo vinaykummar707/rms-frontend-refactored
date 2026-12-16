@@ -164,7 +164,7 @@ export function AnnouncementMarkerCard({
         <Button
           type="button"
           size="icon-xs"
-          variant="ghost"
+          variant="neutral"
           aria-label="Close announcement details"
           onClick={onClose}
         >

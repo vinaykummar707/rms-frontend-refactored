@@ -87,8 +87,8 @@ export function AppHeader() {
           <DropdownMenuTrigger
             render={
               <Button
-                variant="ghost"
-                className="relative h-8 gap-2 rounded-full pl-1 pr-2.5 hover:bg-hover-surface"
+                variant="neutral"
+                className="relative gap-2 rounded-full pl-1 pr-2.5"
               />
             }
           >

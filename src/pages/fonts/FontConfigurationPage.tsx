@@ -239,7 +239,7 @@ export function FontConfigurationPage() {
           <>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               disabled={isFetching}
               onClick={handleRefresh}

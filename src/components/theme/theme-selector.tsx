@@ -91,7 +91,7 @@ export function ThemeSelector() {
 
         <Button
           type="button"
-          variant="soft"
+          variant="secondary"
           size="xs"
           onClick={resetTheme}
           disabled={theme === DEFAULT_THEME_ID}
@@ -187,7 +187,7 @@ export function ThemeSelector() {
                 hasFilters ? (
                   <Button
                     type="button"
-                    variant="soft"
+                    variant="secondary"
                     size="sm"
                     onClick={() => {
                       setSearchQuery("");
@@ -274,7 +274,7 @@ export function AppearanceSettingsDialog({
         <DialogFooter className="mx-0 mb-0 rounded-b-xl px-5 py-3">
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => onOpenChange(false)}
           >
             Done

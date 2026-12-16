@@ -62,7 +62,7 @@ export function MasterMaintenanceBanner({
           <Button
             render={<Link to="/home/roles?tab=maintenance" />}
             nativeButton={false}
-            variant="soft"
+            variant="secondary"
             size="xs"
             className="shrink-0"
           >

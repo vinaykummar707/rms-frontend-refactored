@@ -448,7 +448,7 @@ export function RegularRoutesPage() {
             {canWifiTransfer && <WifiTransferStatusBadge />}
 
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -462,7 +462,7 @@ export function RegularRoutesPage() {
 
             {canManage && canV1 && (
               <Button
-                variant={canV2 ? "soft" : "default"}
+                variant={canV2 ? "secondary" : "primary"}
                 size="sm"
                 onClick={handleAddV1Route}
               >
@@ -530,7 +530,7 @@ export function RegularRoutesPage() {
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="icon-xs"
-                  variant="ghost"
+                  variant="neutral"
                   onClick={() => setCreatedBySearch("")}
                   aria-label="Clear creator search"
                 >
@@ -599,7 +599,7 @@ export function RegularRoutesPage() {
                 {canV1 && (
                   <Button
                     size="sm"
-                    variant={canV2 ? "outline" : "default"}
+                    variant={canV2 ? "neutral" : "primary"}
                     onClick={handleAddV1Route}
                   >
                     <Plus data-icon="inline-start" />
@@ -625,7 +625,7 @@ export function RegularRoutesPage() {
             .join(" / ")}". Try searching for a different keyword or reset the filter.`}
           action={
             <Button
-              variant="outline"
+              variant="neutral"
               size="sm"
               onClick={() => {
                 setSearchTerm("");

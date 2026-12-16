@@ -123,7 +123,7 @@ export function StopAudioDialog({
         <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => onOpenChange(false)}
             disabled={isSaving}
           >

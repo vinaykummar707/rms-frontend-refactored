@@ -347,7 +347,7 @@ export function OrganizationsPage() {
               </Button>
             )}
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -412,7 +412,7 @@ export function OrganizationsPage() {
           }
           action={
             searchTerm ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
             ) : undefined
@@ -547,7 +547,7 @@ export function OrganizationsPage() {
                 {canManage && (
                   <CardFooter className="justify-end gap-2">
                     <Button
-                      variant="outline"
+                      variant="neutral"
                       size="sm"
                       onClick={() => handleOpenEdit(org)}
                     >
@@ -555,10 +555,9 @@ export function OrganizationsPage() {
                       Edit
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="destructive"
                       size="sm"
                       onClick={() => setDeletingOrg(org)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 data-icon="inline-start" />
                       Delete
@@ -669,7 +668,7 @@ export function OrganizationsPage() {
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => setEditingOrg(null)}
                   disabled={isUpdating || isValidatingDuplicates}
                 >

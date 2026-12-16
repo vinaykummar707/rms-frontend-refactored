@@ -251,7 +251,7 @@ export function FontConfigDialog({
                 <Button
                   type="button"
                   size="xs"
-                  variant="outline"
+                  variant="neutral"
                   disabled={isSubmitting}
                   onClick={handleCopyActiveToAll}
                   title={`Copy ${FONT_ZONE_META[activeZone].label} values into all 6 zones`}
@@ -437,7 +437,7 @@ export function FontConfigDialog({
           <DialogFooter className="mx-0 mb-0 border-t border-border/80 bg-surface-tinted px-6 py-3.5">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               disabled={isSubmitting}
               onClick={() => handleDialogOpenChange(false)}
             >

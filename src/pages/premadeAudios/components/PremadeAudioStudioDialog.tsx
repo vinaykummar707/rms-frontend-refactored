@@ -622,7 +622,7 @@ export function PremadeAudioStudioDialog({
                   <Button
                     type="button"
                     size="sm"
-                    variant={isPlayingAudio ? "default" : "outline"}
+                    variant={isPlayingAudio ? "primary" : "neutral"}
                     onClick={() => togglePlayAudio(previewUrl)}
                   >
                     {isPlayingAudio ? (
@@ -642,7 +642,7 @@ export function PremadeAudioStudioDialog({
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant="ghost"
+                  variant="neutral"
                   className="text-muted-foreground hover:text-destructive"
                   aria-label="Remove selection"
                   title="Remove selection"
@@ -678,7 +678,7 @@ export function PremadeAudioStudioDialog({
               <Button
                 type="button"
                 size="sm"
-                variant={isPlayingAudio ? "default" : "outline"}
+                variant={isPlayingAudio ? "primary" : "neutral"}
                 onClick={() => togglePlayAudio(audio.url)}
               >
                 {isPlayingAudio ? (
@@ -700,7 +700,7 @@ export function PremadeAudioStudioDialog({
             <div className="flex items-center gap-2.5">
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -719,7 +719,7 @@ export function PremadeAudioStudioDialog({
         <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => onOpenChange(false)}
             disabled={isSaving || isSynthesizing || isCheckingDuplicate}
           >

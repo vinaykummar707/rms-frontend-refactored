@@ -270,7 +270,7 @@ function CameraStreamPanelCard({
           </Badge>
           <Button
             type="button"
-            variant="ghost"
+            variant="neutral"
             size="icon-xs"
             onClick={onToggleExpand}
             aria-label={expanded ? "Restore camera size" : "Expand camera"}
@@ -346,7 +346,7 @@ function CameraStreamPanelCard({
             <Button
               type="button"
               size="xs"
-              variant="outline"
+              variant="neutral"
               onClick={() => copyValue(camera.camera_ip, "Camera IP")}
             >
               <Copy className="size-3" data-icon="inline-start" />
@@ -700,7 +700,7 @@ export function BusLiveTelemetryPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               size="sm"
               onClick={() => navigate(ROUTES.BUSES)}
             >
@@ -709,7 +709,7 @@ export function BusLiveTelemetryPage() {
             </Button>
             <Button
               type="button"
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={() => void handleRefreshAll()}
               disabled={isRefreshing}
@@ -1247,7 +1247,7 @@ export function BusLiveTelemetryPage() {
                             key={tab.id}
                             type="button"
                             size="xs"
-                            variant={chartMode === tab.id ? "default" : "outline"}
+                            variant={chartMode === tab.id ? "primary" : "neutral"}
                             onClick={() => setChartMode(tab.id)}
                           >
                             {tab.label}
@@ -1417,7 +1417,7 @@ export function BusLiveTelemetryPage() {
                     <Button
                       type="button"
                       size="xs"
-                      variant={followBus ? "default" : "outline"}
+                      variant={followBus ? "primary" : "neutral"}
                       onClick={() => setFollowBus((v) => !v)}
                       disabled={!hasCoords}
                     >
@@ -1427,7 +1427,7 @@ export function BusLiveTelemetryPage() {
                     <Button
                       type="button"
                       size="xs"
-                      variant="outline"
+                      variant="neutral"
                       onClick={fitTrailBounds}
                       disabled={!hasCoords && packets.length === 0}
                     >
@@ -1573,7 +1573,7 @@ export function BusLiveTelemetryPage() {
                       <Button
                         type="button"
                         size="xs"
-                        variant="outline"
+                        variant="neutral"
                         onClick={() => void copyPacketJson(inspectedPacket)}
                       >
                         <Copy className="size-3.5" data-icon="inline-start" />

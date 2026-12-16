@@ -228,7 +228,7 @@ export const WifiTransferDialog: React.FC = () => {
               </div>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={handlePing}
                 disabled={isCheckingStatus || isUploading}
@@ -338,7 +338,7 @@ export const WifiTransferDialog: React.FC = () => {
                   {isUploading && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="neutral"
                       size="xs"
                       onClick={cancelTransfer}
                       className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -431,7 +431,7 @@ export const WifiTransferDialog: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
@@ -445,7 +445,7 @@ export const WifiTransferDialog: React.FC = () => {
                 <>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="neutral"
                     size="sm"
                     onClick={handleDownloadBackup}
                     disabled={isUploading}
@@ -456,11 +456,10 @@ export const WifiTransferDialog: React.FC = () => {
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="destructive"
                     size="sm"
                     onClick={discardPackage}
                     disabled={isUploading}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     title="Clear this package from offline storage"
                   >
                     <Trash2 data-icon="inline-start" />
@@ -474,7 +473,7 @@ export const WifiTransferDialog: React.FC = () => {
               {counts.failed > 0 && !isUploading && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   size="sm"
                   onClick={() => retryFailedFiles()}
                   disabled={Boolean(retryingFilePath)}
@@ -533,7 +532,7 @@ export const WifiTransferDialog: React.FC = () => {
               action={
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
                 >
@@ -559,7 +558,7 @@ export const WifiTransferDialog: React.FC = () => {
                       placeholder="Search failed paths..."
                       value={searchQuery}
                       onChange={setSearchQuery}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   )}
                 </div>
@@ -678,7 +677,7 @@ const FileCard: React.FC<FileCardProps> = ({
               </Badge>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 size="xs"
                 onClick={onCancel}
                 className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -696,7 +695,7 @@ const FileCard: React.FC<FileCardProps> = ({
               </Badge>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 size="xs"
                 onClick={onRetry}
                 disabled={isUploading || isRetrying}

@@ -161,7 +161,7 @@ export function AppSidebar() {
                             ? `${item.displayTitle} (Under Maintenance)`
                             : item.displayTitle
                         }
-                        className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
+                        className="h-(--control-height-lg) gap-2.5 rounded-lg px-2.5 text-sidebar-foreground transition-[color,background-color,box-shadow] duration-150 select-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs"
                       >
                         <Icon className="shrink-0" />
                         <span className="truncate">{item.displayTitle}</span>

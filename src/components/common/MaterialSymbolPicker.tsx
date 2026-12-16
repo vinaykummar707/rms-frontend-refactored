@@ -117,10 +117,9 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
           {selectedIcon && (
             <Button
               type="button"
-              variant="ghost"
+              variant="destructive"
               size="sm"
               onClick={handleClear}
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               Clear Symbol
             </Button>
@@ -213,7 +212,7 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
           <span className="text-xs text-muted-foreground tabular-nums">
             Showing {displayedSymbols.length} of {filteredSymbols.length} symbols
           </span>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="neutral" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
         </DialogFooter>

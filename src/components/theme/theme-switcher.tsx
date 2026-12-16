@@ -55,7 +55,7 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
                 render={
                   <Button
                     type="button"
-                    variant="default"
+                    variant="primary"
                     size={compact ? "icon" : "sm"}
                     className={compact ? "rounded-full" : "gap-1.5"}
                     aria-label="Switch application theme"

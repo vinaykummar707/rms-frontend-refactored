@@ -427,7 +427,7 @@ export function DepotsPage() {
           <>
             {canExcelImport && (
               <Button
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => setIsImportOpen(true)}
                 disabled={regions.length === 0 || !activeOrgId}
@@ -457,7 +457,7 @@ export function DepotsPage() {
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -606,7 +606,7 @@ export function DepotsPage() {
           }
           action={
             searchTerm ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
             ) : canManage ? (
@@ -680,7 +680,7 @@ export function DepotsPage() {
                 {canManage && (
                   <CardFooter className="justify-end gap-2">
                     <Button
-                      variant="outline"
+                      variant="neutral"
                       size="sm"
                       onClick={() => handleOpenEdit(depot)}
                     >
@@ -688,10 +688,9 @@ export function DepotsPage() {
                       Edit
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="destructive"
                       size="sm"
                       onClick={() => handlePromptDelete(depot)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 data-icon="inline-start" />
                       Delete
@@ -787,7 +786,7 @@ export function DepotsPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 onClick={() => setIsCreateOpen(false)}
                 disabled={isCreating}
               >
@@ -895,7 +894,7 @@ export function DepotsPage() {
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => setEditingDepot(null)}
                   disabled={isUpdating}
                 >

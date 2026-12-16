@@ -260,7 +260,7 @@ export function PremadeAudiosTable({
                       >
                         <Button
                           type="button"
-                          variant={isPlaying ? "default" : "outline"}
+                          variant={isPlaying ? "primary" : "neutral"}
                           size="sm"
                           onClick={() => onPlayAudio(audio.url)}
                         >
@@ -337,7 +337,7 @@ export function PremadeAudiosTable({
                           >
                             <Button
                               type="button"
-                              variant="soft"
+                              variant="secondary"
                               size="icon-xs"
                               onClick={() => onEdit(audio)}
                               aria-label={`Edit audio ${audio.reference_text}`}

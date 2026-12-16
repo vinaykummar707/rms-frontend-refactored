@@ -531,6 +531,7 @@ export function JourneyRouteMap({
         zoomControl={!headless}
         gestureHandling={navMode || headless ? "greedy" : "cooperative"}
         onMapReady={handleMapReady}
+        onMapError={() => setStatus("failed")}
         onDragstart={() => {
           if (navMode) setFollowBus(false);
         }}
@@ -571,7 +572,7 @@ export function JourneyRouteMap({
             <Button
               type="button"
               size="icon-xs"
-              variant={focusedStop === point || stops[index].role !== "Via" ? "default" : "secondary"}
+              variant={focusedStop === point || stops[index].role !== "Via" ? "primary" : "secondary"}
               className="relative rounded-full border-background font-semibold tabular-nums shadow-sm"
               aria-label={`${index + 1}. ${stops[index].name}, ${stops[index].role}`}
               onClick={() => focusStop(index)}
@@ -706,7 +707,7 @@ export function JourneyRouteMap({
               <Button
                 type="button"
                 size="sm"
-                variant={navMode ? "default" : "secondary"}
+                variant={navMode ? "primary" : "secondary"}
                 aria-pressed={navMode}
                 disabled={status !== "ready"}
                 onClick={() => (navMode ? exitNavigationMode() : enterNavigationMode())}
@@ -721,7 +722,7 @@ export function JourneyRouteMap({
               <Button
                 type="button"
                 size="sm"
-                variant={editing ? "default" : "secondary"}
+                variant={editing ? "primary" : "secondary"}
                 aria-pressed={editing}
                 disabled={status !== "ready"}
                 onClick={() => {
@@ -739,7 +740,7 @@ export function JourneyRouteMap({
               <Button
                 type="button"
                 size="sm"
-                variant={followBus ? "soft" : "secondary"}
+                variant={followBus ? "secondary" : "neutral"}
                 aria-pressed={followBus}
                 disabled={status !== "ready"}
                 onClick={() => {
@@ -928,7 +929,7 @@ export function JourneyRouteMap({
                   {editing && legKeys[index] && (
                     <Button
                       type="button"
-                      variant={activeIndex === index ? "default" : "secondary"}
+                      variant={activeIndex === index ? "primary" : "secondary"}
                       size="icon-xs"
                       className="shrink-0"
                       aria-label={`Edit leg ${stops[index - 1].name} to ${stop.name}`}

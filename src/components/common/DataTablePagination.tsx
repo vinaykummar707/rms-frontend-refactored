@@ -92,7 +92,7 @@ export function DataTablePagination({
           </span>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="icon-sm"
             onClick={() => onPageChange(1)}
             disabled={page <= 1}
@@ -102,7 +102,7 @@ export function DataTablePagination({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="icon-sm"
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1}
@@ -112,7 +112,7 @@ export function DataTablePagination({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="icon-sm"
             onClick={() => onPageChange(Math.min(safeTotalPages, page + 1))}
             disabled={page >= safeTotalPages}
@@ -122,7 +122,7 @@ export function DataTablePagination({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="icon-sm"
             onClick={() => onPageChange(safeTotalPages)}
             disabled={page >= safeTotalPages}

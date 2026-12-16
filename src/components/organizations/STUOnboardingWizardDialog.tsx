@@ -699,7 +699,7 @@ export function STUOnboardingWizardDialog({
 
                           <Button
                             type="button"
-                            variant="ghost"
+                            variant="neutral"
                             size="icon-sm"
                             onClick={() => handleRemoveRegion(reg.name)}
                             className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -842,7 +842,7 @@ export function STUOnboardingWizardDialog({
 
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="neutral"
                           size="icon-sm"
                           onClick={() => handleRemoveDepot(dep.name)}
                           className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -932,7 +932,7 @@ export function STUOnboardingWizardDialog({
                       />
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="neutral"
                         size="icon-sm"
                         className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         onClick={() => setShowPassword((prev) => !prev)}
@@ -1007,7 +1007,7 @@ export function STUOnboardingWizardDialog({
               {currentStep > 1 && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={handleBack}
                   disabled={isSubmitting}
                 >

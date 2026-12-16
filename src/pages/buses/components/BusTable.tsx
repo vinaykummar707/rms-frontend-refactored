@@ -188,7 +188,7 @@ export function BusTable({
                       <ActionTooltip label="Copy Wi-Fi IP">
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="neutral"
                           size="icon-xs"
                           onClick={() => copyIp(bus.wifi_ip!, "Wi-Fi IP")}
                           aria-label={`Copy Wi-Fi IP ${bus.wifi_ip}`}
@@ -243,7 +243,7 @@ export function BusTable({
                             >
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="neutral"
                                 size="icon-xs"
                                 onClick={() =>
                                   copyIp(cam.camera_ip, cam.label || "Camera IP")
@@ -320,7 +320,7 @@ export function BusTable({
                       {canUseITMS && onOpenTelemetry && (
                         <ActionTooltip label="Live Telemetry & Cameras">
                           <Button
-                            variant="soft"
+                            variant="secondary"
                             size="icon-xs"
                             onClick={() => onOpenTelemetry(bus)}
                             aria-label={`Open live telemetry for ${bus.registration_number}`}
@@ -333,7 +333,7 @@ export function BusTable({
                         <>
                           <ActionTooltip label="Edit bus">
                             <Button
-                              variant="soft"
+                              variant="neutral"
                               size="icon-xs"
                               onClick={() => onEdit(bus)}
                               aria-label={`Edit bus ${bus.registration_number}`}

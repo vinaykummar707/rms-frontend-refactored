@@ -171,7 +171,7 @@ function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
 
 function CarouselPrevious({
   className,
-  variant = "outline",
+  variant = "neutral",
   size = "icon-sm",
   ...props
 }: React.ComponentProps<typeof Button>) {
@@ -201,7 +201,7 @@ function CarouselPrevious({
 
 function CarouselNext({
   className,
-  variant = "outline",
+  variant = "neutral",
   size = "icon-sm",
   ...props
 }: React.ComponentProps<typeof Button>) {

@@ -169,6 +169,7 @@ export function StopLocationPickerDialog({
                 rotateTiltEnabled={false}
                 gestureHandling="greedy"
                 onMapReady={() => setMapStatus("ready")}
+                onMapError={() => setMapStatus("failed")}
                 onDragstart={() => setMoving(true)}
                 onIdle={(event) => {
                   setMoving(false);

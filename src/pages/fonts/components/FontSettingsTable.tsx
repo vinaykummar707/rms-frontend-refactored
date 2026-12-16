@@ -223,7 +223,7 @@ export function FontSettingsTable({
                     <ActionTooltip label="View all 6 zones">
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="neutral"
                         size="icon-xs"
                         onClick={() => onInspect(item)}
                         aria-label={`View font zones for ${item.name}`}
@@ -234,7 +234,7 @@ export function FontSettingsTable({
                     <ActionTooltip label="Edit font configuration">
                       <Button
                         type="button"
-                        variant="soft"
+                        variant="secondary"
                         size="icon-xs"
                         onClick={() => onEdit(item)}
                         aria-label={`Edit font configuration for ${item.name}`}

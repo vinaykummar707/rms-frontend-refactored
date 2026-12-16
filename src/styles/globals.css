@@ -7,6 +7,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:root {
+  --control-height-xs: 1.8rem;
+  --control-height-sm: 2rem;
+  --control-height-md: 2rem;
+  --control-height-lg: 2rem;
+  --control-height-xl: 2rem;
+  --tabs-height: 2rem;
+}
+
 @layer utilities {
   .shadow-surface {
     box-shadow: var(--shadow-surface);

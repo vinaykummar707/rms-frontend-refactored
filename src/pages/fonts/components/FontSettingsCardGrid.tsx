@@ -161,7 +161,7 @@ export function FontSettingsCardGrid({
                 <ActionTooltip label="Inspect all zones">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="neutral"
                     size="icon-xs"
                     onClick={() => onInspect(item)}
                     aria-label={`Inspect font zones for ${item.name}`}
@@ -172,7 +172,7 @@ export function FontSettingsCardGrid({
                 <ActionTooltip label="Edit">
                   <Button
                     type="button"
-                    variant="soft"
+                    variant="secondary"
                     size="icon-xs"
                     onClick={() => onEdit(item)}
                     aria-label={`Edit font configuration for ${item.name}`}

@@ -280,7 +280,7 @@ export function PremadeAudioPickerDialog({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
                         type="button"
-                        variant={isPlaying ? "default" : "outline"}
+                        variant={isPlaying ? "primary" : "neutral"}
                         size="sm"
                         onClick={() => handleTogglePlay(audio)}
                         disabled={!audio.url}
@@ -302,7 +302,7 @@ export function PremadeAudioPickerDialog({
                       <Button
                         type="button"
                         size="sm"
-                        variant={isAlreadyAdded ? "outline" : "default"}
+                        variant={isAlreadyAdded ? "neutral" : "primary"}
                         disabled={addingId !== null}
                         onClick={() => handleAdd(audio)}
                       >
@@ -332,7 +332,7 @@ export function PremadeAudioPickerDialog({
           </span>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             onClick={() => handleDialogOpenChange(false)}
           >
             Done

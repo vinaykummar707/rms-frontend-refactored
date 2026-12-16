@@ -407,7 +407,7 @@ export function BusRegistryPage() {
         actions={
           <>
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing || (!isPersonalScope && !activeOrgId)}
@@ -420,7 +420,7 @@ export function BusRegistryPage() {
             </Button>
             {(isPersonalScope || selectedDepot) && (
               <Button
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={handleExportBuses}
                 disabled={filteredBuses.length === 0}
@@ -438,7 +438,7 @@ export function BusRegistryPage() {
             )}
             {canExcelImport && selectedDepot && (
               <Button
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => setIsImportOpen(true)}
               >
@@ -448,7 +448,7 @@ export function BusRegistryPage() {
             )}
             {canUseTelemetry && (isPersonalScope || selectedDepot) && buses.length > 0 && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => navigate(`/home/buses/${buses[0].id}/telemetry`)}
               >
@@ -598,7 +598,7 @@ export function BusRegistryPage() {
           description="Create a region and depot first before registering buses."
           action={
             <Button
-              variant="outline"
+              variant="neutral"
               size="sm"
               render={<Link to="/home/regions" />}
               nativeButton={false}
@@ -614,7 +614,7 @@ export function BusRegistryPage() {
           description={`Create a depot under ${selectedRegion?.name ?? "this region"} to register buses.`}
           action={
             <Button
-              variant="outline"
+              variant="neutral"
               size="sm"
               render={<Link to="/home/depots" />}
               nativeButton={false}

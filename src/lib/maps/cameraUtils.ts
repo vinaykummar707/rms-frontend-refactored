@@ -32,40 +32,50 @@ export function cancelCameraAnimation(map: google.maps.Map) {
  * `easeTo`, so this tweens `moveCamera()` frame by frame. `durationMs <= 0` jumps instantly.
  */
 export function animateCamera(map: google.maps.Map, target: CameraTarget, durationMs = 500) {
+  if (!map || typeof map.moveCamera !== "function") return;
   cancelCameraAnimation(map);
   if (durationMs <= 0) {
-    map.moveCamera(target);
+    try {
+      map.moveCamera(target);
+    } catch {
+      // Ignore camera errors when the map fails quota or initialization.
+    }
     return;
   }
 
   const start = {
-    center: map.getCenter()?.toJSON(),
-    zoom: map.getZoom() ?? undefined,
-    heading: map.getHeading() ?? 0,
-    tilt: map.getTilt() ?? 0,
+    center: map.getCenter?.()?.toJSON(),
+    zoom: map.getZoom?.() ?? undefined,
+    heading: map.getHeading?.() ?? 0,
+    tilt: map.getTilt?.() ?? 0,
   };
   const begin = performance.now();
 
   const step = (now: number) => {
     const t = Math.min(1, (now - begin) / durationMs);
     const eased = easeInOut(t);
-    map.moveCamera({
-      ...(target.center && start.center
-        ? {
-          center: {
-            lat: lerp(start.center.lat, target.center.lat, eased),
-            lng: lerp(start.center.lng, target.center.lng, eased),
-          },
-        }
-        : {}),
-      ...(target.zoom !== undefined && start.zoom !== undefined
-        ? { zoom: lerp(start.zoom, target.zoom, eased) }
-        : {}),
-      ...(target.heading !== undefined
-        ? { heading: lerp(start.heading, shortestHeading(start.heading, target.heading), eased) }
-        : {}),
-      ...(target.tilt !== undefined ? { tilt: lerp(start.tilt, target.tilt, eased) } : {}),
-    });
+    try {
+      map.moveCamera({
+        ...(target.center && start.center
+          ? {
+            center: {
+              lat: lerp(start.center.lat, target.center.lat, eased),
+              lng: lerp(start.center.lng, target.center.lng, eased),
+            },
+          }
+          : {}),
+        ...(target.zoom !== undefined && start.zoom !== undefined
+          ? { zoom: lerp(start.zoom, target.zoom, eased) }
+          : {}),
+        ...(target.heading !== undefined
+          ? { heading: lerp(start.heading, shortestHeading(start.heading, target.heading), eased) }
+          : {}),
+        ...(target.tilt !== undefined ? { tilt: lerp(start.tilt, target.tilt, eased) } : {}),
+      });
+    } catch {
+      cancelCameraAnimation(map);
+      return;
+    }
     if (t < 1) tweens.set(map, requestAnimationFrame(step));
     else tweens.delete(map);
   };
@@ -88,20 +98,25 @@ export function fitMapBounds(
   bounds: google.maps.LatLngBoundsLiteral,
   { padding = 48, maxZoom, singlePointZoom }: FitBoundsOptions = {},
 ) {
+  if (!map || typeof map.fitBounds !== "function") return;
   cancelCameraAnimation(map);
   const isPoint = bounds.north === bounds.south && bounds.east === bounds.west;
   if (isPoint) {
     flyToPoint(
       map,
       { lat: bounds.north, lng: bounds.east },
-      singlePointZoom ?? maxZoom ?? map.getZoom() ?? undefined,
+      singlePointZoom ?? maxZoom ?? map.getZoom?.() ?? undefined,
       500,
     );
     return;
   }
-  map.fitBounds(bounds, padding);
-  if (maxZoom === undefined) return;
-  google.maps.event.addListenerOnce(map, "idle", () => {
-    if ((map.getZoom() ?? 0) > maxZoom) map.setZoom(maxZoom);
-  });
+  try {
+    map.fitBounds(bounds, padding);
+    if (maxZoom === undefined || typeof google === "undefined" || !google.maps?.event?.addListenerOnce) return;
+    google.maps.event.addListenerOnce(map, "idle", () => {
+      if ((map.getZoom?.() ?? 0) > maxZoom) map.setZoom(maxZoom);
+    });
+  } catch {
+    // Ignore camera errors when the map is unavailable.
+  }
 }

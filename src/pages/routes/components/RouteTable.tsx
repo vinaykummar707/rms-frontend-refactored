@@ -390,7 +390,7 @@ export function RouteTable({
                           {onPreviewMap && (
                             <ActionTooltip label="Preview Route Map" side="top">
                               <Button
-                                variant="outline"
+                                variant="neutral"
                                 size="icon-xs"
                                 onClick={() => onPreviewMap(route)}
                                 aria-label={`Preview map for route ${route.route_number}`}
@@ -404,7 +404,7 @@ export function RouteTable({
                             <>
                               <ActionTooltip label="Edit Route" side="top">
                                 <Button
-                                  variant="soft"
+                                  variant="secondary"
                                   size="icon-xs"
                                   onClick={() => onEdit?.(route.id)}
                                   aria-label={`Edit route ${route.route_number}`}
@@ -426,7 +426,7 @@ export function RouteTable({
 
                               <ActionTooltip label="Create Return Route" side="top">
                                 <Button
-                                  variant="outline"
+                                  variant="neutral"
                                   size="icon-xs"
                                   onClick={() => onReturn?.(route.id, "(Return)")}
                                   aria-label={`Create return route for ${route.route_number}`}
@@ -497,7 +497,7 @@ export function RouteTable({
                 }}
                 items={PAGE_SIZE_OPTIONS}
               >
-                <SelectTrigger size="sm" className="h-7 w-[68px] text-xs">
+                <SelectTrigger size="sm" className="w-[68px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -515,25 +515,23 @@ export function RouteTable({
           {/* Right side: Navigation Controls */}
           <div className="flex items-center gap-1">
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage(1)}
               disabled={currentPage === 1}
               title="First Page"
               aria-label="Go to first page"
-              className="h-7 w-7"
             >
               <ChevronsLeft className="h-3.5 w-3.5" />
             </Button>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
               title="Previous Page"
               aria-label="Go to previous page"
-              className="h-7 w-7"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -555,11 +553,11 @@ export function RouteTable({
                 return (
                   <Button
                     key={p}
-                    variant={isActive ? "default" : "outline"}
+                    variant={isActive ? "primary" : "neutral"}
                     size="icon-sm"
                     onClick={() => setCurrentPage(p)}
                     className={cn(
-                      "h-7 w-7 text-xs font-medium",
+                      "text-xs font-medium",
                       isActive && "pointer-events-none shadow-xs font-semibold"
                     )}
                     aria-label={`Page ${p}`}
@@ -572,25 +570,23 @@ export function RouteTable({
             </div>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
               disabled={currentPage === totalPages}
               title="Next Page"
               aria-label="Go to next page"
-              className="h-7 w-7"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage(totalPages)}
               disabled={currentPage === totalPages}
               title="Last Page"
               aria-label="Go to last page"
-              className="h-7 w-7"
             >
               <ChevronsRight className="h-3.5 w-3.5" />
             </Button>

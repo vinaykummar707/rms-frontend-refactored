@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { CheckCircle2, Info, Sparkles, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Eye, Info, Pencil, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -75,27 +75,60 @@ export function ThemeComponentPreview() {
         </div>
       </div>
 
-      {/* Buttons Showcase */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-card p-3">
-        <Button type="button" size="sm">
-          <Sparkles data-icon="inline-start" />
-          Primary Action
-        </Button>
-        <Button type="button" variant="soft" size="sm">
-          Soft Brand
-        </Button>
-        <Button type="button" variant="secondary" size="sm">
-          Secondary
-        </Button>
-        <Button type="button" variant="outline" size="sm">
-          Outline
-        </Button>
-        <Button type="button" variant="ghost" size="sm">
-          Ghost
-        </Button>
-        <Button type="button" variant="destructive" size="sm">
-          Destructive
-        </Button>
+      {/* Buttons, Icon Buttons & Select Variants Showcase */}
+      <div className="space-y-2.5 rounded-lg border border-border/80 bg-card p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="primary" size="sm">
+            <Sparkles data-icon="inline-start" />
+            Primary
+          </Button>
+          <Button type="button" variant="secondary" size="sm">
+            Secondary
+          </Button>
+          <Button type="button" variant="neutral" size="sm">
+            Neutral
+          </Button>
+          <Button type="button" variant="destructive" size="sm">
+            Destructive
+          </Button>
+          <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <IconButton type="button" variant="primary" size="icon-sm" aria-label="Preview primary icon button">
+            <Eye />
+          </IconButton>
+          <IconButton type="button" variant="secondary" size="icon-sm" aria-label="Preview secondary icon button">
+            <Pencil />
+          </IconButton>
+          <IconButton type="button" variant="neutral" size="icon-sm" aria-label="Preview neutral icon button">
+            <Info />
+          </IconButton>
+          <IconButton type="button" variant="destructive" size="icon-sm" aria-label="Preview destructive icon button">
+            <Trash2 />
+          </IconButton>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["primary", "secondary", "neutral"] as const).map((variant) => (
+            <Select
+              key={variant}
+              value={previewDepot}
+              onValueChange={(val) => val && setPreviewDepot(val)}
+              items={PREVIEW_DEPOTS}
+            >
+              <SelectTrigger variant={variant} size="sm" className="w-[155px] capitalize">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {PREVIEW_DEPOTS.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>
+                      {d.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          ))}
+        </div>
       </div>
 
       <Tabs value={previewTab} onValueChange={setPreviewTab}>

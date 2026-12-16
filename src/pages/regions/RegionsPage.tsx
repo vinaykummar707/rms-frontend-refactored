@@ -356,7 +356,7 @@ export function RegionsPage() {
           <>
             {canExcelImport && (
               <Button
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => setIsImportOpen(true)}
                 disabled={!activeOrgId}
@@ -372,7 +372,7 @@ export function RegionsPage() {
               </Button>
             )}
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -397,16 +397,17 @@ export function RegionsPage() {
             placeholder="Search regions by name..."
           />
           {viewMode === "map" && mapRegionId && (
-            <Badge variant="brand" className="gap-1.5">
-              Region filter active
-              <button
+            <div className="flex items-center gap-1.5">
+              <Badge variant="brand">Region filter active</Badge>
+              <Button
                 type="button"
-                className="underline hover:no-underline"
+                variant="secondary"
+                size="xs"
                 onClick={() => setMapRegionId(null)}
               >
                 Show all
-              </button>
-            </Badge>
+              </Button>
+            </div>
           )}
         </div>
 
@@ -482,7 +483,7 @@ export function RegionsPage() {
           }
           action={
             searchTerm ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchTerm("")}>
+              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
                 Clear Search
               </Button>
             ) : canManage ? (
@@ -553,7 +554,7 @@ export function RegionsPage() {
                     <CardFooter className={canUsePAS ? "justify-between gap-2" : "justify-end gap-2"}>
                       {canUsePAS && (
                         <Button
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                           onClick={() => {
                             setMapRegionId(region.id);
@@ -567,7 +568,7 @@ export function RegionsPage() {
                       {canManage && (
                         <div className="flex items-center gap-2">
                           <Button
-                            variant="outline"
+                            variant="neutral"
                             size="sm"
                             onClick={() => handleOpenEdit(region)}
                           >
@@ -575,10 +576,9 @@ export function RegionsPage() {
                             Edit
                           </Button>
                           <Button
-                            variant="outline"
+                            variant="destructive"
                             size="sm"
                             onClick={() => handlePromptDelete(region)}
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           >
                             <Trash2 data-icon="inline-start" />
                             Delete
@@ -641,7 +641,7 @@ export function RegionsPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 onClick={() => setIsCreateOpen(false)}
                 disabled={isCreating}
               >
@@ -714,7 +714,7 @@ export function RegionsPage() {
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() => setEditingRegion(null)}
                   disabled={isUpdating}
                 >

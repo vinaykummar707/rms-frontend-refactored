@@ -1245,7 +1245,7 @@ export function AccessRegistryPage() {
                             {assignedThemeId && (
                               <Button
                                 type="button"
-                                variant="outline"
+                                variant="neutral"
                                 size="sm"
                                 disabled={orgThemeMutation.isPending}
                                 onClick={() =>

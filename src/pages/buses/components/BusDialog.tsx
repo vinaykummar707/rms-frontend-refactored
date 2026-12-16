@@ -428,7 +428,7 @@ export function BusDialog({
                 </div>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   size="sm"
                   onClick={handleAddCamera}
                 >
@@ -456,10 +456,9 @@ export function BusDialog({
                         </span>
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="destructive"
                           size="icon-xs"
                           onClick={() => handleRemoveCamera(idx)}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Remove camera ${idx + 1}`}
                         >
                           <Trash2 className="size-3.5" />
@@ -611,7 +610,7 @@ export function BusDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >

@@ -115,8 +115,8 @@ function AnnouncementLog({
                 key={key}
                 type="button"
                 size="xs"
-                variant={filter === key ? "secondary" : "ghost"}
-                className="h-6 px-2 text-[11px]"
+                variant={filter === key ? "secondary" : "neutral"}
+                className="px-2 text-[11px]"
                 onClick={() => setFilter(key)}
               >
                 {label}
@@ -126,8 +126,8 @@ function AnnouncementLog({
           <Button
             type="button"
             size="xs"
-            variant="outline"
-            className="h-6 px-2 text-[11px]"
+            variant="neutral"
+            className="px-2 text-[11px]"
             aria-label={`Export QA log for ${routeNumber || "route"} ${isReturn ? "return" : "outbound"}`}
             onClick={onExportQaLog}
           >
@@ -444,7 +444,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button type="button" size="sm" variant="outline" onClick={onExit}>
+                <Button type="button" size="sm" variant="neutral" onClick={onExit}>
                   <ChevronLeft aria-hidden="true" data-icon="inline-start" />
                   Back
                 </Button>
@@ -482,7 +482,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                   Start trip
                 </Button>
               )}
-              <Button type="button" size="sm" variant={snapshot.canUsePAS ? "outline" : "default"} onClick={() => dispatch({ type: "start", mode: "boards" })}>
+              <Button type="button" size="sm" variant={snapshot.canUsePAS ? "neutral" : "primary"} onClick={() => dispatch({ type: "start", mode: "boards" })}>
                 Preview boards
               </Button>
             </div>
@@ -500,7 +500,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     <Button
                       type="button"
                       size="icon-sm"
-                      variant="outline"
+                      variant="neutral"
                       aria-label="Restart"
                       onClick={() => dispatch({ type: "command", command: { kind: "restart" } })}
                     >
@@ -555,7 +555,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                       <Button
                         type="button"
                         size="sm"
-                        variant={sound ? "soft" : "outline"}
+                        variant={sound ? "secondary" : "neutral"}
                         aria-label="Announcement audio"
                         aria-pressed={sound}
                         onClick={() => setSound(!sound)}
@@ -582,7 +582,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     <Button
                       type="button"
                       size="sm"
-                      variant={showMapPanel ? "soft" : "outline"}
+                      variant={showMapPanel ? "secondary" : "neutral"}
                       aria-label="Toggle map panel"
                       aria-pressed={showMapPanel}
                       disabled={showMapPanel && visiblePanelCount <= 1}
@@ -604,7 +604,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                   <Button
                     type="button"
                     size="sm"
-                    variant={showBoardsPanel ? "soft" : "outline"}
+                    variant={showBoardsPanel ? "secondary" : "neutral"}
                     aria-label="Toggle boards panel"
                     aria-pressed={showBoardsPanel}
                     disabled={showBoardsPanel && visiblePanelCount <= 1}
@@ -625,7 +625,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                   <Button
                     type="button"
                     size="sm"
-                    variant={showQueuesPanel ? "soft" : "outline"}
+                    variant={showQueuesPanel ? "secondary" : "neutral"}
                     aria-label="Toggle queues panel"
                     aria-pressed={showQueuesPanel}
                     disabled={showQueuesPanel && visiblePanelCount <= 1}

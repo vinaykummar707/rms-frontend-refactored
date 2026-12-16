@@ -54,7 +54,7 @@ export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
               Raw route configuration payload inspected for simulator and hardware export.
             </DialogDescription>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+          <Button type="button" variant="secondary" size="sm" onClick={handleCopy}>
             {copied ? (
               <>
                 <Check className="text-success" data-icon="inline-start" />
@@ -76,7 +76,7 @@ export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="neutral" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
         </DialogFooter>

@@ -69,7 +69,7 @@ export function ErrorState({
       <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <span>{message}</span>
         {onRetry && (
-          <Button variant="outline" size="sm" onClick={onRetry} className="shrink-0">
+          <Button variant="neutral" size="sm" onClick={onRetry} className="shrink-0">
             <RefreshCw data-icon="inline-start" />
             {retryLabel}
           </Button>

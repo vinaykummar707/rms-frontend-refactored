@@ -494,7 +494,7 @@ export function BusKioskPage() {
         actions={
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             size="sm"
             onClick={toggleFullscreen}
           >
@@ -665,7 +665,7 @@ export function BusKioskPage() {
               <Button
                 type="button"
                 size="sm"
-                variant={sim.isPlaying ? "secondary" : "default"}
+                variant={sim.isPlaying ? "secondary" : "primary"}
                 onClick={sim.isPlaying ? pause : play}
                 disabled={!parsedRoute || parsedRoute.stops.length < 2}
               >
@@ -685,7 +685,7 @@ export function BusKioskPage() {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="neutral"
                 onClick={() => jumpToStop(Math.max(0, sim.currentSegmentIndex - 1))}
                 disabled={!parsedRoute || sim.currentSegmentIndex === 0}
                 title="Previous Stop"
@@ -696,7 +696,7 @@ export function BusKioskPage() {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="neutral"
                 onClick={() =>
                   jumpToStop(
                     Math.min(
@@ -718,7 +718,7 @@ export function BusKioskPage() {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="neutral"
                 onClick={reset}
                 disabled={!parsedRoute}
                 title="Reset Simulation"
@@ -729,7 +729,7 @@ export function BusKioskPage() {
               <Button
                 type="button"
                 size="sm"
-                variant={sim.pasMuted ? "outline" : "secondary"}
+                variant={sim.pasMuted ? "neutral" : "secondary"}
                 onClick={() => setPasMuted(!sim.pasMuted)}
                 title={sim.pasMuted ? "Unmute PAS Audio" : "Mute PAS Audio"}
               >
@@ -747,7 +747,7 @@ export function BusKioskPage() {
                   key={pin}
                   type="button"
                   size="xs"
-                  variant={stagePin === pin ? "default" : "outline"}
+                  variant={stagePin === pin ? "primary" : "neutral"}
                   onClick={() => setStagePin(pin)}
                   className="capitalize"
                 >
@@ -765,7 +765,7 @@ export function BusKioskPage() {
                   key={sec}
                   type="button"
                   size="xs"
-                  variant={stageIntervalSec === sec ? "secondary" : "ghost"}
+                  variant={stageIntervalSec === sec ? "secondary" : "neutral"}
                   onClick={() => setStageIntervalSec(sec)}
                   title="Map & Stops display interval"
                 >
@@ -777,7 +777,7 @@ export function BusKioskPage() {
                   key={scale}
                   type="button"
                   size="xs"
-                  variant={sim.timeScale === scale ? "secondary" : "ghost"}
+                  variant={sim.timeScale === scale ? "secondary" : "neutral"}
                   onClick={() => setTimeScale(scale)}
                 >
                   {scale}x
@@ -787,7 +787,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant="outline"
+                  variant="neutral"
                   onClick={() =>
                     setFallbackLegKm((prev) =>
                       prev === 2.5 ? 5 : prev === 5 ? 1.5 : 2.5
@@ -817,7 +817,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant={mapNavEnabled ? "default" : "outline"}
+                  variant={mapNavEnabled ? "primary" : "neutral"}
                   aria-pressed={mapNavEnabled}
                   disabled={!parsedRoute.hasCoordinates}
                   onClick={() => setMapNavEnabled((prev) => !prev)}
@@ -829,7 +829,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant={mapTurnHud ? "default" : "outline"}
+                  variant={mapTurnHud ? "primary" : "neutral"}
                   aria-pressed={mapTurnHud}
                   disabled={!parsedRoute.hasCoordinates}
                   onClick={() => {
@@ -844,7 +844,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant={map3D ? "secondary" : "outline"}
+                  variant={map3D ? "secondary" : "neutral"}
                   aria-pressed={map3D}
                   disabled={!parsedRoute.hasCoordinates || !mapNavEnabled}
                   onClick={() => setMap3D((prev) => !prev)}
@@ -855,7 +855,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant={mapFollowBus ? "soft" : "outline"}
+                  variant={mapFollowBus ? "secondary" : "neutral"}
                   aria-pressed={mapFollowBus}
                   disabled={!parsedRoute.hasCoordinates}
                   onClick={() => setMapFollowBus((prev) => !prev)}
@@ -868,7 +868,7 @@ export function BusKioskPage() {
                   <Button
                     type="button"
                     size="xs"
-                    variant={mapVoiceEnabled ? "soft" : "outline"}
+                    variant={mapVoiceEnabled ? "secondary" : "neutral"}
                     aria-pressed={mapVoiceEnabled}
                     disabled={!parsedRoute.hasCoordinates || !mapNavEnabled}
                     onClick={() => setMapVoiceEnabled((prev) => !prev)}
@@ -885,7 +885,7 @@ export function BusKioskPage() {
                 <Button
                   type="button"
                   size="xs"
-                  variant="outline"
+                  variant="neutral"
                   disabled={!parsedRoute.hasCoordinates}
                   onClick={() => {
                     setMapFollowBus(false);
@@ -1246,7 +1246,7 @@ export function BusKioskPage() {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="neutral"
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="size-3.5" data-icon="inline-start" />
@@ -1314,8 +1314,7 @@ export function BusKioskPage() {
                     <Button
                       type="button"
                       size="icon-xs"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive hover:bg-destructive-subtle"
+                      variant="destructive"
                       onClick={() => handleRemoveAd(ad)}
                       aria-label={`Remove ${ad.title}`}
                     >

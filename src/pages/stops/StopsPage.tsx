@@ -422,7 +422,7 @@ export function StopsPage() {
           <>
             {canManageAudio && (
               <Button
-                variant="soft"
+                variant="secondary"
                 size="sm"
                 onClick={handleExportStopAudios}
                 disabled={isExportingAudios || isRefreshing || stopsWithAudioCount === 0}
@@ -447,7 +447,7 @@ export function StopsPage() {
             )}
 
             <Button
-              variant="soft"
+              variant="secondary"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -461,7 +461,7 @@ export function StopsPage() {
 
             {canExcelImport && (
               <Button
-                variant="outline"
+                variant="neutral"
                 size="sm"
                 onClick={() => setIsImportOpen(true)}
                 disabled={!isPersonalScope && !selectedDepot}

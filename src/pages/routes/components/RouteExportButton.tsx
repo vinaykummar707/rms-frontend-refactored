@@ -36,7 +36,7 @@ export function RouteExportButton({
   if (!canUsePAS) {
     return (
       <Button
-        variant="soft"
+        variant="secondary"
         size="sm"
         onClick={() => onExport("pis")}
         disabled={isExporting}
@@ -55,7 +55,7 @@ export function RouteExportButton({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="soft" size="sm" disabled={isExporting}>
+          <Button variant="secondary" size="sm" disabled={isExporting}>
             {isExporting ? (
               <Spinner data-icon="inline-start" />
             ) : (

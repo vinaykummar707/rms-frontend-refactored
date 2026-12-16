@@ -349,7 +349,7 @@ export function StopsTable({
                           >
                             <Button
                               type="button"
-                              variant={isPlaying ? "default" : "outline"}
+                              variant={isPlaying ? "primary" : "neutral"}
                               size="sm"
                               onClick={() => onPlayAudio(audio!.url)}
                             >
@@ -372,7 +372,7 @@ export function StopsTable({
                               <ActionTooltip label="Replace audio file (.mp3, .wav)" side="top">
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="neutral"
                                   size="icon-sm"
                                   disabled={
                                     uploadingStopId === stop.id ||
@@ -395,7 +395,7 @@ export function StopsTable({
                               >
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="neutral"
                                   size="icon-sm"
                                   disabled={
                                     generatingStopId === stop.id ||
@@ -416,9 +416,8 @@ export function StopsTable({
                               <ActionTooltip label="Delete audio announcement" side="top">
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="destructive"
                                   size="icon-sm"
-                                  className="text-muted-foreground hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
                                   onClick={() => setConfirmDeleteAudioStop(stop)}
                                   aria-label={`Delete audio for ${stop.name}`}
                                 >
@@ -435,7 +434,7 @@ export function StopsTable({
                               <ActionTooltip label="Upload audio file (.mp3, .wav)" side="top">
                                 <Button
                                   type="button"
-                                  variant="default"
+                                  variant="primary"
                                   size="sm"
                                   disabled={
                                     uploadingStopId === stop.id ||
@@ -463,7 +462,7 @@ export function StopsTable({
                               >
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="neutral"
                                   size="sm"
                                   disabled={
                                     generatingStopId === stop.id ||
@@ -514,7 +513,7 @@ export function StopsTable({
                         <div className="flex items-center justify-end gap-1">
                           <ActionTooltip label="Edit Stop" side="top">
                             <Button
-                              variant="soft"
+                              variant="secondary"
                               size="icon-xs"
                               onClick={() => onEdit(stop)}
                               aria-label={`Edit stop ${stop.name}`}
@@ -583,7 +582,7 @@ export function StopsTable({
                 }}
                 items={PAGE_SIZE_OPTIONS}
               >
-                <SelectTrigger size="sm" className="h-7 w-[68px] text-xs">
+                <SelectTrigger size="sm" className="w-[68px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -601,25 +600,23 @@ export function StopsTable({
           {/* Right side: Navigation Controls */}
           <div className="flex items-center gap-1">
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage(1)}
               disabled={currentPage === 1}
               title="First Page"
               aria-label="Go to first page"
-              className="h-7 w-7"
             >
               <ChevronsLeft className="h-3.5 w-3.5" />
             </Button>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
               title="Previous Page"
               aria-label="Go to previous page"
-              className="h-7 w-7"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -641,11 +638,11 @@ export function StopsTable({
                 return (
                   <Button
                     key={p}
-                    variant={isActive ? "default" : "outline"}
+                    variant={isActive ? "primary" : "neutral"}
                     size="icon-sm"
                     onClick={() => setCurrentPage(p)}
                     className={cn(
-                      "h-7 w-7 text-xs font-medium",
+                      "text-xs font-medium",
                       isActive && "pointer-events-none shadow-xs font-semibold"
                     )}
                     aria-label={`Page ${p}`}
@@ -658,25 +655,23 @@ export function StopsTable({
             </div>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
               disabled={currentPage === totalPages}
               title="Next Page"
               aria-label="Go to next page"
-              className="h-7 w-7"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
 
             <Button
-              variant="outline"
+              variant="neutral"
               size="icon-sm"
               onClick={() => setCurrentPage(totalPages)}
               disabled={currentPage === totalPages}
               title="Last Page"
               aria-label="Go to last page"
-              className="h-7 w-7"
             >
               <ChevronsRight className="h-3.5 w-3.5" />
             </Button>

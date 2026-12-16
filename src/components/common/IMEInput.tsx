@@ -156,7 +156,7 @@ export const IMEInput = forwardRef<HTMLInputElement, IMEInputProps>(
           value={value}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          className={cn("text-xs h-8 font-medium", className)}
+          className={cn("text-xs font-medium", className)}
           {...otherProps}
         />
         {suggestions.length > 0 && (

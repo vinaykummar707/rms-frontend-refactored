@@ -71,7 +71,7 @@ export function ConfirmAlertDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
-            variant={tone === "destructive" ? "destructive" : "default"}
+            variant={tone === "destructive" ? "destructive" : "primary"}
             disabled={loading || disabled}
             onClick={onConfirm}
           >

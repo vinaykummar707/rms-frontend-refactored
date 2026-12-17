@@ -1,10 +1,12 @@
 /* Theme 25: Indigo Volt Soft
  * Category: Technical | Mode: Dark | Density: Balanced | Radius: 10px
  */
+:root[data-theme="indigo-volt-soft"],
 [data-theme="indigo-volt-soft"] {
-    --background: #161822;
+    color-scheme: dark;
+    --background: #14151C;
     --foreground: #E4E7F2;
-    --card: #1E212E;
+    --card: #1C1E28;
     --card-foreground: #E4E7F2;
     --popover: #242838;
     --popover-foreground: #E4E7F2;
@@ -23,20 +25,21 @@
     --input: #73788A;
     --ring: #8E9CFF;
 
-    --surface: #1A1D28;
+    --surface: #171821;
     --surface-raised: #242838;
-    --surface-sunken: #12141D;
-    --surface-tinted: #202433;
+    --surface-sunken: #0E0F15;
+    --surface-tinted: #25293B;
     --surface-brand: #232945;
     --surface-brand-foreground: #E4E7F2;
     --surface-hover: #272C3D;
-    --surface-selected: #272E4D;
+    --surface-selected: #2F375C;
     --surface-selected-foreground: #C7D0FF;
     --surface-overlay: rgba(11, 13, 20, 0.74);
 
     --brand: #8E9CFF;
     --brand-foreground: #0F1326;
-    --brand-subtle: #252B47;
+    --brand-text: #9EAAFF;
+    --brand-subtle: #222742;
     --brand-subtle-foreground: #C7D0FF;
     --brand-emphasis: #A5B1FF;
     --brand-emphasis-foreground: #0F1326;

@@ -220,7 +220,7 @@ export function RoutePreviewMapDialog({
                       : `~${primaryTotalKm} km (straight)`}
                   </span>
                   {(primaryRoad.isRouting || oppositeRoad.isRouting) && (
-                    <span className="ml-2 inline-flex items-center gap-1 text-primary">
+                    <span className="ml-2 inline-flex items-center gap-1 text-brand-text">
                       <Spinner className="size-3" />
                       Calculating road path…
                     </span>

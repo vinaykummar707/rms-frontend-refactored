@@ -312,7 +312,7 @@ export function BusDialog({
       <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
         <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
               <Bus className="size-5" />
             </div>
             <div>
@@ -413,7 +413,7 @@ export function BusDialog({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Camera className="size-4 text-primary" />
+                  <Camera className="size-4 text-brand-text" />
                   <div>
                     <h4 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                       <span>Attached Cameras</span>

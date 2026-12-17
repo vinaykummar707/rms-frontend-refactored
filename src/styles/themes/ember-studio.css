@@ -1,8 +1,10 @@
 /* Theme 22: Ember Studio
  * Category: Expressive | Mode: Dark | Density: Balanced | Radius: 12px
  */
+:root[data-theme="ember-studio"],
 [data-theme="ember-studio"] {
-    --background: #0D0D0F;
+    color-scheme: dark;
+    --background: #0E0E10;
     --foreground: #F4F4F5;
     --card: #151518;
     --card-foreground: #F4F4F5;
@@ -19,24 +21,25 @@
     --accent-foreground: #C4B5FD;
     --destructive: #F87171;
     --destructive-foreground: #3B0909;
-    --border: #27272C;
+    --border: #383842;
     --input: #6F6F74;
     --ring: #FF633B;
 
     --surface: #111114;
     --surface-raised: #1B1B1F;
-    --surface-sunken: #08080A;
-    --surface-tinted: #18181C;
+    --surface-sunken: #09090B;
+    --surface-tinted: #201E24;
     --surface-brand: #2B1712;
     --surface-brand-foreground: #F4F4F5;
     --surface-hover: #222227;
-    --surface-selected: #2D1812;
+    --surface-selected: #3B1E16;
     --surface-selected-foreground: #FF9E85;
     --surface-overlay: rgba(8, 8, 10, 0.78);
 
     --brand: #FF633B;
     --brand-foreground: #0B0B0D;
-    --brand-subtle: #2D1812;
+    --brand-text: #FF7852;
+    --brand-subtle: #261510;
     --brand-subtle-foreground: #FF9E85;
     --brand-emphasis: #FF7D5C;
     --brand-emphasis-foreground: #0B0B0D;

@@ -1,8 +1,10 @@
 /* Theme 19: Neon Volt Light
  * Category: Technical | Mode: Light | Density: Balanced | Radius: 10px
  */
+:root[data-theme="neon-volt-light"],
 [data-theme="neon-volt-light"] {
-    --background: #F6F7F8;
+    color-scheme: light;
+    --background: #F4F5F4;
     --foreground: #11130F;
     --card: #FFFFFF;
     --card-foreground: #11130F;
@@ -11,7 +13,7 @@
 
     --primary: #D4EC2A;
     --primary-foreground: #090B06;
-    --secondary: #F0F2F0;
+    --secondary: #E7ECE6;
     --secondary-foreground: #11130F;
     --muted: #ECEFF0;
     --muted-foreground: #54594E;
@@ -19,24 +21,25 @@
     --accent-foreground: #222B05;
     --destructive: #DC2626;
     --destructive-foreground: #FFFFFF;
-    --border: #D7DCDD;
-    --input: #83877D;
-    --ring: #798F0E;
+    --border: #C6CECF;
+    --input: #757970;
+    --ring: #6A7E0B;
 
-    --surface: #F7F8F4;
+    --surface: #F5F6F5;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #ECEFF0;
-    --surface-tinted: #F4F6F4;
+    --surface-sunken: #EBEDEB;
+    --surface-tinted: #EFF4E4;
     --surface-brand: #EDF5C4;
     --surface-brand-foreground: #222B05;
     --surface-hover: #EBEFF0;
-    --surface-selected: #ECF3DC;
+    --surface-selected: #DCE9BD;
     --surface-selected-foreground: #2E3A08;
     --surface-overlay: rgba(19, 24, 30, 0.32);
 
     --brand: #D4EC2A;
     --brand-foreground: #090B06;
-    --brand-subtle: #F0F5E0;
+    --brand-text: #4B5D07;
+    --brand-subtle: #F3F7E6;
     --brand-subtle-foreground: #2E3A08;
     --brand-emphasis: #BFE018;
     --brand-emphasis-foreground: #090B06;

@@ -10,21 +10,21 @@
   color-scheme: light;
 
   /* ── Canvas & Surfaces ── */
-  --background: #F7F8FA;
+  --background: #F3F4F6;
   --foreground: #16171C;
   --card: #FFFFFF;
   --card-foreground: #16171C;
   --popover: #FFFFFF;
   --popover-foreground: #16171C;
 
-  --surface: #F7F7FA;
+  --surface: #F5F5F7;
   --surface-raised: #FFFFFF;
-  --surface-sunken: #EEF0F3;
-  --surface-tinted: #F4F5FA;
+  --surface-sunken: #EAECEF;
+  --surface-tinted: #EFF0FA;
   --surface-brand: #16171C;
   --surface-brand-foreground: #FFFFFF;
   --surface-hover: #EBEEF3;
-  --surface-selected: #ECEDF9;
+  --surface-selected: #DFDCF8;
   --surface-selected-foreground: #4720BD;
   --surface-overlay: rgba(23, 27, 36, 0.32);
 
@@ -33,14 +33,15 @@
   --primary-foreground: #FFFFFF;
   --brand: #673DE6;
   --brand-foreground: #FFFFFF;
-  --brand-subtle: #F0F0FA;
+    --brand-text: #5B32D6;
+  --brand-subtle: #F2F1FC;
   --brand-subtle-foreground: #4720BD;
   --brand-emphasis: #5327D6;
   --brand-emphasis-foreground: #FFFFFF;
   --brand-border: #CFCAEE;
 
   /* ── Secondary & Muted ── */
-  --secondary: #F1F2F6;
+  --secondary: #E7E9F2;
   --secondary-foreground: #16171C;
   --muted: #EDEFF3;
   --muted-foreground: #525464;
@@ -48,7 +49,7 @@
   --accent-foreground: #4720BD;
 
   /* ── Borders & Inputs ── */
-  --border: #DBDFE5;
+  --border: #C7CBD9;
   --input: #838488;
   --ring: #673DE6;
 

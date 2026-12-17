@@ -1,8 +1,10 @@
 /* Theme 06: Royal Amethyst
  * Category: Expressive | Mode: Light | Density: Comfortable | Radius: 10px
  */
+:root[data-theme="royal-amethyst"],
 [data-theme="royal-amethyst"] {
-    --background: #F3F2F9;
+    color-scheme: light;
+    --background: #F4F4F7;
     --foreground: #261447;
     --card: #FFFFFF;
     --card-foreground: #261447;
@@ -23,20 +25,21 @@
     --input: #8972B4;
     --ring: #7C3AED;
 
-    --surface: #F3EEFC;
+    --surface: #F5F5F8;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E8E7F3;
+    --surface-sunken: #EBEBF0;
     --surface-tinted: #F0EFF9;
     --surface-brand: #35205E;
     --surface-brand-foreground: #F3E8FF;
     --surface-hover: #E4E2F5;
-    --surface-selected: #D6CFF5;
+    --surface-selected: #D5CDF5;
     --surface-selected-foreground: #1F0E3D;
     --surface-overlay: rgba(29, 26, 54, 0.32);
 
     --brand: #7C3AED;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #E6E1FA;
+    --brand-text: #6322CE;
+    --brand-subtle: #EEEBFC;
     --brand-subtle-foreground: #4C1D95;
     --brand-emphasis: #5B21B6;
     --brand-emphasis-foreground: #FFFFFF;

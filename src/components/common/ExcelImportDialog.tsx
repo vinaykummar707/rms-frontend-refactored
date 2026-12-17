@@ -141,7 +141,7 @@ export function ExcelImportDialog<TPayload>({
       <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col overflow-hidden sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="size-4 text-primary" />
+            <FileSpreadsheet className="size-4 text-brand-text" />
             <span>{title}</span>
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>

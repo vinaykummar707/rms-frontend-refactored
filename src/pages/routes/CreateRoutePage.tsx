@@ -130,7 +130,7 @@ export const CreateRoutePage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center bg-background gap-3">
-        <Spinner className="size-7 text-primary" />
+        <Spinner className="size-7 text-brand-text" />
         <p className="text-sm text-muted-foreground font-medium">
           Loading route configuration...
         </p>

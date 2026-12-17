@@ -31,7 +31,7 @@ export function HomeLayoutPlaceholder() {
             <span className="font-bold text-lg tracking-tight">
               {agencyBranding?.display_name || "Navitronix RMS"}
             </span>
-            <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-brand-text">
               Refactored
             </span>
           </div>

@@ -47,7 +47,7 @@ export const JsonViewerDialog: React.FC<JsonViewerDialogProps> = ({
         <DialogHeader className="flex-row items-start justify-between gap-4 pr-8">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Code2 className="size-4 text-primary" />
+              <Code2 className="size-4 text-brand-text" />
               <DialogTitle>{title}</DialogTitle>
             </div>
             <DialogDescription>

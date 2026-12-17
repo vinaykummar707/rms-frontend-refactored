@@ -68,7 +68,7 @@ export function AgencyBrandingSection({
     <section className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <WandSparkles className="mt-0.5 size-4 text-primary" />
+          <WandSparkles className="mt-0.5 size-4 text-brand-text" />
           <div>
             <h3 className="text-sm font-semibold text-foreground">Agency Mode</h3>
             <p className="mt-1 text-xs text-muted-foreground">

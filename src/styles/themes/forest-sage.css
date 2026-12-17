@@ -1,10 +1,12 @@
 /* Theme 07: Forest & Sage
  * Category: Natural | Mode: Light | Density: Comfortable | Radius: 10px
  */
+:root[data-theme="forest-sage"],
 [data-theme="forest-sage"] {
-    --background: #F2F4F3;
+    color-scheme: light;
+    --background: #F4F5F4;
     --foreground: #172E22;
-    --card: #FCFDF9;
+    --card: #FFFFFF;
     --card-foreground: #172E22;
     --popover: #FCFDF9;
     --popover-foreground: #172E22;
@@ -23,20 +25,21 @@
     --input: #6E8667;
     --ring: #38734F;
 
-    --surface: #EEF4EA;
+    --surface: #F5F6F5;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E5EBE8;
+    --surface-sunken: #EAECEB;
     --surface-tinted: #EDF2EE;
     --surface-brand: #233F30;
     --surface-brand-foreground: #E6F2E3;
     --surface-hover: #DFE8E2;
-    --surface-selected: #CDE0CB;
+    --surface-selected: #C8DEC6;
     --surface-selected-foreground: #11241A;
     --surface-overlay: rgba(23, 36, 39, 0.32);
 
     --brand: #38734F;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #DBEADE;
+    --brand-text: #27573A;
+    --brand-subtle: #E7F2E8;
     --brand-subtle-foreground: #19422A;
     --brand-emphasis: #234D34;
     --brand-emphasis-foreground: #FFFFFF;

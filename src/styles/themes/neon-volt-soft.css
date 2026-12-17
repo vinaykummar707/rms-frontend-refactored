@@ -1,8 +1,10 @@
 /* Theme 23: Neon Volt Soft
  * Category: Technical | Mode: Dark | Density: Balanced | Radius: 10px
  */
+:root[data-theme="neon-volt-soft"],
 [data-theme="neon-volt-soft"] {
-    --background: #171A17;
+    color-scheme: dark;
+    --background: #151715;
     --foreground: #E3E7DD;
     --card: #1F231E;
     --card-foreground: #E3E7DD;
@@ -19,24 +21,25 @@
     --accent-foreground: #D7EA6E;
     --destructive: #F87171;
     --destructive-foreground: #3B0909;
-    --border: #333A31;
+    --border: #3B4237;
     --input: #747A72;
     --ring: #BBD42A;
 
-    --surface: #1B1E1A;
+    --surface: #181B18;
     --surface-raised: #242923;
-    --surface-sunken: #131613;
-    --surface-tinted: #212620;
+    --surface-sunken: #0F110F;
+    --surface-tinted: #282F26;
     --surface-brand: #262E17;
     --surface-brand-foreground: #E3E7DD;
     --surface-hover: #282E26;
-    --surface-selected: #2A3319;
+    --surface-selected: #34401E;
     --surface-selected-foreground: #D7EA6E;
     --surface-overlay: rgba(12, 14, 12, 0.74);
 
     --brand: #BBD42A;
     --brand-foreground: #121508;
-    --brand-subtle: #283018;
+    --brand-text: #C6DE3B;
+    --brand-subtle: #232B15;
     --brand-subtle-foreground: #D7EA6E;
     --brand-emphasis: #CCE248;
     --brand-emphasis-foreground: #121508;

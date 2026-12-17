@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
@@ -11,11 +11,23 @@ import { depotCrud } from "@/features/depots/api/depotCrud";
 import { busCrud } from "@/features/buses/api/busCrud";
 import { useBuses } from "@/features/buses/hooks/useBuses";
 import { notify } from "@/core/notifications/notificationService";
+import { formatDate } from "@/shared/utils/dateUtils";
+import {
+  formatPacketAge,
+  getBusTelemetryStatus,
+  type BusTelemetryStatus,
+} from "@/features/buses/services/busTelemetryService";
 import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
-import type { IBusCameraInput, IBusCreate, IBusUpdate, IBusWithCameras } from "@/shared/types/bus";
+import type {
+  IBusCameraInput,
+  IBusCreate,
+  IBusUpdate,
+  IBusWithCameras,
+} from "@/shared/types/bus";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectTrigger,
@@ -24,15 +36,23 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
-import { BusTable } from "./components/BusTable";
-import { BusDialog } from "./components/BusDialog";
+import {
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailSection,
+  DetailWorkspacePanel,
+  MasterDetailLayout,
+  MasterListItem,
+  MasterListPagination,
+  MasterListPanel,
+  useMasterDetailState,
+} from "@/components/master-detail";
+import { BusFormPanel } from "./components/BusFormPanel";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
 import { BusLiveTelemetryMap } from "./components/BusLiveTelemetryMap";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDepotBusLiveTelemetry } from "@/features/buses/hooks/useBusLiveTelemetry";
 import { validateBusImportRows } from "@/shared/utils/excelImport";
 import { downloadCsvFile } from "@/shared/utils/csvExport";
@@ -42,14 +62,38 @@ import {
   Box,
   Building2,
   Bus,
+  Calendar,
+  Camera,
+  Copy,
+  Cpu,
   Download,
   FileSpreadsheet,
+  Gauge,
   Map as MapIcon,
+  Pencil,
   Plus,
   RefreshCw,
-  Table2,
+  Trash2,
+  Video,
   Warehouse,
+  Wifi,
 } from "lucide-react";
+
+const TELEMETRY_BADGE_MAP: Record<
+  BusTelemetryStatus,
+  {
+    label: string;
+    variant: "success" | "info" | "destructive" | "warning" | "secondary";
+  }
+> = {
+  moving: { label: "Moving", variant: "success" },
+  idle: { label: "Idle", variant: "info" },
+  fault: { label: "Fault", variant: "destructive" },
+  offline: { label: "Offline", variant: "warning" },
+  none: { label: "No Signal", variant: "secondary" },
+};
+
+const LIST_PAGE_SIZE = 20;
 
 export function BusRegistryPage() {
   const navigate = useNavigate();
@@ -77,8 +121,6 @@ export function BusRegistryPage() {
   const activeOrgId = isPersonalScope
     ? null
     : selectedOrganization?.id || user?.organization_id || user?.organization?.id;
-  const activeOrgName =
-    selectedOrganization?.name || user?.organization?.name || "Organization";
 
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
@@ -92,13 +134,19 @@ export function BusRegistryPage() {
   const userRegionId = user?.region?.id || user?.region_id;
   const userDepotId = user?.depot?.id || user?.depot_id;
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingBus, setEditingBus] = useState<IBusWithCameras | null>(null);
   const [deletingBus, setDeletingBus] = useState<IBusWithCameras | null>(null);
-  const [viewMode, setViewMode] = useState<"table" | "map">("table");
+  const [showFleetMap, setShowFleetMap] = useState(false);
   const [fleetScope, setFleetScope] = useState<"depot" | "org">("depot");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!canUseTelemetry) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [canUseTelemetry]);
 
   // Fetch Regions for active organization
   const {
@@ -256,7 +304,7 @@ export function BusRegistryPage() {
   const isOrgFleetMap =
     !isPersonalScope &&
     canUseTelemetry &&
-    viewMode === "map" &&
+    showFleetMap &&
     fleetScope === "org" &&
     !isDepotAdmin;
 
@@ -391,103 +439,116 @@ export function BusRegistryPage() {
     notify.success(`Exported ${targetBuses.length} bus record(s) to CSV`);
   };
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Bus Registry"
-        icon={<Bus />}
-        count={isPersonalScope || selectedDepot ? buses.length : undefined}
-        description={
-          isPersonalScope
-            ? "Manage your personal buses, controller Wi-Fi IPs, OBU telemetry IDs, and onboard cameras."
-            : `Manage buses, Wi-Fi controller IPs, and attached camera IP configurations under ${activeOrgName}${
-                selectedDepot ? ` — ${selectedDepot.name}` : ""
-              }.`
-        }
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing || (!isPersonalScope && !activeOrgId)}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
-            </Button>
-            {(isPersonalScope || selectedDepot) && (
+  const getId = useCallback((b: IBusWithCameras) => b.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredBuses,
+    getId,
+  });
+
+  const selectedBus = workspace.selectedItem;
+
+  const totalPages = Math.max(1, Math.ceil(filteredBuses.length / LIST_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedBuses = useMemo(() => {
+    const start = (safePage - 1) * LIST_PAGE_SIZE;
+    return filteredBuses.slice(start, start + LIST_PAGE_SIZE);
+  }, [filteredBuses, safePage]);
+
+  const copyValue = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify.info(`Copied ${label}: ${value}`);
+    } catch {
+      notify.error("Failed to copy to clipboard");
+    }
+  };
+
+  const allSelected =
+    filteredBuses.length > 0 &&
+    filteredBuses.every((b) => selectedBusIds.includes(b.id));
+
+  if (!isPersonalScope && !activeOrgId) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Building2 className="size-5 text-muted-foreground" />}
+            title="No Organization Selected"
+            description="Please select an active organization from the top switcher to view and manage buses."
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isPersonalScope && !isRegionsLoading && regions.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Box className="size-5 text-muted-foreground" />}
+            title="No Regions Found"
+            description="Create a region and depot first before registering buses."
+            action={
               <Button
                 variant="neutral"
                 size="sm"
-                onClick={handleExportBuses}
-                disabled={filteredBuses.length === 0}
-                title={
-                  selectedBusIds.length > 0
-                    ? `Export ${selectedBusIds.length} selected buses`
-                    : "Export all filtered buses as CSV"
-                }
+                render={<Link to="/home/regions" />}
+                nativeButton={false}
               >
-                <Download data-icon="inline-start" />
-                {selectedBusIds.length > 0
-                  ? `Export (${selectedBusIds.length})`
-                  : "Export CSV"}
+                Go to Regions
               </Button>
-            )}
-            {canExcelImport && selectedDepot && (
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isPersonalScope && !isDepotsLoading && depots.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Warehouse className="size-5 text-muted-foreground" />}
+            title="No Depots in Region"
+            description={`Create a depot under ${selectedRegion?.name ?? "this region"} to register buses.`}
+            action={
               <Button
                 variant="neutral"
                 size="sm"
-                onClick={() => setIsImportOpen(true)}
+                render={<Link to="/home/depots" />}
+                nativeButton={false}
               >
-                <FileSpreadsheet data-icon="inline-start" />
-                Import Excel
+                Go to Depots
               </Button>
-            )}
-            {canUseTelemetry && (isPersonalScope || selectedDepot) && buses.length > 0 && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate(`/home/buses/${buses[0].id}/telemetry`)}
-              >
-                <Activity data-icon="inline-start" />
-                Live Telemetry Hub
-              </Button>
-            )}
-            {canManage && (isPersonalScope || selectedDepot) && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingBus(null);
-                  setIsDialogOpen(true);
-                }}
-              >
-                <Plus data-icon="inline-start" />
-                Add Bus
-              </Button>
-            )}
-          </>
-        }
-      />
+            }
+          />
+        </div>
+      </div>
+    );
+  }
 
-      {/* Action Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-end">
-        <div className="flex max-w-3xl flex-1 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <Field className="min-w-[240px] flex-1">
-            <FieldLabel htmlFor="bus-search">Search</FieldLabel>
-            <SearchInput
-              id="bus-search"
-              value={searchTerm}
-              onChange={setSearchTerm}
-              placeholder="Search registration no, Wi-Fi IP, camera..."
-            />
-          </Field>
+  const selectedTelemetry = selectedBus
+    ? telemetryByBusId.get(selectedBus.id)
+    : undefined;
+  const selectedTelemetryStatus = selectedBus
+    ? getBusTelemetryStatus(selectedTelemetry, nowMs)
+    : "none";
 
-          {!isPersonalScope && regions.length > 0 && (
-            <Field className="w-full shrink-0 sm:w-[190px]">
-              <FieldLabel htmlFor="bus-region-select">Select Region</FieldLabel>
+  const masterPanel = (
+    <MasterListPanel
+      title="Bus Registry"
+      icon={<Bus />}
+      count={filteredBuses.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search reg no, Wi-Fi IP, camera..."
+      filters={
+        !isPersonalScope && (regions.length > 0 || depots.length > 0) ? (
+          <div className="grid grid-cols-2 gap-2">
+            {regions.length > 0 && (
               <Select
                 value={selectedRegion?.id ?? ""}
                 onValueChange={(val) => {
@@ -498,10 +559,10 @@ export function BusRegistryPage() {
                 disabled={isRegionOrDepotAdmin || isRegionsLoading}
                 items={regionItems}
               >
-                <SelectTrigger id="bus-region-select" className="w-full">
+                <SelectTrigger aria-label="Select Region" className="w-full">
                   <SelectValue>
                     {(val) =>
-                      val ? regionMap.get(val) || "Select Region" : "Select Region"
+                      val ? regionMap.get(val) || "Region" : "Region"
                     }
                   </SelectValue>
                 </SelectTrigger>
@@ -515,12 +576,9 @@ export function BusRegistryPage() {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </Field>
-          )}
+            )}
 
-          {!isPersonalScope && depots.length > 0 && (
-            <Field className="w-full shrink-0 sm:w-[190px]">
-              <FieldLabel htmlFor="bus-depot-select">Select Depot</FieldLabel>
+            {depots.length > 0 && (
               <Select
                 value={selectedDepot?.id ?? ""}
                 onValueChange={(val) => {
@@ -531,11 +589,9 @@ export function BusRegistryPage() {
                 disabled={isDepotAdmin || isDepotsLoading}
                 items={depotItems}
               >
-                <SelectTrigger id="bus-depot-select" className="w-full">
+                <SelectTrigger aria-label="Select Depot" className="w-full">
                   <SelectValue>
-                    {(val) =>
-                      val ? depotMap.get(val) || "Select Depot" : "Select Depot"
-                    }
+                    {(val) => (val ? depotMap.get(val) || "Depot" : "Depot")}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -548,127 +604,596 @@ export function BusRegistryPage() {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </Field>
-          )}
-        </div>
-
-        {canUseTelemetry && (isPersonalScope || selectedDepot) && (
-          <div className="flex items-center justify-between gap-2 lg:justify-end">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground lg:hidden">
-              <Activity className="size-3.5 text-primary" />
-              ITMS Live View
-            </span>
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={[viewMode]}
-              onValueChange={(nextValues) => {
-                const next = nextValues[0];
-                if (next === "table" || next === "map") {
-                  setViewMode(next);
-                }
-              }}
-              aria-label="Bus registry view mode"
-            >
-              <ToggleGroupItem value="table" aria-label="Table view">
-                <Table2 className="size-3.5" data-icon="inline-start" />
-                Table
-              </ToggleGroupItem>
-              <ToggleGroupItem value="map" aria-label="Live fleet map view">
-                <MapIcon className="size-3.5" data-icon="inline-start" />
-                Live Fleet Map
-              </ToggleGroupItem>
-            </ToggleGroup>
+            )}
           </div>
-        )}
-      </div>
+        ) : undefined
+      }
+      bulkActions={
+        filteredBuses.length > 0 ? (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground select-none">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={(checked) => handleSelectAllBuses(Boolean(checked))}
+                aria-label="Select all buses"
+              />
+              <span>
+                {selectedBusIds.length > 0
+                  ? `${selectedBusIds.length} selected`
+                  : "Select all"}
+              </span>
+            </label>
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={handleExportBuses}
+              disabled={filteredBuses.length === 0}
+            >
+              <Download data-icon="inline-start" />
+              {selectedBusIds.length > 0
+                ? `Export CSV (${selectedBusIds.length})`
+                : "Export CSV"}
+            </Button>
+          </div>
+        ) : undefined
+      }
+      headerActions={
+        <>
+          {canUseTelemetry && (isPersonalScope || selectedDepot) && (
+            <Button
+              variant={showFleetMap ? "primary" : "secondary"}
+              size="icon-sm"
+              onClick={() => setShowFleetMap((prev) => !prev)}
+              aria-label="Toggle live fleet map"
+              title="Live Fleet Map"
+            >
+              <MapIcon />
+            </Button>
+          )}
+          {canExcelImport && selectedDepot && (
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              onClick={() => setIsImportOpen(true)}
+              aria-label="Import buses from Excel"
+              title="Import Excel"
+            >
+              <FileSpreadsheet />
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing || (!isPersonalScope && !activeOrgId)}
+            aria-label="Refresh bus registry"
+            title="Refresh"
+          >
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (isPersonalScope || selectedDepot) && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setShowFleetMap(false);
+                workspace.startCreate();
+              }}
+            >
+              <Plus data-icon="inline-start" />
+              Add
+            </Button>
+          )}
+        </>
+      }
+      isLoading={isBusesLoading || isRegionsLoading || isDepotsLoading}
+      isEmpty={filteredBuses.length === 0}
+      emptyIcon={<Bus className="size-5 text-muted-foreground" />}
+      emptyTitle="No buses registered"
+      emptyDescription="No buses match the current depot or search criteria. Register a bus to assign its Wi-Fi IP and camera IP addresses."
+      emptyAction={
+        canManage && (isPersonalScope || selectedDepot) ? (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Add Bus
+          </Button>
+        ) : undefined
+      }
+      footer={
+        <MasterListPagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filteredBuses.length}
+          pageSize={LIST_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="buses"
+        />
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {paginatedBuses.map((bus) => {
+        const cameras = bus.bus_cameras || [];
+        const telemetry = telemetryByBusId.get(bus.id);
+        const status = canUseTelemetry
+          ? getBusTelemetryStatus(telemetry, nowMs)
+          : null;
+        const badge = status ? TELEMETRY_BADGE_MAP[status] : null;
 
-      {/* Main Content */}
-      {!isPersonalScope && !activeOrgId ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No Organization Selected"
-          description="Please select an active organization from the top switcher to view and manage buses."
-        />
-      ) : !isPersonalScope && !isRegionsLoading && regions.length === 0 ? (
-        <EmptyState
-          icon={<Box className="size-5 text-muted-foreground" />}
-          title="No Regions Found"
-          description="Create a region and depot first before registering buses."
-          action={
-            <Button
-              variant="neutral"
-              size="sm"
-              render={<Link to="/home/regions" />}
-              nativeButton={false}
-            >
-              Go to Regions
-            </Button>
-          }
-        />
-      ) : !isPersonalScope && !isDepotsLoading && depots.length === 0 ? (
-        <EmptyState
-          icon={<Warehouse className="size-5 text-muted-foreground" />}
-          title="No Depots in Region"
-          description={`Create a depot under ${selectedRegion?.name ?? "this region"} to register buses.`}
-          action={
-            <Button
-              variant="neutral"
-              size="sm"
-              render={<Link to="/home/depots" />}
-              nativeButton={false}
-            >
-              Go to Depots
-            </Button>
-          }
-        />
-      ) : canUseTelemetry && viewMode === "map" ? (
+        return (
+          <MasterListItem
+            key={bus.id}
+            selected={
+              !showFleetMap &&
+              workspace.mode !== "create" &&
+              workspace.selectedId === bus.id
+            }
+            onSelect={() => {
+              setShowFleetMap(false);
+              workspace.selectItem(bus.id);
+            }}
+            checked={selectedBusIds.includes(bus.id)}
+            onCheckedChange={() => handleToggleBusSelect(bus.id)}
+            checkboxAriaLabel={`Select bus ${bus.registration_number}`}
+            inactive={bus.active === false}
+            leading={
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground">
+                <Bus className="size-4" />
+              </span>
+            }
+            title={
+              <span className="font-mono uppercase">{bus.registration_number}</span>
+            }
+            subtitle={bus.wifi_ip ? `Wi-Fi: ${bus.wifi_ip}` : "No Wi-Fi IP assigned"}
+            trailing={
+              <Badge
+                variant={bus.active !== false ? "success" : "secondary"}
+                className="text-[10px]"
+              >
+                {bus.active !== false ? "Active" : "Inactive"}
+              </Badge>
+            }
+            meta={
+              <>
+                <Badge variant="secondary" className="tabular-nums text-[10px]">
+                  <Camera data-icon="inline-start" />
+                  {cameras.length}
+                </Badge>
+                {badge && (
+                  <Badge variant={badge.variant} className="text-[10px]">
+                    {badge.label}
+                  </Badge>
+                )}
+              </>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
+
+  const detailPanel =
+    showFleetMap && canUseTelemetry ? (
+      <DetailWorkspacePanel
+        mode="view"
+        icon={<MapIcon />}
+        title="Live Fleet Telemetry Map"
+        subtitle={
+          isOrgFleetMap
+            ? `Organization-wide fleet telemetry (${orgFilteredBuses.length} buses)`
+            : `${selectedDepot?.name || "Personal"} fleet telemetry (${filteredBuses.length} buses)`
+        }
+        actions={
+          <Button
+            variant="neutral"
+            size="sm"
+            onClick={() => setShowFleetMap(false)}
+          >
+            Back to Bus Details
+          </Button>
+        }
+      >
         <BusLiveTelemetryMap
           buses={isOrgFleetMap ? orgFilteredBuses : filteredBuses}
           telemetryByBusId={telemetryByBusId}
           isLoading={
-            (isOrgFleetMap ? isOrgBusesLoading : isBusesLoading) || isTelemetryLoading
+            (isOrgFleetMap ? isOrgBusesLoading : isBusesLoading) ||
+            isTelemetryLoading
           }
           onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
           fleetScope={isDepotAdmin || isPersonalScope ? "depot" : fleetScope}
           onFleetScopeChange={setFleetScope}
           canToggleScope={!isDepotAdmin && !isPersonalScope}
         />
-      ) : (
-        <BusTable
-          buses={filteredBuses}
-          isLoading={isBusesLoading || isRegionsLoading || isDepotsLoading}
-          canManage={canManage}
-          canUseITMS={canUseTelemetry}
-          telemetryByBusId={telemetryByBusId}
-          onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
-          selectedBusIds={selectedBusIds}
-          onToggleSelect={handleToggleBusSelect}
-          onSelectAll={handleSelectAllBuses}
-          onEdit={(bus) => {
-            setEditingBus(bus);
-            setIsDialogOpen(true);
-          }}
-          onDelete={(bus) => setDeletingBus(bus)}
-        />
-      )}
+      </DetailWorkspacePanel>
+    ) : workspace.mode === "create" || workspace.mode === "edit" ? (
+      <BusFormPanel
+        bus={workspace.mode === "edit" ? selectedBus : null}
+        organizationId={isPersonalScope ? null : activeOrgId}
+        regionId={isPersonalScope ? null : selectedRegion?.id}
+        depotId={isPersonalScope ? null : selectedDepot?.id}
+        depotName={isPersonalScope ? undefined : selectedDepot?.name}
+        createdBy={personalCreatedBy}
+        canUseITMS={canUseITMS}
+        onCancel={workspace.cancelForm}
+        onDirtyChange={workspace.setIsDirty}
+        onSave={handleSaveBus}
+        onSaved={(savedId) => workspace.completeSave(savedId)}
+      />
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!selectedBus}
+        emptyIcon={<Bus className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a bus"
+        emptyDescription="Choose a bus from the left list to inspect its Wi-Fi controller IP, onboard cameras, and live CAN/GPS telemetry."
+        emptyAction={
+          canManage && (isPersonalScope || selectedDepot) ? (
+            <Button size="sm" onClick={workspace.startCreate}>
+              <Plus data-icon="inline-start" />
+              Add Bus
+            </Button>
+          ) : undefined
+        }
+        icon={<Bus />}
+        title={
+          selectedBus ? (
+            <span className="font-mono uppercase">
+              {selectedBus.registration_number}
+            </span>
+          ) : undefined
+        }
+        subtitle={
+          selectedBus
+            ? `${selectedDepot?.name || "Personal Fleet"} · Registered ${formatDate(selectedBus.created_at)}`
+            : undefined
+        }
+        badges={
+          selectedBus && (
+            <>
+              <Badge variant={selectedBus.active !== false ? "success" : "secondary"}>
+                {selectedBus.active !== false ? "Active" : "Inactive"}
+              </Badge>
+              {canUseTelemetry && (
+                <Badge variant={TELEMETRY_BADGE_MAP[selectedTelemetryStatus].variant}>
+                  {TELEMETRY_BADGE_MAP[selectedTelemetryStatus].label}
+                </Badge>
+              )}
+            </>
+          )
+        }
+        actions={
+          selectedBus && (
+            <>
+              {canUseTelemetry && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate(`/home/buses/${selectedBus.id}/telemetry`)}
+                >
+                  <Activity data-icon="inline-start" />
+                  Live Telemetry
+                </Button>
+              )}
+              {canManage && (
+                <>
+                  <Button
+                    variant="neutral"
+                    size="sm"
+                    onClick={() => workspace.startEdit(selectedBus.id)}
+                  >
+                    <Pencil data-icon="inline-start" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeletingBus(selectedBus)}
+                  >
+                    <Trash2 data-icon="inline-start" />
+                    Delete
+                  </Button>
+                </>
+              )}
+            </>
+          )
+        }
+      >
+        {selectedBus && (
+          <>
+            <DetailMetricGrid
+              items={[
+                {
+                  label: "Fleet Status",
+                  value: selectedBus.active !== false ? "Active" : "Inactive",
+                  caption:
+                    selectedBus.active !== false
+                      ? "In depot service"
+                      : "Temporarily offline",
+                  icon: <Bus />,
+                  tone: selectedBus.active !== false ? "success" : "warning",
+                },
+                {
+                  label: "Wi-Fi Controller",
+                  value: (
+                    <span className="font-mono text-sm">
+                      {selectedBus.wifi_ip || "Unassigned"}
+                    </span>
+                  ),
+                  caption: selectedBus.wifi_ip
+                    ? "Signboard IP ready"
+                    : "Not configured",
+                  icon: <Wifi />,
+                  tone: selectedBus.wifi_ip ? "brand" : "neutral",
+                },
+                {
+                  label: "Onboard Cameras",
+                  value: (selectedBus.bus_cameras || []).length,
+                  caption:
+                    (selectedBus.bus_cameras || []).length === 1
+                      ? "IP camera attached"
+                      : "IP cameras attached",
+                  icon: <Camera />,
+                  tone: "info",
+                },
+                canUseTelemetry
+                  ? {
+                      label: "Live Telemetry",
+                      value: TELEMETRY_BADGE_MAP[selectedTelemetryStatus].label,
+                      caption: selectedTelemetry
+                        ? `${Math.round(selectedTelemetry.speed_kmh ?? 0)} km/h · ${formatPacketAge(selectedTelemetry.recorded_at, nowMs)}`
+                        : "Awaiting OBU signal",
+                      icon: <Gauge />,
+                      tone:
+                        selectedTelemetryStatus === "moving"
+                          ? "success"
+                          : selectedTelemetryStatus === "idle"
+                            ? "info"
+                            : selectedTelemetryStatus === "fault"
+                              ? "destructive"
+                              : selectedTelemetryStatus === "offline"
+                                ? "warning"
+                                : "neutral",
+                    }
+                  : {
+                      label: "Registered On",
+                      value: formatDate(selectedBus.created_at),
+                      caption: selectedDepot?.name || "Personal Fleet",
+                      icon: <Calendar />,
+                      tone: "neutral",
+                    },
+              ]}
+            />
 
-      {/* Create / Edit Dialog */}
-      {(isPersonalScope || (activeOrgId && selectedRegion?.id && selectedDepot?.id)) && (
-        <BusDialog
-          open={isDialogOpen}
-          onOpenChange={setIsDialogOpen}
-          bus={editingBus}
-          organizationId={isPersonalScope ? null : activeOrgId}
-          regionId={isPersonalScope ? null : selectedRegion?.id}
-          depotId={isPersonalScope ? null : selectedDepot?.id}
-          depotName={isPersonalScope ? undefined : selectedDepot?.name}
-          createdBy={personalCreatedBy}
-          canUseITMS={canUseITMS}
-          onSave={handleSaveBus}
-        />
-      )}
+            <DetailSection
+              title="Vehicle & Controller Details"
+              description="Registration metadata, signboard Wi-Fi IP, and OBU telemetry identifier."
+              icon={<Bus />}
+              tone="brand"
+            >
+              <DetailFieldGrid columns={2}>
+                <DetailFieldRow
+                  label="Registration Number"
+                  value={selectedBus.registration_number}
+                  icon={<Bus />}
+                  tone="brand"
+                  mono
+                />
+                <DetailFieldRow
+                  label="Wi-Fi IP Address"
+                  icon={<Wifi />}
+                  tone="info"
+                  value={
+                    selectedBus.wifi_ip ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-md border border-info/30 bg-info-subtle/60 px-2 py-0.5 font-mono text-xs font-semibold text-info-subtle-foreground">
+                          {selectedBus.wifi_ip}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="neutral"
+                          size="icon-xs"
+                          onClick={() => copyValue(selectedBus.wifi_ip!, "Wi-Fi IP")}
+                          aria-label="Copy Wi-Fi IP"
+                        >
+                          <Copy />
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="font-normal text-muted-foreground">
+                        Not configured
+                      </span>
+                    )
+                  }
+                />
+                {canUseITMS && (
+                  <DetailFieldRow
+                    label="OBU / CAN Unit ID"
+                    value={selectedBus.device_id || "Not assigned"}
+                    icon={<Cpu />}
+                    mono
+                  />
+                )}
+                <DetailFieldRow
+                  label="Registered On"
+                  value={formatDate(selectedBus.created_at)}
+                  icon={<Calendar />}
+                />
+              </DetailFieldGrid>
+            </DetailSection>
+
+            {canUseTelemetry && (
+              <DetailSection
+                title="Live CAN & GPS Telemetry"
+                description="Latest packet telemetry received from onboard hardware."
+                icon={<Gauge />}
+                tone={selectedTelemetry ? "success" : "info"}
+                actions={
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={() =>
+                      navigate(`/home/buses/${selectedBus.id}/telemetry`)
+                    }
+                  >
+                    <Activity data-icon="inline-start" />
+                    Open Console
+                  </Button>
+                }
+              >
+                {selectedTelemetry ? (
+                  <DetailFieldGrid columns={3}>
+                    <DetailFieldRow
+                      label="Status"
+                      icon={<Activity />}
+                      tone={
+                        selectedTelemetryStatus === "moving"
+                          ? "success"
+                          : selectedTelemetryStatus === "fault"
+                            ? "destructive"
+                            : "info"
+                      }
+                      value={
+                        <Badge
+                          variant={
+                            TELEMETRY_BADGE_MAP[selectedTelemetryStatus].variant
+                          }
+                        >
+                          {TELEMETRY_BADGE_MAP[selectedTelemetryStatus].label}
+                        </Badge>
+                      }
+                    />
+                    <DetailFieldRow
+                      label="Speed"
+                      icon={<Gauge />}
+                      tone="brand"
+                      value={`${Math.round(selectedTelemetry.speed_kmh ?? 0)} km/h`}
+                      mono
+                    />
+                    <DetailFieldRow
+                      label="Last Packet"
+                      icon={<Calendar />}
+                      value={formatPacketAge(selectedTelemetry.recorded_at, nowMs)}
+                    />
+                  </DetailFieldGrid>
+                ) : (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-surface-sunken/50 p-4">
+                    <p className="text-xs text-muted-foreground">
+                      No live telemetry packets received yet for this vehicle.
+                    </p>
+                    <Badge variant="secondary" className="text-[10px]">
+                      Standby
+                    </Badge>
+                  </div>
+                )}
+              </DetailSection>
+            )}
+
+            <DetailSection
+              title="Attached Cameras"
+              description="Onboard IP cameras configured on this bus."
+              icon={<Camera />}
+              tone="info"
+              actions={
+                <Badge variant="info" className="tabular-nums">
+                  {(selectedBus.bus_cameras || []).length} camera(s)
+                </Badge>
+              }
+            >
+              {(selectedBus.bus_cameras || []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-surface-sunken/50 p-5 text-center">
+                  <p className="text-xs text-muted-foreground">
+                    No IP cameras attached to this vehicle.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(selectedBus.bus_cameras || []).map((cam, idx) => (
+                    <div
+                      key={cam.id || idx}
+                      className="flex flex-col overflow-hidden rounded-xl border border-info/30 bg-surface-sunken/45 transition-colors hover:border-info/60"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-border/75 bg-linear-to-r from-info-subtle/55 via-card to-card px-3.5 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-info/35 bg-info-subtle text-info-subtle-foreground">
+                            <Camera className="size-3.5" />
+                          </span>
+                          <span className="truncate text-sm font-semibold text-foreground">
+                            {cam.label || `Camera #${idx + 1}`}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Badge variant="info" className="font-mono text-[10px]">
+                            {cam.camera_ip}
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="neutral"
+                            size="icon-xs"
+                            onClick={() => copyValue(cam.camera_ip, "Camera IP")}
+                            aria-label={`Copy camera IP ${cam.camera_ip}`}
+                          >
+                            <Copy />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5 p-3.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {cam.maker ? (
+                            <Badge variant="secondary" className="text-[11px]">
+                              Maker: {cam.maker}
+                            </Badge>
+                          ) : null}
+                          {cam.serial_number ? (
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[11px]"
+                            >
+                              SN: {cam.serial_number}
+                            </Badge>
+                          ) : null}
+                          {!cam.maker && !cam.serial_number && (
+                            <span className="text-xs text-muted-foreground">
+                              Standard IP camera configuration
+                            </span>
+                          )}
+                        </div>
+
+                        {canUseITMS && cam.stream_url && (
+                          <div className="flex items-center gap-2 rounded-lg border border-brand-border/60 bg-brand-subtle/35 px-2.5 py-1.5 text-xs">
+                            <Video className="size-3.5 shrink-0 text-brand-text" />
+                            <span className="min-w-0 flex-1 truncate font-mono text-foreground">
+                              {cam.stream_url}
+                            </span>
+                            {cam.stream_protocol && (
+                              <Badge
+                                variant="brand"
+                                className="shrink-0 uppercase text-[10px]"
+                              >
+                                {cam.stream_protocol}
+                              </Badge>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </DetailSection>
+          </>
+        )}
+      </DetailWorkspacePanel>
+    );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       {/* Delete Dialog */}
       <DeleteBusDialog
@@ -726,7 +1251,7 @@ export function BusRegistryPage() {
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 }
 

@@ -156,7 +156,7 @@ export function NavigationHud({
           {thenManeuver && !isFinished && (
             <div className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card/95 px-2.5 py-1 text-xs text-card-foreground shadow-md backdrop-blur-sm">
               <span className="font-semibold text-muted-foreground">Then</span>
-              <ManeuverIcon kind={thenManeuver.maneuverKind} className="size-3.5 shrink-0 text-primary" />
+              <ManeuverIcon kind={thenManeuver.maneuverKind} className="size-3.5 shrink-0 text-brand-text" />
               <span className="truncate font-medium">{thenManeuver.instructionText}</span>
             </div>
           )}
@@ -183,7 +183,7 @@ export function NavigationHud({
                         : "hover:bg-surface-hover",
                     )}
                   >
-                    <ManeuverIcon kind={step.maneuverKind} className="size-4 shrink-0 text-primary" />
+                    <ManeuverIcon kind={step.maneuverKind} className="size-4 shrink-0 text-brand-text" />
                     <span className="min-w-0 flex-1 truncate font-medium">{step.instructionText}</span>
                     <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                       {step.maneuverKind === "arrive" ? "Stop" : formatNavDistance(step.distanceMeters)}

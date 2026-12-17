@@ -188,7 +188,7 @@ export function SloganAudioStudioPanel({
     <div className="space-y-3 pt-2.5 border-t border-border/60">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-          <Volume2 className="size-3.5 text-primary" />
+          <Volume2 className="size-3.5 text-brand-text" />
           <span>Slide Announcement Audio</span>
         </span>
         {canPickPremade && onOpenPremadePicker && (

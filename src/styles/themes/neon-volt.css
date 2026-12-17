@@ -1,8 +1,10 @@
 /* Theme 18: Neon Volt
  * Category: Technical | Mode: Dark | Density: Balanced | Radius: 10px
  */
+:root[data-theme="neon-volt"],
 [data-theme="neon-volt"] {
-    --background: #0A0B0A;
+    color-scheme: dark;
+    --background: #0B0C0B;
     --foreground: #F3F5EE;
     --card: #121411;
     --card-foreground: #F3F5EE;
@@ -19,24 +21,25 @@
     --accent-foreground: #E5F867;
     --destructive: #F87171;
     --destructive-foreground: #3B0909;
-    --border: #262A22;
+    --border: #32392B;
     --input: #6B6F68;
     --ring: #D4EC2A;
 
     --surface: #0E100E;
     --surface-raised: #171A16;
-    --surface-sunken: #050605;
-    --surface-tinted: #151813;
+    --surface-sunken: #060706;
+    --surface-tinted: #1B2018;
     --surface-brand: #1B220D;
     --surface-brand-foreground: #F3F5EE;
     --surface-hover: #1C2019;
-    --surface-selected: #1E260E;
+    --surface-selected: #2B3612;
     --surface-selected-foreground: #E5F867;
     --surface-overlay: rgba(4, 5, 4, 0.78);
 
     --brand: #D4EC2A;
     --brand-foreground: #090B06;
-    --brand-subtle: #1D240E;
+    --brand-text: #D4EC2A;
+    --brand-subtle: #1B220D;
     --brand-subtle-foreground: #E5F867;
     --brand-emphasis: #E3F74E;
     --brand-emphasis-foreground: #090B06;

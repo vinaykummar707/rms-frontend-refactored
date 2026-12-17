@@ -736,7 +736,7 @@ export function BusKioskPage() {
                 {sim.pasMuted ? (
                   <VolumeX className="size-3.5 text-destructive" />
                 ) : (
-                  <Volume2 className="size-3.5 text-primary" />
+                  <Volume2 className="size-3.5 text-brand-text" />
                 )}
               </Button>
             </div>
@@ -932,7 +932,7 @@ export function BusKioskPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2.5 text-2xl sm:text-3xl lg:text-4xl font-black text-foreground tracking-tight truncate">
                   <span className="truncate">{parsedRoute.source}</span>
-                  <ArrowRight className="size-7 sm:size-8 text-primary shrink-0" />
+                  <ArrowRight className="size-7 sm:size-8 text-brand-text shrink-0" />
                   <span className="truncate">{parsedRoute.destination}</span>
                 </div>
                 {parsedRoute.via && (
@@ -995,7 +995,7 @@ export function BusKioskPage() {
 
             {/* Clock Zone */}
             <div className="shrink-0 bg-card text-foreground px-5 py-2.5 flex items-center gap-2.5 whitespace-nowrap">
-              <Clock className="size-6 text-primary shrink-0" />
+              <Clock className="size-6 text-brand-text shrink-0" />
               <span className="text-3xl sm:text-4xl font-black font-mono tabular-nums">
                 {clockText}
               </span>
@@ -1076,7 +1076,7 @@ export function BusKioskPage() {
               <div className="h-full w-full flex flex-col bg-surface-tinted overflow-hidden">
                 <div className="flex-none flex items-center justify-between border-b border-border bg-card px-5 py-2">
                   <div className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-foreground">
-                    <MapPin className="size-4 text-primary" />
+                    <MapPin className="size-4 text-brand-text" />
                     <span>LIVE ROUTE TIMELINE</span>
                   </div>
                   <div className="text-xs font-mono font-bold text-muted-foreground">
@@ -1230,7 +1230,7 @@ export function BusKioskPage() {
       <Card>
         <CardHeader className="border-b py-3 flex flex-row flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Film className="size-4 text-primary" />
+            <Film className="size-4 text-brand-text" />
             <CardTitle className="text-sm">Video Advertisements (.mp4)</CardTitle>
             {isLoadingAds && <Spinner className="size-3.5" />}
           </div>

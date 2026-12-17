@@ -32,7 +32,7 @@ export function LoginPlaceholder() {
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm space-y-6 rounded-xl border border-border bg-card p-6 shadow-sm">
         <div className="space-y-1 text-center">
-          <div className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+          <div className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-brand-text">
             Phase 1 Business Logic Gateway
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Sign In</h1>
@@ -72,7 +72,7 @@ export function LoginPlaceholder() {
               id="rememberMe"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="rounded border-input text-primary focus:ring-primary"
+              className="rounded border-input text-brand-text focus:ring-primary"
             />
             <label htmlFor="rememberMe" className="text-xs text-muted-foreground">
               Remember me

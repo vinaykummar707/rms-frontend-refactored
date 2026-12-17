@@ -434,7 +434,7 @@ export function StageAudioStudioDialog({
 
         <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
               {isEdit ? <Pencil className="size-4" /> : <Radio className="size-4" />}
             </div>
             <div>
@@ -454,7 +454,7 @@ export function StageAudioStudioDialog({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 p-2.5 text-xs">
             <div className="flex items-center gap-2">
-              <Languages className="size-4 shrink-0 text-primary" />
+              <Languages className="size-4 shrink-0 text-brand-text" />
               <span className="font-semibold text-foreground">Target Language:</span>
               <span className="font-bold text-foreground">{currentLanguage.name}</span>
               <span className="font-medium text-muted-foreground">
@@ -469,7 +469,7 @@ export function StageAudioStudioDialog({
           <Field data-invalid={Boolean(referenceTextError) || undefined}>
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="stage-ref-text" className="flex items-center gap-1.5">
-                <FileText className="size-3.5 text-primary" />
+                <FileText className="size-3.5 text-brand-text" />
                 <span>Reference Title / Name *</span>
               </FieldLabel>
               <span className="text-xs text-muted-foreground">

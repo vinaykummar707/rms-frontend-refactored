@@ -64,7 +64,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <Spinner className="size-8 text-primary" />
+          <Spinner className="size-8 text-brand-text" />
           <span className="text-sm text-muted-foreground">Verifying session...</span>
         </div>
       </div>

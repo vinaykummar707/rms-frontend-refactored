@@ -2,9 +2,11 @@
  * Personality: Sophisticated, trustworthy, refined, balanced density, deep teal navigation.
  */
 :root,
+:root[data-theme="premium-enterprise"],
 [data-theme="premium-enterprise"] {
+    color-scheme: light;
     /* Canvas & Core Surfaces */
-    --background: #F2F5F6;
+    --background: #F3F5F5;
     --foreground: #0F2E2B;
     --card: #FFFFFF;
     --card-foreground: #0F2E2B;
@@ -27,21 +29,22 @@
     --ring: #0F766E;
 
     /* Surface Hierarchy */
-    --surface: #EFF6F4;
+    --surface: #F4F6F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E6EDEE;
+    --surface-sunken: #EAECEC;
     --surface-tinted: #EDF4F4;
     --surface-brand: #134E4A;
     --surface-brand-foreground: #F0FDFA;
     --surface-hover: #E0EBEC;
-    --surface-selected: #CDEBE8;
+    --surface-selected: #C3E7E3;
     --surface-selected-foreground: #0A3834;
     --surface-overlay: rgba(20, 36, 42, 0.32);
 
     /* Brand Accents */
     --brand: #0D9488;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #D4F2EF;
+    --brand-text: #0D665F;
+    --brand-subtle: #E3F6F4;
     --brand-subtle-foreground: #0D4B46;
     --brand-emphasis: #0E5852;
     --brand-emphasis-foreground: #FFFFFF;

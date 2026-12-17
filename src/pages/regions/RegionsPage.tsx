@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useQuery } from "@tanstack/react-query";
@@ -17,36 +17,30 @@ import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IDepot } from "@/shared/types/depot";
 import type { IRegion } from "@/shared/types/region";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
 import { TerritoryCoverageMap } from "@/components/common/TerritoryCoverageMap";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { validateRegionImportRows } from "@/shared/utils/excelImport";
+import {
+  MasterDetailLayout,
+  MasterListPanel,
+  MasterListItem,
+  DetailWorkspacePanel,
+  DetailFormFooter,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailLinkTile,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import {
   Box,
   Building2,
@@ -57,9 +51,8 @@ import {
   RefreshCw,
   Warehouse,
   FileSpreadsheet,
-  LayoutGrid,
   Map as MapIcon,
-  MapPin,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
@@ -83,21 +76,15 @@ export function RegionsPage() {
   const viewScope = scopeOf(PERMISSIONS.REGIONS_VIEW);
   const assignedRegionId = user?.region?.id || user?.region_id;
 
-  // Search state
   const [searchTerm, setSearchTerm] = useState("");
-  const [viewMode, setViewMode] = useState<"cards" | "map">("cards");
-  const [mapRegionId, setMapRegionId] = useState<string | null>(null);
+  const [showAllTerritoryMap, setShowAllTerritoryMap] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Dialog States
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [createName, setCreateName] = useState("");
-  const [createNameError, setCreateNameError] = useState("");
+  // In-panel Form States
+  const [formName, setFormName] = useState("");
+  const [formNameError, setFormNameError] = useState("");
 
-  const [editingRegion, setEditingRegion] = useState<IRegion | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editNameError, setEditNameError] = useState("");
-
+  // Destructive & Import Dialogs
   const [deletingRegion, setDeletingRegion] = useState<IRegion | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
@@ -121,7 +108,7 @@ export function RegionsPage() {
   const { mutateAsync: updateRegion, isPending: isUpdating } = useUpdate();
   const { mutateAsync: deleteRegion, isPending: isDeleting } = useDelete();
 
-  // Query Depots to calculate live depot count per region and power Territory Map
+  // Query Depots for depot breakdown & Territory Map
   const { data: depotsData, refetch: refetchDepots } = useQuery({
     queryKey: ["regions-depots-count", activeOrgId],
     queryFn: async () => {
@@ -139,11 +126,13 @@ export function RegionsPage() {
     enabled: !!activeOrgId,
   });
 
-  const depotsByRegion = useMemo(() => {
-    const map = new Map<string, number>();
+  const depotsByRegionList = useMemo(() => {
+    const map = new Map<string, IDepot[]>();
     (depotsData || []).forEach((d) => {
       if (d.region_id) {
-        map.set(d.region_id, (map.get(d.region_id) || 0) + 1);
+        const list = map.get(d.region_id) || [];
+        list.push(d);
+        map.set(d.region_id, list);
       }
     });
     return map;
@@ -165,10 +154,48 @@ export function RegionsPage() {
     return rawRegions.filter((r) => r.name?.toLowerCase().includes(search));
   }, [rawRegions, searchTerm]);
 
+  const getId = useCallback((r: IRegion) => r.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredRegions,
+    getId,
+  });
+
+  const activeRegion = workspace.selectedItem;
+
+  const formSyncKey = `${workspace.mode}:${activeRegion?.id ?? ""}`;
+  const [prevFormSyncKey, setPrevFormSyncKey] = useState(formSyncKey);
+  if (formSyncKey !== prevFormSyncKey) {
+    setPrevFormSyncKey(formSyncKey);
+    if (workspace.mode === "create") {
+      setFormName("");
+      setFormNameError("");
+    } else if (workspace.mode === "edit" && activeRegion) {
+      setFormName(activeRegion.name || "");
+      setFormNameError("");
+    }
+  }
+
+  useEffect(() => {
+    if (workspace.mode === "create") {
+      workspace.setIsDirty(formName.trim().length > 0);
+    } else if (workspace.mode === "edit" && activeRegion) {
+      workspace.setIsDirty(formName !== (activeRegion.name || ""));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.mode, activeRegion, formName]);
+
+  const selectedRegionDepots = useMemo(() => {
+    if (!activeRegion) return [];
+    return depotsByRegionList.get(activeRegion.id) || [];
+  }, [activeRegion, depotsByRegionList]);
+
   const mapDepots = useMemo(() => {
-    const allowedRegionIds = new Set(filteredRegions.map((r) => r.id));
-    return (depotsData || []).filter((d) => allowedRegionIds.has(d.region_id));
-  }, [depotsData, filteredRegions]);
+    if (showAllTerritoryMap) {
+      const allowedRegionIds = new Set(filteredRegions.map((r) => r.id));
+      return (depotsData || []).filter((d) => allowedRegionIds.has(d.region_id));
+    }
+    return selectedRegionDepots;
+  }, [showAllTerritoryMap, depotsData, filteredRegions, selectedRegionDepots]);
 
   const {
     summaries: territorySummaries,
@@ -179,7 +206,10 @@ export function RegionsPage() {
     organizationId: activeOrgId,
     regions: rawRegions,
     depots: mapDepots,
-    enabled: canUsePAS && viewMode === "map" && Boolean(activeOrgId),
+    enabled:
+      canUsePAS &&
+      Boolean(activeOrgId) &&
+      (showAllTerritoryMap || (workspace.mode === "view" && Boolean(activeRegion))),
   });
 
   const handleNavigateFromDepotPin = (
@@ -196,14 +226,13 @@ export function RegionsPage() {
     navigate(`/home/${module}`);
   };
 
-  // Handle Refresh
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
       await Promise.all([
         refetchRegions(),
         refetchDepots(),
-        ...(viewMode === "map" ? [refetchTerritory()] : []),
+        ...(canUsePAS ? [refetchTerritory()] : []),
       ]);
       notify.info("Region list refreshed");
     } finally {
@@ -211,106 +240,73 @@ export function RegionsPage() {
     }
   };
 
-  // ----------------------------------------------------
-  // Create Region
-  // ----------------------------------------------------
-  const handleOpenCreate = () => {
-    setCreateName("");
-    setCreateNameError("");
-    setIsCreateOpen(true);
-  };
-
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeOrgId) {
       notify.error("No active organization selected");
       return;
     }
 
-    const trimmed = createName.trim();
+    const trimmed = formName.trim();
     if (!trimmed) {
-      setCreateNameError("Region name is required.");
+      setFormNameError("Region name is required.");
       return;
     }
     if (trimmed.length < 2) {
-      setCreateNameError("Region name must be at least 2 characters.");
+      setFormNameError("Region name must be at least 2 characters.");
       return;
     }
 
     try {
-      const isDuplicate = await checkRegionNameDuplicate(trimmed, activeOrgId);
-      if (isDuplicate) {
-        setCreateNameError(`Region "${trimmed}" already exists in this organization.`);
-        return;
-      }
-
-      await createRegion({
-        name: trimmed,
-        organization_id: activeOrgId,
-      });
-
-      notify.success("Region created successfully", `"${trimmed}" is now available.`);
-      setIsCreateOpen(false);
-      refetchRegions();
-    } catch (err: any) {
-      notify.error(err.message || "Failed to create region");
-    }
-  };
-
-  // ----------------------------------------------------
-  // Edit Region
-  // ----------------------------------------------------
-  const handleOpenEdit = (region: IRegion) => {
-    setEditingRegion(region);
-    setEditName(region.name || "");
-    setEditNameError("");
-  };
-
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingRegion || !activeOrgId) return;
-
-    const trimmed = editName.trim();
-    if (!trimmed) {
-      setEditNameError("Region name is required.");
-      return;
-    }
-    if (trimmed.length < 2) {
-      setEditNameError("Region name must be at least 2 characters.");
-      return;
-    }
-
-    try {
-      const isDuplicate = await checkRegionNameDuplicate(
-        trimmed,
-        activeOrgId,
-        editingRegion.id
-      );
-      if (isDuplicate) {
-        setEditNameError(`Region "${trimmed}" already exists in this organization.`);
-        return;
-      }
-
-      await updateRegion({
-        id: editingRegion.id,
-        payload: {
-          id: editingRegion.id,
+      if (workspace.mode === "create") {
+        const isDuplicate = await checkRegionNameDuplicate(trimmed, activeOrgId);
+        if (isDuplicate) {
+          setFormNameError(
+            `Region "${trimmed}" already exists in this organization.`
+          );
+          return;
+        }
+        const created = await createRegion({
           name: trimmed,
-          organization_id: editingRegion.organization_id,
-        },
-      });
-
-      notify.success("Region updated successfully", `Renamed to "${trimmed}".`);
-      setEditingRegion(null);
-      refetchRegions();
+          organization_id: activeOrgId,
+        });
+        notify.success("Region created successfully", `"${trimmed}" is now available.`);
+        workspace.completeSave((created as IRegion)?.id);
+        refetchRegions();
+      } else if (workspace.mode === "edit" && activeRegion) {
+        const isDuplicate = await checkRegionNameDuplicate(
+          trimmed,
+          activeOrgId,
+          activeRegion.id
+        );
+        if (isDuplicate) {
+          setFormNameError(
+            `Region "${trimmed}" already exists in this organization.`
+          );
+          return;
+        }
+        await updateRegion({
+          id: activeRegion.id,
+          payload: {
+            id: activeRegion.id,
+            name: trimmed,
+            organization_id: activeRegion.organization_id,
+          },
+        });
+        notify.success("Region updated successfully", `Renamed to "${trimmed}".`);
+        workspace.completeSave(activeRegion.id);
+        refetchRegions();
+      }
     } catch (err: any) {
-      notify.error(err.message || "Failed to update region");
+      notify.error(
+        err?.message ||
+          (workspace.mode === "create"
+            ? "Failed to create region"
+            : "Failed to update region")
+      );
     }
   };
 
-  // ----------------------------------------------------
-  // Delete Region
-  // ----------------------------------------------------
   const handlePromptDelete = async (region: IRegion) => {
     setDeletingRegion(region);
     setDeleteImpactMsg("");
@@ -331,14 +327,18 @@ export function RegionsPage() {
     if (!deletingRegion) return;
 
     try {
-      await deleteRegion(deletingRegion.id);
+      const deletedId = deletingRegion.id;
+      await deleteRegion(deletedId);
 
-      if (selectedRegion && selectedRegion.id === deletingRegion.id) {
+      if (selectedRegion && selectedRegion.id === deletedId) {
         setSelectedRegion(null);
       }
 
       notify.success("Region deleted successfully", `Removed "${deletingRegion.name}".`);
       setDeletingRegion(null);
+      if (workspace.selectedId === deletedId) {
+        workspace.setSelectedId(null);
+      }
       refetchRegions();
       refetchDepots();
     } catch (err: any) {
@@ -346,395 +346,419 @@ export function RegionsPage() {
     }
   };
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Regions"
-        count={filteredRegions.length}
-        description={`Manage administrative territories and operating divisions for ${activeOrgName}.`}
-        actions={
-          <>
-            {canExcelImport && (
-              <Button
-                variant="neutral"
-                size="sm"
-                onClick={() => setIsImportOpen(true)}
-                disabled={!activeOrgId}
-              >
-                <FileSpreadsheet data-icon="inline-start" />
-                Import Excel
-              </Button>
-            )}
-            {canManage && (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Create Region
-              </Button>
-            )}
+  if (!activeOrgId) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Building2 className="size-5 text-muted-foreground" />}
+            title="No Organization Selected"
+            description="Please choose an active organization from the top bar selector to manage its administrative regions."
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const masterPanel = (
+    <MasterListPanel
+      title="Regions"
+      icon={<Box />}
+      count={filteredRegions.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search regions by name..."
+      headerActions={
+        <>
+          {canUsePAS && (
+            <Button
+              variant={showAllTerritoryMap ? "primary" : "secondary"}
+              size="icon-sm"
+              onClick={() => setShowAllTerritoryMap((prev) => !prev)}
+              aria-label="Toggle organization territory map"
+              title="Organization Territory Map"
+            >
+              <MapIcon />
+            </Button>
+          )}
+          {canExcelImport && (
             <Button
               variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
+              size="icon-sm"
+              onClick={() => setIsImportOpen(true)}
+              aria-label="Import regions from Excel"
+              title="Import Excel"
             >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
+              <FileSpreadsheet />
             </Button>
-          </>
-        }
-      />
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          <SearchInput
-            containerClassName="max-w-md flex-1 min-w-[200px]"
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Search regions by name..."
-          />
-          {viewMode === "map" && mapRegionId && (
-            <div className="flex items-center gap-1.5">
-              <Badge variant="brand">Region filter active</Badge>
-              <Button
-                type="button"
-                variant="secondary"
-                size="xs"
-                onClick={() => setMapRegionId(null)}
-              >
-                Show all
-              </Button>
-            </div>
           )}
-        </div>
-
-        {canUsePAS && (
-          <ToggleGroup
-            value={[viewMode]}
-            onValueChange={(next) => {
-              const mode = next[0] as "cards" | "map" | undefined;
-              if (mode) {
-                setViewMode(mode);
-                if (mode === "cards") setMapRegionId(null);
-              }
-            }}
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label="Regions layout mode"
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh regions"
+            title="Refresh"
           >
-            <ToggleGroupItem value="cards" aria-label="Cards view" className="gap-1.5 px-2.5">
-              <LayoutGrid className="size-3.5" />
-              Cards
-            </ToggleGroupItem>
-            <ToggleGroupItem value="map" aria-label="Territory map view" className="gap-1.5 px-2.5">
-              <MapIcon className="size-3.5" />
-              Territory Map
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-      </div>
-
-      {/* No Active Organization Selected */}
-      {!activeOrgId ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No Organization Selected"
-          description="Please choose an active organization from the top bar selector to manage its administrative regions."
-        />
-      ) : isRegionsLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-3">
-                <Skeleton className="size-9 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-4 w-1/2" />
-              </CardContent>
-              <CardFooter className="justify-end gap-2">
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-7 w-16" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState
-          message="Failed to load regions. Please check your network connection."
-          onRetry={handleRefresh}
-          retryLabel="Try Again"
-        />
-      ) : filteredRegions.length === 0 ? (
-        <EmptyState
-          icon={<Box className="size-5 text-muted-foreground" />}
-          title="No regions found"
-          description={
-            searchTerm
-              ? `No regions match "${searchTerm}".`
-              : "No administrative divisions have been configured for this organization yet."
-          }
-          action={
-            searchTerm ? (
-              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
-                Clear Search
-              </Button>
-            ) : canManage ? (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Create First Region
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : canUsePAS && viewMode === "map" ? (
-        <TerritoryCoverageMap
-          summaries={territorySummaries}
-          isLoading={isRegionsLoading || isTerritoryLoading}
-          isError={isTerritoryError}
-          onRetry={() => refetchTerritory()}
-          activeRegionId={mapRegionId}
-          onFilterDepot={(summary) => handleNavigateFromDepotPin("depots", summary)}
-          onNavigateModule={handleNavigateFromDepotPin}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredRegions.map((region) => {
-            const initials = region.name.slice(0, 2).toUpperCase();
-            const depotCount = depotsByRegion.get(region.id) || 0;
-
-            return (
-              <Card
-                key={region.id}
-                variant="interactive"
-                className="flex flex-col justify-between"
-              >
-                <div className="flex flex-col gap-3">
-                  <CardHeader className="pb-0">
-                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
-                          <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <CardTitle
-                            className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
-                            title={region.name}
-                          >
-                            {region.name}
-                          </CardTitle>
-                        </div>
-                      </div>
-
-                      <Badge variant="brand" className="shrink-0 tabular-nums">
-                        <Warehouse data-icon="inline-start" />
-                        {depotCount} Depots
-                      </Badge>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent>
-                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
-                      <Calendar className="size-3.5 shrink-0" />
-                      <span>Created {formatDate(region.created_at)}</span>
-                    </div>
-                  </CardContent>
-                </div>
-
-                  {(canUsePAS || canManage) && (
-                    <CardFooter className={canUsePAS ? "justify-between gap-2" : "justify-end gap-2"}>
-                      {canUsePAS && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            setMapRegionId(region.id);
-                            setViewMode("map");
-                          }}
-                        >
-                          <MapPin data-icon="inline-start" />
-                          Map
-                        </Button>
-                      )}
-                      {canManage && (
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="neutral"
-                            size="sm"
-                            onClick={() => handleOpenEdit(region)}
-                          >
-                            <Pencil data-icon="inline-start" />
-                            Edit
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handlePromptDelete(region)}
-                          >
-                            <Trash2 data-icon="inline-start" />
-                            Delete
-                          </Button>
-                        </div>
-                      )}
-                    </CardFooter>
-                  )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create Region Dialog */}
-      <Dialog
-        open={isCreateOpen}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setShowAllTerritoryMap(false);
+                workspace.startCreate();
+              }}
+            >
+              <Plus data-icon="inline-start" />
+              Create
+            </Button>
+          )}
+        </>
+      }
+      isLoading={isRegionsLoading}
+      isError={isError}
+      errorDescription="Failed to load regions. Please check your network connection."
+      onRetry={handleRefresh}
+      isEmpty={filteredRegions.length === 0}
+      emptyIcon={<Box className="size-5 text-muted-foreground" />}
+      emptyTitle="No regions found"
+      emptyDescription={
+        searchTerm
+          ? `No regions match "${searchTerm}".`
+          : `No administrative divisions have been configured for ${activeOrgName} yet.`
+      }
+      emptyAction={
+        searchTerm ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
+            Clear Search
+          </Button>
+        ) : canManage ? (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Create First Region
+          </Button>
+        ) : undefined
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredRegions.map((region) => {
+        const initials = region.name.slice(0, 2).toUpperCase();
+        const depotCount = (depotsByRegionList.get(region.id) || []).length;
+        return (
+          <MasterListItem
+            key={region.id}
+            selected={
+              !showAllTerritoryMap &&
+              workspace.mode !== "create" &&
+              workspace.selectedId === region.id
             }
-            setIsCreateOpen(false);
-          }
-        }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Plus className="size-4" />
-              </div>
-              <div>
-                <DialogTitle>Create Region</DialogTitle>
-                <DialogDescription>
-                  Add an administrative division to {activeOrgName}.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+            onSelect={() => {
+              setShowAllTerritoryMap(false);
+              workspace.selectItem(region.id);
+            }}
+            leading={
+              <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                <AvatarFallback className="rounded-lg border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            }
+            title={region.name}
+            subtitle={`Created ${formatDate(region.created_at)}`}
+            trailing={
+              <Badge variant="brand" className="tabular-nums text-[10px]">
+                <Warehouse data-icon="inline-start" />
+                {depotCount}
+              </Badge>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
 
-          <form onSubmit={handleCreateSubmit} className="space-y-4">
-            <Field data-invalid={!!createNameError || undefined}>
-              <FieldLabel htmlFor="create-region-name">Region Name *</FieldLabel>
+  const detailPanel = showAllTerritoryMap && canUsePAS ? (
+    <DetailWorkspacePanel
+      mode="view"
+      icon={<MapIcon />}
+      title="Organization Territory Map"
+      subtitle={`All depot coverage zones across ${activeOrgName}`}
+      actions={
+        <Button
+          variant="neutral"
+          size="sm"
+          onClick={() => setShowAllTerritoryMap(false)}
+        >
+          Back to Region Details
+        </Button>
+      }
+    >
+      <TerritoryCoverageMap
+        summaries={territorySummaries}
+        isLoading={isRegionsLoading || isTerritoryLoading}
+        isError={isTerritoryError}
+        onRetry={() => refetchTerritory()}
+        activeRegionId={null}
+        onFilterDepot={(summary) => handleNavigateFromDepotPin("depots", summary)}
+        onNavigateModule={handleNavigateFromDepotPin}
+      />
+    </DetailWorkspacePanel>
+  ) : workspace.mode === "create" || workspace.mode === "edit" ? (
+    <DetailWorkspacePanel
+      mode={workspace.mode}
+      icon={workspace.mode === "create" ? <Plus /> : <Pencil />}
+      title={
+        workspace.mode === "create"
+          ? "Create Region"
+          : `Edit ${activeRegion?.name || "Region"}`
+      }
+      subtitle={
+        workspace.mode === "create"
+          ? `Add an administrative division to ${activeOrgName}.`
+          : "Update administrative division parameters."
+      }
+      footer={
+        <DetailFormFooter
+          formId="region-workspace-form"
+          onCancel={workspace.cancelForm}
+          submitLabel={workspace.mode === "create" ? "Create Region" : "Save Changes"}
+          submittingLabel={workspace.mode === "create" ? "Creating..." : "Saving..."}
+          isSubmitting={isCreating || isUpdating}
+          isDirty={workspace.isDirty}
+        />
+      }
+    >
+      <form id="region-workspace-form" onSubmit={handleFormSubmit} className="flex flex-col gap-5">
+        <DetailSection
+          title="Region Details"
+          description={`Belongs to organization: ${activeOrgName}`}
+          icon={<Box />}
+        >
+          <FieldGroup>
+            <Field data-invalid={!!formNameError || undefined}>
+              <FieldLabel htmlFor="region-name-field">Region Name *</FieldLabel>
               <Input
-                id="create-region-name"
-                value={createName}
+                id="region-name-field"
+                value={formName}
                 onChange={(e) => {
-                  setCreateName(e.target.value);
-                  if (createNameError) setCreateNameError("");
+                  setFormName(e.target.value);
+                  if (formNameError) setFormNameError("");
                 }}
                 placeholder="e.g. Bangalore Central Division"
-                aria-invalid={!!createNameError}
+                aria-invalid={!!formNameError}
                 autoFocus
               />
-              {createNameError && <FieldError>{createNameError}</FieldError>}
+              {formNameError && <FieldError>{formNameError}</FieldError>}
             </Field>
+          </FieldGroup>
+        </DetailSection>
+      </form>
+    </DetailWorkspacePanel>
+  ) : (
+    <DetailWorkspacePanel
+      mode="view"
+      isEmpty={!activeRegion}
+      emptyIcon={<Box className="size-5 text-muted-foreground" />}
+      emptyTitle="Select a region"
+      emptyDescription="Choose an administrative region from the left list to inspect its depots and territorial coverage."
+      emptyAction={
+        canManage ? (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Create Region
+          </Button>
+        ) : undefined
+      }
+      icon={<Box />}
+      title={activeRegion?.name}
+      subtitle={
+        activeRegion
+          ? `${activeOrgName} · Created ${formatDate(activeRegion.created_at)}`
+          : undefined
+      }
+      badges={
+        activeRegion && (
+          <Badge variant="brand" className="tabular-nums">
+            <Warehouse data-icon="inline-start" />
+            {selectedRegionDepots.length} Depots
+          </Badge>
+        )
+      }
+      actions={
+        activeRegion &&
+        canManage && (
+          <>
+            <Button
+              variant="neutral"
+              size="sm"
+              onClick={() => workspace.startEdit(activeRegion.id)}
+            >
+              <Pencil data-icon="inline-start" />
+              Edit
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => handlePromptDelete(activeRegion)}
+            >
+              <Trash2 data-icon="inline-start" />
+              Delete
+            </Button>
+          </>
+        )
+      }
+    >
+      {activeRegion && (
+        <>
+          <DetailMetricGrid
+            items={[
+              {
+                label: "Assigned Depots",
+                value: selectedRegionDepots.length,
+                caption:
+                  selectedRegionDepots.length === 1
+                    ? "Operating terminal"
+                    : "Operating terminals",
+                icon: <Warehouse />,
+                tone: "brand",
+              },
+              {
+                label: "Parent Organization",
+                value: activeOrgName,
+                caption: "Administrative tenant",
+                icon: <Building2 />,
+                tone: "info",
+              },
+              {
+                label: "Established",
+                value: formatDate(activeRegion.created_at),
+                caption: "Division created on",
+                icon: <Calendar />,
+                tone: "success",
+              },
+            ]}
+          />
 
-            <DialogFooter>
+          <DetailSection
+            title="Region Overview"
+            description="Administrative territory metadata."
+            icon={<Box />}
+            tone="brand"
+          >
+            <DetailFieldGrid columns={3}>
+              <DetailFieldRow
+                label="Region Name"
+                value={activeRegion.name}
+                icon={<Box />}
+                tone="brand"
+              />
+              <DetailFieldRow
+                label="Organization"
+                value={activeOrgName}
+                icon={<Building2 />}
+                tone="info"
+              />
+              <DetailFieldRow
+                label="Created On"
+                value={formatDate(activeRegion.created_at)}
+                icon={<Calendar />}
+              />
+            </DetailFieldGrid>
+          </DetailSection>
+
+          <DetailSection
+            title="Assigned Depots"
+            description="Operating bus depots under this administrative region."
+            icon={<Warehouse />}
+            tone="info"
+            actions={
               <Button
-                type="button"
-                variant="neutral"
-                onClick={() => setIsCreateOpen(false)}
-                disabled={isCreating}
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  setSelectedRegion(activeRegion);
+                  setDepotsPageRegion(activeRegion);
+                  navigate("/home/depots");
+                }}
               >
-                Cancel
+                Open Depots
+                <ArrowUpRight data-icon="inline-end" />
               </Button>
-              <Button type="submit" disabled={isCreating}>
-                {isCreating ? (
-                  <>
-                    <Spinner data-icon="inline-start" />
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <Plus data-icon="inline-start" />
-                    Create Region
-                  </>
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Region Dialog */}
-      <Dialog
-        open={Boolean(editingRegion)}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
             }
-            setEditingRegion(null);
-          }
-        }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Pencil className="size-4" />
-              </div>
-              <div>
-                <DialogTitle>Edit Region</DialogTitle>
-                <DialogDescription>
-                  Update administrative division parameters.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {editingRegion && (
-            <form onSubmit={handleEditSubmit} className="space-y-4">
-              <Field data-invalid={!!editNameError || undefined}>
-                <FieldLabel htmlFor="edit-region-name">Region Name *</FieldLabel>
-                <Input
-                  id="edit-region-name"
-                  value={editName}
-                  onChange={(e) => {
-                    setEditName(e.target.value);
-                    if (editNameError) setEditNameError("");
-                  }}
-                  placeholder="e.g. Bangalore Central Division"
-                  aria-invalid={!!editNameError}
-                  autoFocus
-                />
-                {editNameError && <FieldError>{editNameError}</FieldError>}
-              </Field>
-
-              <DialogFooter>
+          >
+            {selectedRegionDepots.length === 0 ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-surface-sunken/50 p-4">
+                <p className="text-xs text-muted-foreground">
+                  No depots are currently assigned to this region.
+                </p>
                 <Button
-                  type="button"
-                  variant="neutral"
-                  onClick={() => setEditingRegion(null)}
-                  disabled={isUpdating}
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => {
+                    setSelectedRegion(activeRegion);
+                    setDepotsPageRegion(activeRegion);
+                    navigate("/home/depots");
+                  }}
                 >
-                  Cancel
+                  <Plus data-icon="inline-start" />
+                  Configure Depot
                 </Button>
-                <Button type="submit" disabled={isUpdating}>
-                  {isUpdating ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      Saving...
-                    </>
-                  ) : (
-                    "Save Changes"
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {selectedRegionDepots.map((depot) => (
+                  <DetailLinkTile
+                    key={depot.id}
+                    title={depot.name}
+                    description={`Created ${formatDate(depot.created_at)}`}
+                    icon={<Warehouse />}
+                    tone="brand"
+                    onClick={() => {
+                      setSelectedRegion(activeRegion);
+                      setDepotsPageRegion(activeRegion);
+                      setSelectedDepot(depot);
+                      navigate("/home/depots");
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </DetailSection>
+
+          {canUsePAS && (
+            <DetailSection
+              title="Territory Coverage Map"
+              description="Geographic footprint of depots and stops within this region."
+              icon={<MapIcon />}
+              tone="success"
+              contentClassName="p-0"
+            >
+              <TerritoryCoverageMap
+                summaries={territorySummaries}
+                isLoading={isTerritoryLoading}
+                isError={isTerritoryError}
+                onRetry={() => refetchTerritory()}
+                activeRegionId={activeRegion.id}
+                onFilterDepot={(summary) => handleNavigateFromDepotPin("depots", summary)}
+                onNavigateModule={handleNavigateFromDepotPin}
+              />
+            </DetailSection>
           )}
-        </DialogContent>
-      </Dialog>
+        </>
+      )}
+    </DetailWorkspacePanel>
+  );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       {/* Delete Region Confirmation Dialog */}
       <ConfirmAlertDialog
@@ -790,7 +814,7 @@ export function RegionsPage() {
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 }
 

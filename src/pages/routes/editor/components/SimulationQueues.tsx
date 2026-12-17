@@ -98,7 +98,7 @@ function RadialDonut({
       ? "text-success"
       : tone === "warning"
         ? "text-warning"
-        : "text-primary";
+        : "text-brand-text";
 
   return (
     <div
@@ -589,7 +589,7 @@ export function SimulationQueues({
     >
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <ListOrdered aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          <ListOrdered aria-hidden="true" className="size-4 shrink-0 text-brand-text" />
           <h2 className="truncate text-sm font-semibold tracking-tight">Playback queues</h2>
         </div>
         <Badge variant={phaseBadge.variant} className="shrink-0">
@@ -819,7 +819,7 @@ export function SimulationQueues({
 
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                        <RouteIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                        <RouteIcon aria-hidden="true" className="size-3.5 shrink-0 text-brand-text" />
                         <span className="font-mono tabular-nums">
                           {(tripMetrics.coveredMeters / 1000).toFixed(2)} / {(tripMetrics.totalMeters / 1000).toFixed(2)} km
                         </span>

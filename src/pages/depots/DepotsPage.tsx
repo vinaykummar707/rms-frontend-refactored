@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
@@ -14,20 +14,11 @@ import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
@@ -36,25 +27,27 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
+import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
 import { TerritoryCoverageMap } from "@/components/common/TerritoryCoverageMap";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDepotTerritoryStats } from "@/features/depots/hooks/useDepotTerritoryStats";
 import type { DepotTerritorySummary } from "@/features/depots/utils/depotTerritory";
 import { validateDepotImportRows } from "@/shared/utils/excelImport";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  MasterDetailLayout,
+  MasterListPanel,
+  MasterListItem,
+  DetailWorkspacePanel,
+  DetailFormFooter,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailLinkTile,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import {
   Warehouse,
   Building2,
@@ -66,8 +59,10 @@ import {
   Compass,
   Box,
   FileSpreadsheet,
-  LayoutGrid,
   Map as MapIcon,
+  Bus,
+  MapPin,
+  Route as RouteIcon,
 } from "lucide-react";
 
 import { useAccess } from "@/core/access/useAccess";
@@ -96,24 +91,16 @@ export function DepotsPage() {
   const canExcelImport = canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const canUsePAS = isSuperAdmin || hasFeature(FEATURES.PAS);
 
-  // Filter & Search states
   const [searchTerm, setSearchTerm] = useState("");
-  const [viewMode, setViewMode] = useState<"cards" | "map">("cards");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Dialog States
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [createRegionId, setCreateRegionId] = useState("");
-  const [createName, setCreateName] = useState("");
-  const [createNameError, setCreateNameError] = useState("");
-  const [createRegionError, setCreateRegionError] = useState("");
+  // In-panel Form States
+  const [formRegionId, setFormRegionId] = useState("");
+  const [formName, setFormName] = useState("");
+  const [formNameError, setFormNameError] = useState("");
+  const [formRegionError, setFormRegionError] = useState("");
 
-  const [editingDepot, setEditingDepot] = useState<IDepot | null>(null);
-  const [editRegionId, setEditRegionId] = useState("");
-  const [editName, setEditName] = useState("");
-  const [editNameError, setEditNameError] = useState("");
-  const [editRegionError, setEditRegionError] = useState("");
-
+  // Destructive & Import Dialogs
   const [deletingDepot, setDeletingDepot] = useState<IDepot | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
@@ -156,7 +143,6 @@ export function DepotsPage() {
 
     const userRegionId = user?.region?.id || user?.region_id;
 
-    // Restricted users bound to their assigned region
     if (isRegionOrDepotAdmin && userRegionId) {
       const assigned =
         regions.find((r) => r.id === userRegionId) || user?.region || null;
@@ -214,6 +200,43 @@ export function DepotsPage() {
     );
   }, [rawDepots, searchTerm, regionMap]);
 
+  const getId = useCallback((d: IDepot) => d.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredDepots,
+    getId,
+  });
+
+  const activeDepot = workspace.selectedItem;
+
+  const formSyncKey = `${workspace.mode}:${activeDepot?.id ?? ""}`;
+  const [prevFormSyncKey, setPrevFormSyncKey] = useState(formSyncKey);
+  if (formSyncKey !== prevFormSyncKey) {
+    setPrevFormSyncKey(formSyncKey);
+    if (workspace.mode === "create") {
+      setFormName("");
+      setFormRegionId(selectedRegion?.id || regions[0]?.id || "");
+      setFormNameError("");
+      setFormRegionError("");
+    } else if (workspace.mode === "edit" && activeDepot) {
+      setFormName(activeDepot.name || "");
+      setFormRegionId(activeDepot.region_id || "");
+      setFormNameError("");
+      setFormRegionError("");
+    }
+  }
+
+  useEffect(() => {
+    if (workspace.mode === "create") {
+      workspace.setIsDirty(formName.trim().length > 0);
+    } else if (workspace.mode === "edit" && activeDepot) {
+      workspace.setIsDirty(
+        formName !== (activeDepot.name || "") ||
+          formRegionId !== (activeDepot.region_id || "")
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.mode, activeDepot, formName, formRegionId]);
+
   const {
     summaries: territorySummaries,
     isLoading: isTerritoryLoading,
@@ -222,21 +245,25 @@ export function DepotsPage() {
   } = useDepotTerritoryStats({
     organizationId: activeOrgId,
     regions,
-    depots: filteredDepots,
-    enabled: canUsePAS && viewMode === "map" && Boolean(activeOrgId),
+    depots: activeDepot ? [activeDepot] : [],
+    enabled:
+      canUsePAS &&
+      workspace.mode === "view" &&
+      Boolean(activeOrgId) &&
+      Boolean(activeDepot),
   });
 
-  const handleFilterToDepot = (summary: DepotTerritorySummary) => {
-    const match = rawDepots.find((d) => d.id === summary.depotId);
-    if (match) {
-      setSelectedDepot(match);
-    }
-    setSearchTerm(summary.depotName);
-    setViewMode("cards");
-    notify.info(`Filtered to depot "${summary.depotName}"`);
+  const handleNavigateModule = (
+    module: "routes" | "buses" | "stops" | "depots",
+    depot: IDepot
+  ) => {
+    const regionMatch = regions.find((r) => r.id === depot.region_id);
+    if (regionMatch) setGlobalSelectedRegion(regionMatch);
+    setSelectedDepot(depot);
+    navigate(`/home/${module}`);
   };
 
-  const handleNavigateModule = (
+  const handleNavigateFromMap = (
     module: "routes" | "buses" | "stops" | "depots",
     summary: DepotTerritorySummary
   ) => {
@@ -247,14 +274,13 @@ export function DepotsPage() {
     navigate(`/home/${module}`);
   };
 
-  // Handle Refresh
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
       await Promise.all([
         refetchDepots(),
         refetchRegions(),
-        ...(viewMode === "map" ? [refetchTerritory()] : []),
+        ...(canUsePAS && activeDepot ? [refetchTerritory()] : []),
       ]);
       notify.info("Depot list refreshed");
     } finally {
@@ -262,125 +288,75 @@ export function DepotsPage() {
     }
   };
 
-  // ----------------------------------------------------
-  // Create Depot
-  // ----------------------------------------------------
-  const handleOpenCreate = () => {
-    setCreateName("");
-    setCreateNameError("");
-    setCreateRegionError("");
-    // Default to the currently selected region or first available
-    const initialRegion = selectedRegion?.id || regions[0]?.id || "";
-    setCreateRegionId(initialRegion);
-    setIsCreateOpen(true);
-  };
-
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeOrgId) return;
 
     let hasError = false;
-    if (!createRegionId) {
-      setCreateRegionError("Please select an assigned parent region.");
+    if (!formRegionId) {
+      setFormRegionError("Please select an assigned parent region.");
       hasError = true;
     }
 
-    const trimmed = createName.trim();
+    const trimmed = formName.trim();
     if (!trimmed) {
-      setCreateNameError("Depot name is required.");
+      setFormNameError("Depot name is required.");
       hasError = true;
     } else if (trimmed.length < 2) {
-      setCreateNameError("Depot name must be at least 2 characters.");
+      setFormNameError("Depot name must be at least 2 characters.");
       hasError = true;
     }
 
     if (hasError) return;
 
     try {
-      const isDuplicate = await checkDepotNameDuplicate(trimmed, createRegionId);
-      if (isDuplicate) {
-        setCreateNameError(`Depot "${trimmed}" already exists under this region.`);
-        return;
-      }
-
-      await createDepot({
-        name: trimmed,
-        organization_id: activeOrgId,
-        region_id: createRegionId,
-      });
-
-      notify.success("Depot created successfully", `"${trimmed}" is now configured.`);
-      setIsCreateOpen(false);
-      refetchDepots();
-    } catch (err: any) {
-      notify.error(err.message || "Failed to create depot");
-    }
-  };
-
-  // ----------------------------------------------------
-  // Edit Depot
-  // ----------------------------------------------------
-  const handleOpenEdit = (depot: IDepot) => {
-    setEditingDepot(depot);
-    setEditName(depot.name || "");
-    setEditRegionId(depot.region_id || "");
-    setEditNameError("");
-    setEditRegionError("");
-  };
-
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingDepot || !activeOrgId) return;
-
-    let hasError = false;
-    if (!editRegionId) {
-      setEditRegionError("Please select an assigned parent region.");
-      hasError = true;
-    }
-
-    const trimmed = editName.trim();
-    if (!trimmed) {
-      setEditNameError("Depot name is required.");
-      hasError = true;
-    } else if (trimmed.length < 2) {
-      setEditNameError("Depot name must be at least 2 characters.");
-      hasError = true;
-    }
-
-    if (hasError) return;
-
-    try {
-      const isDuplicate = await checkDepotNameDuplicate(
-        trimmed,
-        editRegionId,
-        editingDepot.id
-      );
-      if (isDuplicate) {
-        setEditNameError(`Depot "${trimmed}" already exists under this region.`);
-        return;
-      }
-
-      await updateDepot({
-        id: editingDepot.id,
-        payload: {
-          id: editingDepot.id,
+      if (workspace.mode === "create") {
+        const isDuplicate = await checkDepotNameDuplicate(trimmed, formRegionId);
+        if (isDuplicate) {
+          setFormNameError(`Depot "${trimmed}" already exists under this region.`);
+          return;
+        }
+        const created = await createDepot({
           name: trimmed,
-          organization_id: editingDepot.organization_id,
-          region_id: editRegionId,
-        },
-      });
-
-      notify.success("Depot updated successfully", `Saved changes for "${trimmed}".`);
-      setEditingDepot(null);
-      refetchDepots();
+          organization_id: activeOrgId,
+          region_id: formRegionId,
+        });
+        notify.success("Depot created successfully", `"${trimmed}" is now configured.`);
+        workspace.completeSave((created as IDepot)?.id);
+        refetchDepots();
+      } else if (workspace.mode === "edit" && activeDepot) {
+        const isDuplicate = await checkDepotNameDuplicate(
+          trimmed,
+          formRegionId,
+          activeDepot.id
+        );
+        if (isDuplicate) {
+          setFormNameError(`Depot "${trimmed}" already exists under this region.`);
+          return;
+        }
+        await updateDepot({
+          id: activeDepot.id,
+          payload: {
+            id: activeDepot.id,
+            name: trimmed,
+            organization_id: activeDepot.organization_id,
+            region_id: formRegionId,
+          },
+        });
+        notify.success("Depot updated successfully", `Saved changes for "${trimmed}".`);
+        workspace.completeSave(activeDepot.id);
+        refetchDepots();
+      }
     } catch (err: any) {
-      notify.error(err.message || "Failed to update depot");
+      notify.error(
+        err?.message ||
+          (workspace.mode === "create"
+            ? "Failed to create depot"
+            : "Failed to update depot")
+      );
     }
   };
 
-  // ----------------------------------------------------
-  // Delete Depot
-  // ----------------------------------------------------
   const handlePromptDelete = async (depot: IDepot) => {
     setDeletingDepot(depot);
     setDeleteImpactMsg("");
@@ -401,458 +377,232 @@ export function DepotsPage() {
     if (!deletingDepot) return;
 
     try {
-      await deleteDepot(deletingDepot.id);
+      const deletedId = deletingDepot.id;
+      await deleteDepot(deletedId);
 
-      if (selectedDepot && selectedDepot.id === deletingDepot.id) {
+      if (selectedDepot && selectedDepot.id === deletedId) {
         setSelectedDepot(null);
       }
 
       notify.success("Depot deleted successfully", `Removed "${deletingDepot.name}".`);
       setDeletingDepot(null);
+      if (workspace.selectedId === deletedId) {
+        workspace.setSelectedId(null);
+      }
       refetchDepots();
     } catch (err: any) {
       notify.error(err.message || "Failed to delete depot");
     }
   };
 
+  if (!activeOrgId) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Building2 className="size-5 text-muted-foreground" />}
+            title="No Organization Selected"
+            description="Please choose an active organization from the top bar selector to manage its fleet depots."
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (regions.length === 0 && !isRegionsLoading) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Box className="size-5 text-warning" />}
+            title="No Administrative Regions Found"
+            description="Depots must belong to an administrative region. Please configure at least one region first."
+            action={
+              <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+                <Plus data-icon="inline-start" />
+                Configure Regions First
+              </Button>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
   const isLoading = isRegionsLoading || isDepotsLoading;
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Depots"
-        count={filteredDepots.length}
-        description={`Manage operating terminals, fleet sheds, and division allocations for ${activeOrgName}.`}
-        actions={
-          <>
-            {canExcelImport && (
-              <Button
-                variant="neutral"
-                size="sm"
-                onClick={() => setIsImportOpen(true)}
-                disabled={regions.length === 0 || !activeOrgId}
-                title={
-                  regions.length === 0
-                    ? "Create at least one region first before importing depots"
-                    : "Import Depots from Excel"
-                }
-              >
-                <FileSpreadsheet data-icon="inline-start" />
-                Import Excel
-              </Button>
-            )}
-            {canManage && (
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                disabled={regions.length === 0}
-                title={
-                  regions.length === 0
-                    ? "Create at least one region first before adding depots"
-                    : "Create Depot"
-                }
-              >
-                <Plus data-icon="inline-start" />
-                Create Depot
-              </Button>
-            )}
+  const masterPanel = (
+    <MasterListPanel
+      title="Depots"
+      icon={<Warehouse />}
+      count={filteredDepots.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search by depot or region name..."
+      filters={
+        !isRegionOrDepotAdmin && regions.length > 0 ? (
+          <Select
+            value={selectedRegion?.id ?? ""}
+            onValueChange={(val) => {
+              if (val) {
+                const match = regions.find((r) => r.id === val);
+                if (match) setDepotsPageRegion(match);
+              }
+            }}
+            items={regionItems}
+          >
+            <SelectTrigger aria-label="Filter by region" className="w-full">
+              <SelectValue placeholder="Select region...">
+                {(val: string | null) => {
+                  if (!val) return null;
+                  return regionMap.get(val) || val;
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {regions.map((reg) => (
+                  <SelectItem key={reg.id} value={reg.id}>
+                    {reg.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : undefined
+      }
+      headerActions={
+        <>
+          {canExcelImport && (
             <Button
               variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
+              size="icon-sm"
+              onClick={() => setIsImportOpen(true)}
+              disabled={regions.length === 0}
+              aria-label="Import depots from Excel"
+              title="Import Excel"
             >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
+              <FileSpreadsheet />
             </Button>
-          </>
-        }
-      />
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col items-stretch gap-2.5 sm:max-w-2xl sm:flex-row sm:items-center">
-          <SearchInput
-            containerClassName="flex-1 min-w-[200px]"
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Search by depot or region name..."
-          />
-
-          {!isRegionOrDepotAdmin && regions.length > 0 && (
-            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-              <Label
-                htmlFor="depot-region-filter"
-                className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-              >
-                Region
-              </Label>
-              <div className="w-full sm:w-[200px]">
-                <Select
-                  value={selectedRegion?.id ?? ""}
-                  onValueChange={(val) => {
-                    if (val) {
-                      const match = regions.find((r) => r.id === val);
-                      if (match) setDepotsPageRegion(match);
-                    }
-                  }}
-                  items={regionItems}
-                >
-                  <SelectTrigger id="depot-region-filter" className="w-full">
-                    <SelectValue placeholder="Select region...">
-                      {(val: string | null) => {
-                        if (!val) return null;
-                        return regionMap.get(val) || val;
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {regions.map((reg) => (
-                        <SelectItem key={reg.id} value={reg.id}>
-                          {reg.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
           )}
-        </div>
-
-        {canUsePAS && (
-          <ToggleGroup
-            value={[viewMode]}
-            onValueChange={(next) => {
-              const mode = next[0] as "cards" | "map" | undefined;
-              if (mode) setViewMode(mode);
-            }}
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label="Depots layout mode"
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh depots"
+            title="Refresh"
           >
-            <ToggleGroupItem value="cards" aria-label="Cards view" className="gap-1.5 px-2.5">
-              <LayoutGrid className="size-3.5" />
-              Cards
-            </ToggleGroupItem>
-            <ToggleGroupItem value="map" aria-label="Territory map view" className="gap-1.5 px-2.5">
-              <MapIcon className="size-3.5" />
-              Territory Map
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-      </div>
-
-      {/* No Active Organization Selected */}
-      {!activeOrgId ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No Organization Selected"
-          description="Please choose an active organization from the top bar selector to manage its fleet depots."
-        />
-      ) : regions.length === 0 && !isRegionsLoading ? (
-        <EmptyState
-          icon={<Box className="size-5 text-warning" />}
-          title="No Administrative Regions Found"
-          description="Depots must belong to an administrative region. Please configure at least one region first."
-          action={
-            <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              onClick={workspace.startCreate}
+              disabled={regions.length === 0}
+            >
               <Plus data-icon="inline-start" />
-              Configure Regions First
+              Create
             </Button>
-          }
-        />
-      ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-3">
-                <Skeleton className="size-9 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-2/3" />
-              </CardContent>
-              <CardFooter className="justify-end gap-2">
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-7 w-16" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState
-          message="Failed to load depots. Please check your network connection."
-          onRetry={handleRefresh}
-          retryLabel="Try Again"
-        />
-      ) : filteredDepots.length === 0 ? (
-        <EmptyState
-          icon={<Warehouse className="size-5 text-muted-foreground" />}
-          title="No depots found"
-          description={
-            searchTerm
-              ? `No depots match "${searchTerm}" in ${selectedRegion?.name || "this region"}.`
-              : `No operating depots have been configured for ${selectedRegion?.name || "this region"} yet.`
-          }
-          action={
-            searchTerm ? (
-              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
-                Clear Search
-              </Button>
-            ) : canManage ? (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Create Depot
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : canUsePAS && viewMode === "map" ? (
-        <TerritoryCoverageMap
-          summaries={territorySummaries}
-          isLoading={isLoading || isTerritoryLoading}
-          isError={isTerritoryError}
-          onRetry={() => refetchTerritory()}
-          activeRegionId={selectedRegion?.id ?? null}
-          activeDepotId={selectedDepot?.id ?? null}
-          onFilterDepot={handleFilterToDepot}
-          onNavigateModule={handleNavigateModule}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredDepots.map((depot) => {
-            const initials = depot.name.slice(0, 2).toUpperCase();
-            const parentRegionName = regionMap.get(depot.region_id) || "Unassigned Region";
-
-            return (
-              <Card
-                key={depot.id}
-                variant="interactive"
-                className="flex flex-col justify-between"
-              >
-                <div className="flex flex-col gap-3">
-                  <CardHeader className="pb-0">
-                    <div className="flex w-full min-w-0 items-center gap-2.5">
-                      <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
-                        <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <CardTitle
-                          className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
-                          title={depot.name}
-                        >
-                          {depot.name}
-                        </CardTitle>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-2">
-                    <div className="flex items-center gap-1.5 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
-                      <Compass className="size-3.5 shrink-0 text-primary" />
-                      <span
-                        className="truncate font-medium text-foreground"
-                        title={parentRegionName}
-                      >
-                        {parentRegionName}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Calendar className="size-3.5 shrink-0" />
-                      <span>Created {formatDate(depot.created_at)}</span>
-                    </div>
-                  </CardContent>
-                </div>
-
-                {canManage && (
-                  <CardFooter className="justify-end gap-2">
-                    <Button
-                      variant="neutral"
-                      size="sm"
-                      onClick={() => handleOpenEdit(depot)}
-                    >
-                      <Pencil data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handlePromptDelete(depot)}
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      Delete
-                    </Button>
-                  </CardFooter>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create Depot Dialog */}
-      <Dialog
-        open={isCreateOpen}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
+          )}
+        </>
+      }
+      isLoading={isLoading}
+      isError={isError}
+      errorDescription="Failed to load depots. Please check your network connection."
+      onRetry={handleRefresh}
+      isEmpty={filteredDepots.length === 0}
+      emptyIcon={<Warehouse className="size-5 text-muted-foreground" />}
+      emptyTitle="No depots found"
+      emptyDescription={
+        searchTerm
+          ? `No depots match "${searchTerm}" in ${selectedRegion?.name || "this region"}.`
+          : `No operating depots have been configured for ${selectedRegion?.name || "this region"} yet.`
+      }
+      emptyAction={
+        searchTerm ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
+            Clear Search
+          </Button>
+        ) : canManage ? (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Create Depot
+          </Button>
+        ) : undefined
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredDepots.map((depot) => {
+        const initials = depot.name.slice(0, 2).toUpperCase();
+        const parentRegionName = regionMap.get(depot.region_id) || "Unassigned Region";
+        return (
+          <MasterListItem
+            key={depot.id}
+            selected={workspace.mode !== "create" && workspace.selectedId === depot.id}
+            onSelect={() => workspace.selectItem(depot.id)}
+            leading={
+              <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                <AvatarFallback className="rounded-lg border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
             }
-            setIsCreateOpen(false);
-          }
-        }}
-        disablePointerDismissal={true}
+            title={depot.name}
+            subtitle={parentRegionName}
+            meta={<span>Created {formatDate(depot.created_at)}</span>}
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
+
+  const detailPanel =
+    workspace.mode === "create" || workspace.mode === "edit" ? (
+      <DetailWorkspacePanel
+        mode={workspace.mode}
+        icon={workspace.mode === "create" ? <Plus /> : <Pencil />}
+        title={
+          workspace.mode === "create"
+            ? "Create Depot"
+            : `Edit ${activeDepot?.name || "Depot"}`
+        }
+        subtitle={
+          workspace.mode === "create"
+            ? `Add an operational terminal facility to ${activeOrgName}.`
+            : "Update terminal name or reassign parent region."
+        }
+        footer={
+          <DetailFormFooter
+            formId="depot-workspace-form"
+            onCancel={workspace.cancelForm}
+            submitLabel={workspace.mode === "create" ? "Create Depot" : "Save Changes"}
+            submittingLabel={workspace.mode === "create" ? "Creating..." : "Saving..."}
+            isSubmitting={isCreating || isUpdating}
+            isDirty={workspace.isDirty}
+          />
+        }
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Plus className="size-4" />
-              </div>
-              <div>
-                <DialogTitle>Create Depot</DialogTitle>
-                <DialogDescription>
-                  Add an operational terminal facility to {activeOrgName}.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <form onSubmit={handleCreateSubmit} className="space-y-4">
-            <Field data-invalid={!!createRegionError || undefined}>
-              <FieldLabel htmlFor="create-depot-region">Assigned Region *</FieldLabel>
-              <Select
-                value={createRegionId}
-                onValueChange={(val) => {
-                  setCreateRegionId(val ?? "");
-                  if (createRegionError) setCreateRegionError("");
-                }}
-                items={regionItems}
-              >
-                <SelectTrigger
-                  id="create-depot-region"
-                  aria-invalid={!!createRegionError}
-                  className="w-full"
-                >
-                  <SelectValue placeholder="Select parent region...">
-                    {(val: string | null) => {
-                      if (!val) return null;
-                      return regionMap.get(val) || val;
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {regions.map((reg) => (
-                      <SelectItem key={reg.id} value={reg.id}>
-                        {reg.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {createRegionError && <FieldError>{createRegionError}</FieldError>}
-            </Field>
-
-            <Field data-invalid={!!createNameError || undefined}>
-              <FieldLabel htmlFor="create-depot-name">Depot Name *</FieldLabel>
-              <Input
-                id="create-depot-name"
-                value={createName}
-                onChange={(e) => {
-                  setCreateName(e.target.value);
-                  if (createNameError) setCreateNameError("");
-                }}
-                placeholder="e.g. Depot 28 - Hebbal"
-                aria-invalid={!!createNameError}
-                autoFocus
-              />
-              {createNameError && <FieldError>{createNameError}</FieldError>}
-            </Field>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="neutral"
-                onClick={() => setIsCreateOpen(false)}
-                disabled={isCreating}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isCreating}>
-                {isCreating ? (
-                  <>
-                    <Spinner data-icon="inline-start" />
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <Plus data-icon="inline-start" />
-                    Create Depot
-                  </>
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Depot Dialog */}
-      <Dialog
-        open={Boolean(editingDepot)}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
-            }
-            setEditingDepot(null);
-          }
-        }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Pencil className="size-4" />
-              </div>
-              <div>
-                <DialogTitle>Edit Depot</DialogTitle>
-                <DialogDescription>
-                  Update terminal name or reassign parent region.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {editingDepot && (
-            <form onSubmit={handleEditSubmit} className="space-y-4">
-              <Field data-invalid={!!editRegionError || undefined}>
-                <FieldLabel htmlFor="edit-depot-region">Assigned Region *</FieldLabel>
+        <form id="depot-workspace-form" onSubmit={handleFormSubmit} className="flex flex-col gap-5">
+          <DetailSection
+            title="Depot Configuration"
+            description="Assign parent region and terminal name."
+            icon={<Warehouse />}
+          >
+            <FieldGroup>
+              <Field data-invalid={!!formRegionError || undefined}>
+                <FieldLabel htmlFor="depot-region-field">Assigned Region *</FieldLabel>
                 <Select
-                  value={editRegionId}
+                  value={formRegionId}
                   onValueChange={(val) => {
-                    setEditRegionId(val ?? "");
-                    if (editRegionError) setEditRegionError("");
+                    setFormRegionId(val ?? "");
+                    if (formRegionError) setFormRegionError("");
                   }}
                   items={regionItems}
                 >
                   <SelectTrigger
-                    id="edit-depot-region"
-                    aria-invalid={!!editRegionError}
+                    id="depot-region-field"
+                    aria-invalid={!!formRegionError}
                     className="w-full"
                   >
                     <SelectValue placeholder="Select parent region...">
@@ -872,49 +622,194 @@ export function DepotsPage() {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {editRegionError && <FieldError>{editRegionError}</FieldError>}
+                {formRegionError && <FieldError>{formRegionError}</FieldError>}
               </Field>
 
-              <Field data-invalid={!!editNameError || undefined}>
-                <FieldLabel htmlFor="edit-depot-name">Depot Name *</FieldLabel>
+              <Field data-invalid={!!formNameError || undefined}>
+                <FieldLabel htmlFor="depot-name-field">Depot Name *</FieldLabel>
                 <Input
-                  id="edit-depot-name"
-                  value={editName}
+                  id="depot-name-field"
+                  value={formName}
                   onChange={(e) => {
-                    setEditName(e.target.value);
-                    if (editNameError) setEditNameError("");
+                    setFormName(e.target.value);
+                    if (formNameError) setFormNameError("");
                   }}
                   placeholder="e.g. Depot 28 - Hebbal"
-                  aria-invalid={!!editNameError}
+                  aria-invalid={!!formNameError}
                   autoFocus
                 />
-                {editNameError && <FieldError>{editNameError}</FieldError>}
+                {formNameError && <FieldError>{formNameError}</FieldError>}
               </Field>
+            </FieldGroup>
+          </DetailSection>
+        </form>
+      </DetailWorkspacePanel>
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!activeDepot}
+        emptyIcon={<Warehouse className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a depot"
+        emptyDescription="Choose an operating depot from the left list to inspect its details, jump to depot resources, or review coverage."
+        emptyAction={
+          canManage ? (
+            <Button size="sm" onClick={workspace.startCreate}>
+              <Plus data-icon="inline-start" />
+              Create Depot
+            </Button>
+          ) : undefined
+        }
+        icon={<Warehouse />}
+        title={activeDepot?.name}
+        subtitle={
+          activeDepot
+            ? `${regionMap.get(activeDepot.region_id) || "Unassigned Region"} · ${activeOrgName}`
+            : undefined
+        }
+        actions={
+          activeDepot &&
+          canManage && (
+            <>
+              <Button
+                variant="neutral"
+                size="sm"
+                onClick={() => workspace.startEdit(activeDepot.id)}
+              >
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => handlePromptDelete(activeDepot)}
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete
+              </Button>
+            </>
+          )
+        }
+      >
+        {activeDepot && (
+          <>
+            <DetailMetricGrid
+              items={[
+                {
+                  label: "Parent Region",
+                  value: regionMap.get(activeDepot.region_id) || "Unassigned",
+                  caption: "Administrative division",
+                  icon: <Compass />,
+                  tone: "brand",
+                },
+                {
+                  label: "Organization",
+                  value: activeOrgName,
+                  caption: "Operating agency",
+                  icon: <Building2 />,
+                  tone: "info",
+                },
+                {
+                  label: "Established",
+                  value: formatDate(activeDepot.created_at),
+                  caption: "Depot created on",
+                  icon: <Calendar />,
+                  tone: "success",
+                },
+              ]}
+            />
 
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="neutral"
-                  onClick={() => setEditingDepot(null)}
-                  disabled={isUpdating}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isUpdating}>
-                  {isUpdating ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      Saving...
-                    </>
-                  ) : (
-                    "Save Changes"
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+            <DetailSection
+              title="Depot Overview"
+              description="Terminal assignment and hierarchy metadata."
+              icon={<Warehouse />}
+              tone="brand"
+            >
+              <DetailFieldGrid columns={3}>
+                <DetailFieldRow
+                  label="Depot Name"
+                  value={activeDepot.name}
+                  icon={<Warehouse />}
+                  tone="brand"
+                />
+                <DetailFieldRow
+                  label="Parent Region"
+                  value={regionMap.get(activeDepot.region_id) || "Unassigned Region"}
+                  icon={<Compass />}
+                  tone="info"
+                />
+                <DetailFieldRow
+                  label="Created On"
+                  value={formatDate(activeDepot.created_at)}
+                  icon={<Calendar />}
+                />
+              </DetailFieldGrid>
+            </DetailSection>
+
+            <DetailSection
+              title="Depot Operations"
+              description="Quickly jump to routes, buses, or stops scoped to this depot."
+              icon={<Compass />}
+              tone="info"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <DetailLinkTile
+                  title="Depot Routes"
+                  description="V1/V2 routes & display boards"
+                  icon={<RouteIcon />}
+                  tone="brand"
+                  onClick={() => handleNavigateModule("routes", activeDepot)}
+                />
+                <DetailLinkTile
+                  title="Bus Fleet"
+                  description="Vehicles, Wi-Fi & IP cameras"
+                  icon={<Bus />}
+                  tone="info"
+                  onClick={() => handleNavigateModule("buses", activeDepot)}
+                />
+                <DetailLinkTile
+                  title="Bus Stops"
+                  description="GPS waypoints & PAS audio"
+                  icon={<MapPin />}
+                  tone="success"
+                  onClick={() => handleNavigateModule("stops", activeDepot)}
+                />
+              </div>
+            </DetailSection>
+
+            {canUsePAS && (
+              <DetailSection
+                title="Depot Territory Coverage"
+                description="Geographic stop distribution and coverage radius for this depot."
+                icon={<MapIcon />}
+                tone="success"
+                contentClassName="p-0"
+              >
+                <TerritoryCoverageMap
+                  summaries={territorySummaries}
+                  isLoading={isTerritoryLoading}
+                  isError={isTerritoryError}
+                  onRetry={() => refetchTerritory()}
+                  activeRegionId={activeDepot.region_id}
+                  activeDepotId={activeDepot.id}
+                  onFilterDepot={() => {}}
+                  onNavigateModule={handleNavigateFromMap}
+                />
+              </DetailSection>
+            )}
+          </>
+        )}
+      </DetailWorkspacePanel>
+    );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       {/* Delete Depot Confirmation Dialog */}
       <ConfirmAlertDialog
@@ -974,7 +869,7 @@ export function DepotsPage() {
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 }
 

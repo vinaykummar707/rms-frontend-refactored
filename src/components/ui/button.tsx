@@ -3,10 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const secondaryButtonClasses =
-  "bg-secondary text-secondary-foreground border-border/60 shadow-2xs hover:bg-accent hover:text-accent-foreground hover:border-brand-border/60 aria-expanded:bg-accent aria-expanded:text-accent-foreground"
+  "bg-secondary text-secondary-foreground border-border shadow-2xs hover:bg-accent hover:text-accent-foreground hover:border-brand-border aria-expanded:bg-accent aria-expanded:text-accent-foreground"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -16,7 +16,7 @@ const buttonVariants = cva(
         neutral: secondaryButtonClasses,
         outline: secondaryButtonClasses,
         destructive:
-          "bg-destructive-subtle text-destructive-subtle-foreground border-destructive/25 shadow-2xs hover:bg-destructive hover:text-destructive-foreground hover:border-destructive focus-visible:border-ring focus-visible:ring-ring/40",
+          "bg-card text-destructive border-destructive/40 shadow-2xs hover:bg-destructive hover:text-destructive-foreground hover:border-destructive focus-visible:border-ring focus-visible:ring-ring/40",
       },
       size: {
         default:

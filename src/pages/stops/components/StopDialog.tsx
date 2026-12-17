@@ -399,7 +399,7 @@ export function StopDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
               {isEdit ? <Pencil className="size-4" /> : <Plus className="size-4" />}
             </div>
             <div>
@@ -428,7 +428,7 @@ export function StopDialog({
                   className={cn(
                     "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
                     isCurrent
-                      ? "border-primary font-semibold text-primary"
+                      ? "border-primary font-semibold text-brand-text"
                       : isPassed
                         ? "border-success text-success"
                         : "border-border text-muted-foreground"
@@ -471,7 +471,7 @@ export function StopDialog({
 
               <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <Compass className="size-4 shrink-0 text-primary" />
+                  <Compass className="size-4 shrink-0 text-brand-text" />
                   <span>Directional GPS Coordinates</span>
                   <span className="ml-auto text-xs font-normal text-muted-foreground">
                     Numbers only (e.g. 90.2112, 12.971598)
@@ -588,9 +588,9 @@ export function StopDialog({
                 </div>
                 <Switch
                   id="stop-active-switch"
+                  tone="success"
                   checked={formActive}
                   onCheckedChange={setFormActive}
-                  className="data-checked:bg-success"
                 />
               </div>
             </div>

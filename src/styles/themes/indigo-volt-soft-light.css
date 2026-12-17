@@ -1,17 +1,19 @@
 /* Theme 26: Indigo Volt Soft Light
  * Category: Technical | Mode: Light | Density: Balanced | Radius: 10px
  */
+:root[data-theme="indigo-volt-soft-light"],
 [data-theme="indigo-volt-soft-light"] {
-    --background: #F5F6F9;
+    color-scheme: light;
+    --background: #F3F4F6;
     --foreground: #1C2030;
-    --card: #F7F8FC;
+    --card: #FFFFFF;
     --card-foreground: #1C2030;
-    --popover: #FAFBFD;
+    --popover: #FFFFFF;
     --popover-foreground: #1C2030;
 
     --primary: #8E9CFF;
     --primary-foreground: #0F1326;
-    --secondary: #ECEFF5;
+    --secondary: #E5E8F2;
     --secondary-foreground: #1C2030;
     --muted: #EAEDF2;
     --muted-foreground: #4C526B;
@@ -19,24 +21,25 @@
     --accent-foreground: #20275C;
     --destructive: #C93030;
     --destructive-foreground: #FFFFFF;
-    --border: #D5DAE3;
-    --input: #808491;
+    --border: #C4CAD8;
+    --input: #727684;
     --ring: #5B6BE0;
 
-    --surface: #F0F2F8;
-    --surface-raised: #FAFBFD;
-    --surface-sunken: #EAEDF2;
-    --surface-tinted: #F2F4F8;
+    --surface: #F5F5F7;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #E9EBEF;
+    --surface-tinted: #EDEFF9;
     --surface-brand: #E1E5FA;
     --surface-brand-foreground: #20275C;
     --surface-hover: #E9EDF4;
-    --surface-selected: #E5EAF8;
+    --surface-selected: #DCE3F9;
     --surface-selected-foreground: #222961;
     --surface-overlay: rgba(22, 28, 40, 0.32);
 
     --brand: #8E9CFF;
     --brand-foreground: #0F1326;
-    --brand-subtle: #EAEDF9;
+    --brand-text: #3D4BC4;
+    --brand-subtle: #F1F3FC;
     --brand-subtle-foreground: #222961;
     --brand-emphasis: #7686FA;
     --brand-emphasis-foreground: #0F1326;

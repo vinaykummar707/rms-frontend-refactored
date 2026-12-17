@@ -253,7 +253,7 @@ function CameraStreamPanelCard({
     >
       <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-sunken px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Camera className="size-4 shrink-0 text-primary" />
+          <Camera className="size-4 shrink-0 text-brand-text" />
           <span className="truncate text-xs font-semibold text-foreground">
             {camera.label || `Camera (${camera.camera_ip})`}
           </span>
@@ -817,7 +817,7 @@ export function BusLiveTelemetryPage() {
               )}
 
               <Badge variant="secondary" className="gap-1.5 text-xs tabular-nums">
-                <Activity className="size-3 text-primary" />
+                <Activity className="size-3 text-brand-text" />
                 <span>{formatPacketAge(activeTelemetry?.recorded_at, nowMs)}</span>
               </Badge>
             </div>
@@ -989,7 +989,7 @@ export function BusLiveTelemetryPage() {
         </div>
       ) : !activeBus ? (
         <EmptyState
-          icon={<Bus className="size-5 text-primary" />}
+          icon={<Bus className="size-5 text-brand-text" />}
           title="No Bus Selected or Available"
           description="Register a bus under the selected depot in Bus Registry to inspect its live CAN telemetry, GPS location, and camera streams."
           action={
@@ -1033,7 +1033,7 @@ export function BusLiveTelemetryPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <CardTitle className="flex items-center gap-2 text-sm">
-                          <Gauge className="size-4 text-primary" />
+                          <Gauge className="size-4 text-brand-text" />
                           Powertrain &amp; Kinematics
                         </CardTitle>
                         <CardDescription className="text-xs">
@@ -1072,7 +1072,7 @@ export function BusLiveTelemetryPage() {
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div className="flex items-center justify-between rounded-xl border border-border bg-surface-sunken px-3.5 py-3">
                         <span className="flex items-center gap-2 text-muted-foreground">
-                          <Compass className="size-4 text-primary" />
+                          <Compass className="size-4 text-brand-text" />
                           Heading
                         </span>
                         <span className="font-mono text-sm font-bold text-foreground">
@@ -1081,7 +1081,7 @@ export function BusLiveTelemetryPage() {
                       </div>
                       <div className="flex items-center justify-between rounded-xl border border-border bg-surface-sunken px-3.5 py-3">
                         <span className="flex items-center gap-2 text-muted-foreground">
-                          <Satellite className="size-4 text-primary" />
+                          <Satellite className="size-4 text-brand-text" />
                           Satellites
                         </span>
                         <span className="font-mono text-sm font-bold text-foreground">
@@ -1095,7 +1095,7 @@ export function BusLiveTelemetryPage() {
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <BatteryCharging className="size-4 text-primary" />
+                      <BatteryCharging className="size-4 text-brand-text" />
                       Subsystems, Electrical &amp; Faults
                     </CardTitle>
                     <CardDescription className="text-xs">
@@ -1106,7 +1106,7 @@ export function BusLiveTelemetryPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
-                          <Fuel className="size-3.5 text-primary" />
+                          <Fuel className="size-3.5 text-brand-text" />
                           Fuel Level
                         </span>
                         <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -1122,7 +1122,7 @@ export function BusLiveTelemetryPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
-                          <Thermometer className="size-3.5 text-primary" />
+                          <Thermometer className="size-3.5 text-brand-text" />
                           Coolant Temp
                         </span>
                         <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -1138,7 +1138,7 @@ export function BusLiveTelemetryPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
-                          <BatteryCharging className="size-3.5 text-primary" />
+                          <BatteryCharging className="size-3.5 text-brand-text" />
                           Battery Bus
                         </span>
                         <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -1227,7 +1227,7 @@ export function BusLiveTelemetryPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <CardTitle className="flex items-center gap-2 text-sm">
-                          <Activity className="size-4 text-primary" />
+                          <Activity className="size-4 text-brand-text" />
                           Live CAN Time-Series Analytics
                         </CardTitle>
                         <CardDescription className="text-xs">
@@ -1403,7 +1403,7 @@ export function BusLiveTelemetryPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <MapPin className="size-4 text-primary" />
+                      <MapPin className="size-4 text-brand-text" />
                       Live GPS Position &amp; Route Breadcrumb Trail
                     </CardTitle>
                     <CardDescription className="font-mono text-xs tabular-nums">
@@ -1506,7 +1506,7 @@ export function BusLiveTelemetryPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <Video className="size-4 text-primary" />
+                      <Video className="size-4 text-brand-text" />
                       Onboard Camera Live Feeds — {activeBus.registration_number}
                     </CardTitle>
                     <CardDescription className="text-xs">
@@ -1558,7 +1558,7 @@ export function BusLiveTelemetryPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <Terminal className="size-4 text-primary" />
+                      <Terminal className="size-4 text-brand-text" />
                       Real-Time CAN Packet Stream &amp; Raw Payload Inspector
                     </CardTitle>
                     <CardDescription className="text-xs">

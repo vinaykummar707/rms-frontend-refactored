@@ -158,7 +158,7 @@ export function MapUnavailable({ className, description }: { className?: string;
     <div className={cn("grid size-full place-items-center bg-surface-sunken p-4", className)}>
       <EmptyState
         className="max-w-md"
-        icon={<MapPinOff className="size-5 text-primary" />}
+        icon={<MapPinOff className="size-5 text-muted-foreground" />}
         title="Map unavailable"
         description={description ?? "Set VITE_GOOGLE_MAPS_API_KEY to enable Google Maps."}
       />

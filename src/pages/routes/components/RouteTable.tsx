@@ -370,7 +370,7 @@ export function RouteTable({
                     <TableCell className="hidden min-w-[160px] py-3 xl:table-cell">
                       <div className="flex max-w-[170px] items-center gap-2">
                         <Avatar className="size-5 shrink-0 rounded-full">
-                          <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+                          <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-brand-text">
                             {initials}
                           </AvatarFallback>
                         </Avatar>
@@ -480,7 +480,7 @@ export function RouteTable({
             </span>
 
             {selectedRouteIds.length > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-primary border border-primary/20">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-brand-text border border-primary/20">
                 {selectedRouteIds.length} selected
               </span>
             )}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
@@ -31,6 +31,7 @@ import type { IRoute } from "@/shared/types/route";
 import type { IStop } from "@/shared/types/stop";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
@@ -40,14 +41,18 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
-import { RouteTable } from "./components/RouteTable";
+import {
+  MasterDetailLayout,
+  MasterListItem,
+  MasterListPagination,
+  MasterListPanel,
+  useMasterDetailState,
+} from "@/components/master-detail";
+import { RouteDetailWorkspace } from "./components/RouteDetailWorkspace";
 import { RouteExportButton } from "./components/RouteExportButton";
 import { MixedVersionExportDialog } from "./components/MixedVersionExportDialog";
-import { RoutePreviewMapDialog } from "./components/RoutePreviewMapDialog";
 import {
   WifiTransferStatusBadge,
   WifiTransferDialog,
@@ -63,7 +68,8 @@ import {
   Box,
   FileSpreadsheet,
 } from "lucide-react";
-import { Field, FieldLabel } from "@/components/ui/field";
+
+const LIST_PAGE_SIZE = 20;
 
 export function RoutesPage() {
   const navigate = useNavigate();
@@ -94,8 +100,6 @@ export function RoutesPage() {
 
   const activeOrgId =
     selectedOrganization?.id || user?.organization_id || user?.organization?.id;
-  const activeOrgName =
-    selectedOrganization?.name || user?.organization?.name || "Organization";
 
   const viewScope = scopeOf(PERMISSIONS.ROUTES_VIEW);
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
@@ -119,9 +123,9 @@ export function RoutesPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pasManualStop, setPasManualStop] = useState<"0" | "1" | "2">("1");
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // Dialog States
-  const [previewRoute, setPreviewRoute] = useState<IRoute | null>(null);
+  // Dialog States (Destructive / Export Conflict / Excel Import only)
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
@@ -197,10 +201,10 @@ export function RoutesPage() {
     return sortByLatestCreated(list);
   }, [routesData]);
 
-  // Depot Stops Catalog for Route Map Preview (lazy-loaded on demand under PAS)
+  // Depot Stops Catalog for embedded Route Map Preview (when PAS is enabled)
   const { data: depotStopsData } = stopCrud.useList({
     filters: { depot_id: selectedDepot?.id || "" },
-    skip: !selectedDepot?.id || !canUsePAS || !previewRoute,
+    skip: !selectedDepot?.id || !canUsePAS,
   });
   const depotStops = useMemo(
     () => ((depotStopsData?.data as IStop[]) || []),
@@ -629,337 +633,375 @@ export function RoutesPage() {
 
   const hasRegions = regions.length > 0;
   const hasDepots = depots.length > 0;
-  const hasRoutes = filteredRoutes.length > 0;
 
-  // ─── Render Layout ──────────────────────────────────────────────────────────
+  const getId = useCallback((r: IRoute) => r.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredRoutes,
+    getId,
+    initialSelectedId: highlightRouteId,
+  });
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Routes"
-        icon={<RouteIcon />}
-        count={filteredRoutes.length}
-        description={`Manage transit routes, display configurations, and fleet exports for ${activeOrgName}${
-          selectedDepot ? ` — ${selectedDepot.name}` : ""
-        }.`}
-        actions={
-          <>
-            {canWifiTransfer && <WifiTransferStatusBadge />}
+  useEffect(() => {
+    if (highlightRouteId && rawRoutes.some((r) => r.id === highlightRouteId)) {
+      workspace.setSelectedId(highlightRouteId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightRouteId, rawRoutes.length]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredRoutes.length / LIST_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedRoutes = useMemo(() => {
+    const start = (safePage - 1) * LIST_PAGE_SIZE;
+    return filteredRoutes.slice(start, start + LIST_PAGE_SIZE);
+  }, [filteredRoutes, safePage]);
+
+  const allSelected =
+    filteredRoutes.length > 0 &&
+    filteredRoutes.every((r) => selectedRouteIdsSet.has(r.id));
+
+  if (!activeOrgId) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Building2 className="size-5 text-muted-foreground" />}
+            title="No Organization Selected"
+            description="Please choose an active organization from the top bar selector to manage its transit routes."
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (regions.length === 0 && !isRegionsLoading) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Box className="size-5 text-warning" />}
+            title="No Administrative Regions Found"
+            description="Routes belong to operational depots inside administrative regions. Please configure at least one region first."
+            action={
+              <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+                <Plus data-icon="inline-start" />
+                Configure Regions First
+              </Button>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (depots.length === 0 && !isDepotsLoading) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Warehouse className="size-5 text-warning" />}
+            title="No Depots Found"
+            description={`No operational depots have been created for ${
+              selectedRegion?.name || "this region"
+            }. Routes must belong to a depot facility.`}
+            action={
+              <Button render={<Link to="/home/depots" />} nativeButton={false} size="sm">
+                <Plus data-icon="inline-start" />
+                Configure Depots First
+              </Button>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const masterPanel = (
+    <MasterListPanel
+      title="Routes"
+      icon={<RouteIcon />}
+      count={filteredRoutes.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search route no, source, destination..."
+      filters={
+        <div className="flex flex-col gap-2">
+          {(hasRegions || hasDepots) && (
+            <div className="grid grid-cols-2 gap-2">
+              {hasRegions && (
+                <Select
+                  value={selectedRegion?.id ?? ""}
+                  onValueChange={handleRegionChange}
+                  items={regionItems}
+                  disabled={isRegionOrDepotAdmin}
+                >
+                  <SelectTrigger aria-label="Select Region" className="w-full">
+                    <SelectValue placeholder="Region">
+                      {(val: string | null) =>
+                        val ? regionMap.get(val) || val : null
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {visibleRegions.map((reg) => (
+                        <SelectItem key={reg.id} value={reg.id}>
+                          {reg.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+
+              {hasDepots && (
+                <Select
+                  value={selectedDepot?.id ?? ""}
+                  onValueChange={handleDepotChange}
+                  items={depotItems}
+                  disabled={isDepotAdmin}
+                >
+                  <SelectTrigger aria-label="Select Depot" className="w-full">
+                    <SelectValue placeholder="Depot">
+                      {(val: string | null) =>
+                        val ? depotMap.get(val) || val : null
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {visibleDepots.map((depot) => (
+                        <SelectItem key={depot.id} value={depot.id}>
+                          {depot.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
+
+          {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[versionFilter]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (next === "all" || next === "v1" || next === "v2") {
+                  setVersionFilter(next);
+                }
+              }}
+              className="w-full"
+              aria-label="Filter routes by version"
+            >
+              <ToggleGroupItem value="all" className="flex-1 tabular-nums text-xs">
+                All ({rawRoutes.length})
+              </ToggleGroupItem>
+              <ToggleGroupItem value="v1" className="flex-1 tabular-nums text-xs">
+                V1 ({v1Count})
+              </ToggleGroupItem>
+              <ToggleGroupItem value="v2" className="flex-1 tabular-nums text-xs">
+                V2 ({v2Count})
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
+        </div>
+      }
+      bulkActions={
+        filteredRoutes.length > 0 || canWifiTransfer ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground select-none">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={(checked) =>
+                  handleSelectAllChange(Boolean(checked))
+                }
+                aria-label="Select all routes"
+              />
+              <span>
+                {selectedRouteIds.length > 0
+                  ? `${selectedRouteIds.length} selected`
+                  : "Select all"}
+              </span>
+            </label>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canWifiTransfer && <WifiTransferStatusBadge />}
+              {selectedRouteIds.length > 0 && (
+                <>
+                  <RouteExportButton
+                    selectedCount={selectedRouteIds.length}
+                    isExporting={isExporting}
+                    canUsePAS={canUsePAS}
+                    pasManualStop={pasManualStop}
+                    onPasManualStopChange={setPasManualStop}
+                    onExport={handleExportSelectedRoutes}
+                  />
+                  {canManage && (
+                    <Button
+                      variant="destructive"
+                      size="xs"
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                    >
+                      <Trash2 data-icon="inline-start" />
+                      Delete ({selectedRouteIds.length})
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ) : undefined
+      }
+      headerActions={
+        <>
+          {canExcelImportV2 && (
             <Button
               variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
+              size="icon-sm"
+              onClick={() => setIsImportV2Open(true)}
+              disabled={!selectedDepot}
+              aria-label="Import V2 Routes from Excel"
+              title="Import Excel"
             >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
+              <FileSpreadsheet />
             </Button>
-
-            {canManage && (
-              <>
-                {canV1 && (
-                  <Button
-                    variant={canV2 ? "secondary" : "primary"}
-                    size="sm"
-                    onClick={handleAddV1Route}
-                    disabled={!selectedDepot}
-                    title={!selectedDepot ? "Select a depot first" : undefined}
-                  >
-                    <Plus data-icon="inline-start" />
-                    {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
-                  </Button>
-                )}
-
-                {canExcelImportV2 && (
-                  <Button
-                    variant="neutral"
-                    size="sm"
-                    onClick={() => setIsImportV2Open(true)}
-                    disabled={!selectedDepot}
-                    title={!selectedDepot ? "Select a depot first" : "Import V2 Routes from Excel"}
-                  >
-                    <FileSpreadsheet data-icon="inline-start" />
-                    Import Excel
-                  </Button>
-                )}
-
-                {canV2 && (
-                  <Button
-                    size="sm"
-                    onClick={handleAddV2Route}
-                    disabled={!selectedDepot}
-                    title={!selectedDepot ? "Select a depot first" : undefined}
-                  >
-                    <Plus data-icon="inline-start" />
-                    {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
-                  </Button>
-                )}
-              </>
-            )}
-
-            {selectedRouteIds.length > 0 && (
-              <>
-                <RouteExportButton
-                  selectedCount={selectedRouteIds.length}
-                  isExporting={isExporting}
-                  canUsePAS={canUsePAS}
-                  pasManualStop={pasManualStop}
-                  onPasManualStopChange={setPasManualStop}
-                  onExport={handleExportSelectedRoutes}
-                />
-
-                {canManage && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setIsBulkDeleteOpen(true)}
-                  >
-                    <Trash2 data-icon="inline-start" />
-                    <span className="tabular-nums">
-                      Delete All ({selectedRouteIds.length})
-                    </span>
-                  </Button>
-                )}
-              </>
-            )}
-          </>
-        }
-      />
-
-      {/* Filter Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-end">
-        <div className="flex max-w-3xl flex-1 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <Field className="min-w-[220px] flex-1">
-            <FieldLabel htmlFor="routes-search">Search</FieldLabel>
-            <SearchInput
-              id="routes-search"
-              value={searchTerm}
-              onChange={setSearchTerm}
-              placeholder="Search by route number, source, destination, or creator..."
-            />
-          </Field>
-
-          {hasRegions && (
-            <Field className="w-full shrink-0 sm:w-[190px]">
-              <FieldLabel htmlFor="routes-region-select">Select Region</FieldLabel>
-              <Select
-                value={selectedRegion?.id ?? ""}
-                onValueChange={handleRegionChange}
-                items={regionItems}
-                disabled={isRegionOrDepotAdmin}
-              >
-                <SelectTrigger id="routes-region-select" className="w-full">
-                  <SelectValue placeholder="Select region...">
-                    {(val: string | null) => {
-                      if (!val) return null;
-                      return regionMap.get(val) || val;
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {visibleRegions.map((reg) => (
-                      <SelectItem key={reg.id} value={reg.id}>
-                        {reg.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
           )}
-
-          {hasDepots && (
-            <Field className="w-full shrink-0 sm:w-[190px]">
-              <FieldLabel htmlFor="routes-depot-select">Select Depot</FieldLabel>
-              <Select
-                value={selectedDepot?.id ?? ""}
-                onValueChange={handleDepotChange}
-                items={depotItems}
-                disabled={isDepotAdmin}
-              >
-                <SelectTrigger id="routes-depot-select" className="w-full">
-                  <SelectValue placeholder="Select depot...">
-                    {(val: string | null) => {
-                      if (!val) return null;
-                      return depotMap.get(val) || val;
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {visibleDepots.map((depot) => (
-                      <SelectItem key={depot.id} value={depot.id}>
-                        {depot.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        </div>
-      </div>
-
-      {/* Meta Bar: Record Count & Version Pills */}
-      <div className="flex flex-col justify-between gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3 tabular-nums">
-          <span>
-            Showing <strong className="text-foreground">{filteredRoutes.length}</strong> of{" "}
-            <strong className="text-foreground">{rawRoutes.length}</strong> records
-          </span>
-
-          {selectedRouteIds.length > 0 && (
-            <Badge variant="brand" className="tabular-nums">
-              {selectedRouteIds.length} selected
-            </Badge>
-          )}
-        </div>
-
-        {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            value={[versionFilter]}
-            onValueChange={(vals) => {
-              const next = vals[0];
-              if (next === "all" || next === "v1" || next === "v2") {
-                setVersionFilter(next);
-              }
-            }}
-            aria-label="Filter routes by version"
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh routes"
+            title="Refresh"
           >
-            <ToggleGroupItem value="all" className="tabular-nums">
-              All ({rawRoutes.length})
-            </ToggleGroupItem>
-            <ToggleGroupItem value="v1" className="tabular-nums">
-              V1 ({v1Count})
-            </ToggleGroupItem>
-            <ToggleGroupItem value="v2" className="tabular-nums">
-              V2 ({v2Count})
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-      </div>
-
-      {/* Main Content Area */}
-      {!activeOrgId ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No Organization Selected"
-          description="Please choose an active organization from the top bar selector to manage its transit routes."
-        />
-      ) : regions.length === 0 && !isRegionsLoading ? (
-        <EmptyState
-          icon={<Box className="size-5 text-warning" />}
-          title="No Administrative Regions Found"
-          description="Routes belong to operational depots inside administrative regions. Please configure at least one region first."
-          action={
-            <Button render={<Link to="/home/regions" />} nativeButton={false} size="sm">
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && canV1 && (
+            <Button
+              variant={canV2 ? "secondary" : "primary"}
+              size="sm"
+              onClick={handleAddV1Route}
+              disabled={!selectedDepot}
+            >
               <Plus data-icon="inline-start" />
-              Configure Regions First
+              {canV2 ? "V1" : "Add"}
             </Button>
-          }
-        />
-      ) : depots.length === 0 && !isDepotsLoading ? (
-        <EmptyState
-          icon={<Warehouse className="size-5 text-warning" />}
-          title="No Depots Found"
-          description={`No operational depots have been created for ${
-            selectedRegion?.name || "this region"
-          }. Routes must belong to a depot facility.`}
-          action={
-            <Button render={<Link to="/home/depots" />} nativeButton={false} size="sm">
+          )}
+          {canManage && canV2 && (
+            <Button
+              size="sm"
+              onClick={handleAddV2Route}
+              disabled={!selectedDepot}
+            >
               <Plus data-icon="inline-start" />
-              Configure Depots First
+              {canV1 ? "V2" : "Add"}
             </Button>
-          }
+          )}
+        </>
+      }
+      isLoading={isRoutesLoading || isRegionsLoading || isDepotsLoading}
+      isEmpty={filteredRoutes.length === 0}
+      emptyIcon={<RouteIcon className="size-5 text-muted-foreground" />}
+      emptyTitle="No Routes Found"
+      emptyDescription={
+        searchTerm
+          ? `No routes match "${searchTerm}" in this depot.`
+          : `No routes have been created for ${selectedDepot?.name || "this depot"} yet.`
+      }
+      emptyAction={
+        searchTerm ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
+            Clear Search
+          </Button>
+        ) : canManage && selectedDepot && canV2 ? (
+          <Button size="sm" onClick={handleAddV2Route}>
+            <Plus data-icon="inline-start" />
+            Create Route
+          </Button>
+        ) : undefined
+      }
+      footer={
+        <MasterListPagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filteredRoutes.length}
+          pageSize={LIST_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="routes"
         />
-      ) : !hasRoutes && !isRoutesLoading ? (
-        <EmptyState
-          icon={<RouteIcon className="size-5 text-muted-foreground" />}
-          title="No Routes Found"
-          description={
-            searchTerm
-              ? `No routes match "${searchTerm}" in this depot.`
-              : versionFilter !== "all"
-                ? `No ${versionFilter.toUpperCase()} routes found for this depot.`
-                : `No routes have been created for ${selectedDepot?.name || "this depot"} yet.`
-          }
-          action={
-            searchTerm ? (
-              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
-                Clear Search Filter
-              </Button>
-            ) : canManage && selectedDepot ? (
-              <div className="flex items-center gap-2">
-                {canV1 && (
-                  <Button
-                    size="sm"
-                    variant={canV2 ? "neutral" : "primary"}
-                    onClick={handleAddV1Route}
-                  >
-                    <Plus data-icon="inline-start" />
-                    {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
-                  </Button>
-                )}
-                {canExcelImportV2 && (
-                  <Button
-                    variant="neutral"
-                    size="sm"
-                    onClick={() => setIsImportV2Open(true)}
-                    disabled={!selectedDepot}
-                    title={!selectedDepot ? "Select a depot first" : "Import V2 Routes from Excel"}
-                  >
-                    <FileSpreadsheet data-icon="inline-start" />
-                    Import Excel
-                  </Button>
-                )}
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {paginatedRoutes.map((route) => {
+        const isV1 = route.version === "1.0";
+        const label = route.is_split_route
+          ? `${route.route_number_1 || ""}${route.separation || "-"}${route.route_number_2 || ""}`
+          : route.route_number || "Untitled";
 
-                {canV2 && (
-                  <Button size="sm" onClick={handleAddV2Route}>
-                    <Plus data-icon="inline-start" />
-                    {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
-                  </Button>
+        return (
+          <MasterListItem
+            key={route.id}
+            id={`route-row-${route.id}`}
+            selected={workspace.selectedId === route.id}
+            onSelect={() => workspace.selectItem(route.id)}
+            checked={selectedRouteIdsSet.has(route.id)}
+            onCheckedChange={(checked) => handleSelectedChange(route.id, checked)}
+            checkboxAriaLabel={`Select route ${label}`}
+            title={<span className="font-mono">{label}</span>}
+            subtitle={`${route.source || "Origin"} → ${route.destination || "Destination"}`}
+            trailing={
+              <Badge
+                variant={isV1 ? "warning" : "brand"}
+                className="text-[10px]"
+              >
+                {isV1 ? "V1" : "V2"}
+              </Badge>
+            }
+            meta={
+              <>
+                {route.return && (
+                  <Badge variant="outline" className="text-[10px]">
+                    Return
+                  </Badge>
                 )}
-              </div>
-            ) : undefined
-          }
-        />
-      ) : (
-        <RouteTable
-          routes={filteredRoutes}
-          selectedRouteIds={selectedRouteIds}
-          onSelectedChange={handleSelectedChange}
-          onSelectAllChange={handleSelectAllChange}
-          highlightedRouteId={highlightRouteId}
-          onPreviewMap={canUsePAS ? setPreviewRoute : undefined}
-          onEdit={handleEditRoute}
-          onDuplicate={handleDuplicateRoute}
-          onReturn={handleReturnRoute}
-          onDelete={handlePromptDeleteRoute}
-          canManage={canManage}
-          isLoading={isRoutesLoading}
-        />
-      )}
+                {route.via && <span className="truncate">Via {route.via}</span>}
+              </>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
 
-      {/* Route Quick-Preview Map Dialog (PAS module) */}
-      {canUsePAS && (
-        <RoutePreviewMapDialog
-          route={previewRoute}
-          open={Boolean(previewRoute)}
-          onOpenChange={(next) => {
-            if (!next) setPreviewRoute(null);
-          }}
-          allRoutes={rawRoutes}
-          catalogStops={depotStops}
-          onEditRoute={canManage ? handleEditRoute : undefined}
-        />
-      )}
+  const detailPanel = (
+    <RouteDetailWorkspace
+      route={workspace.selectedItem}
+      allRoutes={rawRoutes}
+      catalogStops={depotStops}
+      canManage={canManage}
+      canUsePAS={canUsePAS}
+      onEdit={handleEditRoute}
+      onDuplicate={handleDuplicateRoute}
+      onReturn={handleReturnRoute}
+      onDelete={handlePromptDeleteRoute}
+      emptyAction={
+        canManage && selectedDepot && canV2 ? (
+          <Button size="sm" onClick={handleAddV2Route}>
+            <Plus data-icon="inline-start" />
+            Create Route
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+
+  return (
+    <>
+      <MasterDetailLayout master={masterPanel} detail={detailPanel} />
 
       {/* Delete Single Route Dialog */}
       <ConfirmAlertDialog
@@ -1100,7 +1142,7 @@ export function RoutesPage() {
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 }
 

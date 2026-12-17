@@ -158,7 +158,7 @@ function AnnouncementStepPlayer({
           )}
           <span className="inline-flex items-center gap-1 text-[11px] font-medium">
             {isAudioPlaying && (
-              <Volume2 aria-hidden="true" className="size-3 animate-pulse text-primary" />
+              <Volume2 aria-hidden="true" className="size-3 animate-pulse text-brand-text" />
             )}
             {!sound || !step.clips.length
               ? "Text only"

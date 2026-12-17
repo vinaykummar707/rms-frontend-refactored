@@ -1,8 +1,10 @@
 /* Theme 20: Neon Volt Teal
  * Category: Technical | Mode: Dark | Density: Balanced | Radius: 10px
  */
+:root[data-theme="neon-volt-teal"],
 [data-theme="neon-volt-teal"] {
-    --background: #080B0B;
+    color-scheme: dark;
+    --background: #0A0C0C;
     --foreground: #EDF5F4;
     --card: #101414;
     --card-foreground: #EDF5F4;
@@ -19,24 +21,25 @@
     --accent-foreground: #7BF9EA;
     --destructive: #F87171;
     --destructive-foreground: #3B0909;
-    --border: #202828;
+    --border: #283A39;
     --input: #666E6E;
     --ring: #14F1D9;
 
-    --surface: #0C1010;
+    --surface: #0D1010;
     --surface-raised: #151A1A;
-    --surface-sunken: #040606;
-    --surface-tinted: #121818;
+    --surface-sunken: #050707;
+    --surface-tinted: #172222;
     --surface-brand: #0D2624;
     --surface-brand-foreground: #EDF5F4;
     --surface-hover: #182020;
-    --surface-selected: #0E2926;
+    --surface-selected: #123834;
     --surface-selected-foreground: #7BF9EA;
     --surface-overlay: rgba(4, 6, 6, 0.78);
 
     --brand: #14F1D9;
     --brand-foreground: #041311;
-    --brand-subtle: #0D2624;
+    --brand-text: #2EF2DC;
+    --brand-subtle: #0C2422;
     --brand-subtle-foreground: #7BF9EA;
     --brand-emphasis: #4DF7E4;
     --brand-emphasis-foreground: #041311;

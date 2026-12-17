@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { supabase, supabaseAuthHelper } from "@/integrations/supabase/client";
@@ -23,22 +23,14 @@ import type { ILoggedUser, IRole } from "@/shared/types/user";
 import type { IRegion } from "@/shared/types/region";
 import type { IDepot } from "@/shared/types/depot";
 import { PasswordViewerCell } from "@/pages/regularCustomers/components/PasswordViewerCell";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
@@ -47,18 +39,21 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import {
+  MasterDetailLayout,
+  MasterListPanel,
+  MasterListItem,
+  DetailWorkspacePanel,
+  DetailFormFooter,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailModuleTile,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import {
   Users,
   Plus,
@@ -77,6 +72,11 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  Mail,
+  KeyRound,
+  Airplay,
+  Volume2,
+  Cpu,
 } from "lucide-react";
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -166,9 +166,7 @@ export function UsersPage() {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Dialog States
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<ILoggedUser | null>(null);
+  // Destructive & Status Dialog States
   const [deletingUser, setDeletingUser] = useState<ILoggedUser | null>(null);
   const [deleteImpactMsg, setDeleteImpactMsg] = useState("");
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
@@ -324,6 +322,74 @@ export function UsersPage() {
     return result;
   }, [stuUsers, searchTerm, roleFilter]);
 
+  const getId = useCallback((u: ILoggedUser) => u.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredUsers,
+    getId,
+  });
+
+  const selectedUser = workspace.selectedItem;
+  const editingUser = workspace.mode === "edit" ? selectedUser : null;
+
+  const formSyncKey = `${workspace.mode}:${selectedUser?.id ?? ""}`;
+  const [prevFormSyncKey, setPrevFormSyncKey] = useState(formSyncKey);
+  if (formSyncKey !== prevFormSyncKey) {
+    setPrevFormSyncKey(formSyncKey);
+    if (workspace.mode === "create") {
+      setFormEmail("");
+      setFormEmailError("");
+      setFormPassword("");
+      setFormPasswordError("");
+      setShowPassword(false);
+      setFormRoleId(assignableRoles[0]?.id || "");
+      setFormRoleError("");
+      setFormRegionId(selectedRegion?.id || regions[0]?.id || "");
+      setFormRegionError("");
+      setFormDepotId("");
+      setFormDepotError("");
+      setFormActive(true);
+    } else if (workspace.mode === "edit" && selectedUser) {
+      setFormEmail(selectedUser.email || "");
+      setFormEmailError("");
+      setFormPassword(selectedUser.password || "");
+      setFormPasswordError("");
+      setShowPassword(false);
+      setFormRoleId(selectedUser.role_id || "");
+      setFormRoleError("");
+      setFormRegionId(selectedUser.region_id || "");
+      setFormRegionError("");
+      setFormDepotId(selectedUser.depot_id || "");
+      setFormDepotError("");
+      setFormActive(Boolean(selectedUser.active));
+    }
+  }
+
+  useEffect(() => {
+    if (workspace.mode === "create") {
+      workspace.setIsDirty(
+        Boolean(formEmail.trim() || formPassword.trim() || !formActive)
+      );
+    } else if (workspace.mode === "edit" && selectedUser) {
+      workspace.setIsDirty(
+        formPassword !== (selectedUser.password || "") ||
+          formRoleId !== (selectedUser.role_id || "") ||
+          formRegionId !== (selectedUser.region_id || "") ||
+          formDepotId !== (selectedUser.depot_id || "") ||
+          formActive !== Boolean(selectedUser.active)
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    workspace.mode,
+    selectedUser,
+    formEmail,
+    formPassword,
+    formRoleId,
+    formRegionId,
+    formDepotId,
+    formActive,
+  ]);
+
   // Handle Refresh
   const handleRefresh = async () => {
     try {
@@ -335,41 +401,8 @@ export function UsersPage() {
     }
   };
 
-  // Open Create Modal
-  const handleOpenCreate = () => {
-    setEditingUser(null);
-    setFormEmail("");
-    setFormEmailError("");
-    setFormPassword("");
-    setFormPasswordError("");
-    setShowPassword(false);
-    setFormRoleId(assignableRoles[0]?.id || "");
-    setFormRoleError("");
-    setFormRegionId(selectedRegion?.id || regions[0]?.id || "");
-    setFormRegionError("");
-    setFormDepotId("");
-    setFormDepotError("");
-    setFormActive(true);
-    setIsFormOpen(true);
-  };
-
-  // Open Edit Modal
-  const handleOpenEdit = (userItem: ILoggedUser) => {
-    setEditingUser(userItem);
-    setFormEmail(userItem.email || "");
-    setFormEmailError("");
-    setFormPassword(userItem.password || "");
-    setFormPasswordError("");
-    setShowPassword(false);
-    setFormRoleId(userItem.role_id || "");
-    setFormRoleError("");
-    setFormRegionId(userItem.region_id || "");
-    setFormRegionError("");
-    setFormDepotId(userItem.depot_id || "");
-    setFormDepotError("");
-    setFormActive(Boolean(userItem.active));
-    setIsFormOpen(true);
-  };
+  const handleOpenCreate = () => workspace.startCreate();
+  const handleOpenEdit = (userItem: ILoggedUser) => workspace.startEdit(userItem.id);
 
   // Selected Role inspection
   const selectedRoleName = useMemo(() => {
@@ -535,8 +568,7 @@ export function UsersPage() {
         if (updateError) throw updateError;
 
         notify.success("STU User updated successfully");
-        setIsFormOpen(false);
-        setEditingUser(null);
+        workspace.completeSave(editingUser.id);
         refetch();
         return;
       }
@@ -644,7 +676,7 @@ export function UsersPage() {
       if (insErr) throw insErr;
 
       notify.success("STU User created successfully");
-      setIsFormOpen(false);
+      workspace.completeSave();
       refetch();
     } catch (err: any) {
       notify.error(err.message || "Operation failed");
@@ -757,559 +789,669 @@ export function UsersPage() {
     }
   };
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="STU Users"
-        count={filteredUsers.length}
-        icon={<Users />}
-        description={`Manage staff accounts, administrative roles, and depot permissions for ${activeOrgName}.`}
-        actions={
-          <>
-            {canManage && (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Add User
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
-            </Button>
-          </>
-        }
-      />
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col items-stretch gap-2.5 sm:max-w-xl sm:flex-row sm:items-center">
-          <SearchInput
-            containerClassName="flex-1"
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Search by email, role, region, depot..."
+  if (!activeOrgId) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon={<Building2 className="size-5 text-muted-foreground" />}
+            title="No Organization Selected"
+            description="Please choose an active organization from the top bar selector to manage its staff accounts."
           />
-
-          <div className="w-full shrink-0 sm:w-[175px]">
-            <Select
-              value={roleFilter}
-              onValueChange={(val) => val && setRoleFilter(val)}
-              items={[
-                { label: "All Roles", value: "all" },
-                { label: "Org Admin", value: "organization_admin" },
-                { label: "Region Admin", value: "region_admin" },
-                { label: "Depot Admin", value: "depot_admin" },
-              ]}
-            >
-              <SelectTrigger className="w-full" aria-label="Filter by role">
-                <div className="flex items-center gap-1.5 truncate">
-                  <Filter className="size-3.5 shrink-0 text-muted-foreground" />
-                  <SelectValue placeholder="All Roles" />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="organization_admin">Org Admin</SelectItem>
-                  <SelectItem value="region_admin">Region Admin</SelectItem>
-                  <SelectItem value="depot_admin">Depot Admin</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Main Content Area */}
-      {!activeOrgId ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No Organization Selected"
-          description="Please choose an active organization from the top bar selector to manage its staff accounts."
-        />
-      ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-3">
-                <Skeleton className="size-9 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
+  const masterPanel = (
+    <MasterListPanel
+      title="STU Users"
+      icon={<Users />}
+      count={filteredUsers.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search by email, role, region, depot..."
+      filters={
+        <Select
+          value={roleFilter}
+          onValueChange={(val) => val && setRoleFilter(val)}
+          items={[
+            { label: "All Roles", value: "all" },
+            { label: "Org Admin", value: "organization_admin" },
+            { label: "Region Admin", value: "region_admin" },
+            { label: "Depot Admin", value: "depot_admin" },
+          ]}
+        >
+          <SelectTrigger className="w-full" aria-label="Filter by role">
+            <div className="flex items-center gap-1.5 truncate">
+              <Filter className="size-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="All Roles" />
+            </div>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">All Roles</SelectItem>
+              <SelectItem value="organization_admin">Org Admin</SelectItem>
+              <SelectItem value="region_admin">Region Admin</SelectItem>
+              <SelectItem value="depot_admin">Depot Admin</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      }
+      headerActions={
+        <>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh users"
+            title="Refresh"
+          >
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (
+            <Button size="sm" onClick={handleOpenCreate}>
+              <Plus data-icon="inline-start" />
+              Add
+            </Button>
+          )}
+        </>
+      }
+      isLoading={isLoading}
+      isEmpty={filteredUsers.length === 0}
+      emptyIcon={<Users className="size-5 text-muted-foreground" />}
+      emptyTitle="No users found"
+      emptyDescription={
+        searchTerm || roleFilter !== "all"
+          ? `No users match your filters in ${activeOrgName}.`
+          : `No staff user accounts have been added to ${activeOrgName} yet.`
+      }
+      emptyAction={
+        searchTerm || roleFilter !== "all" ? (
+          <Button
+            variant="neutral"
+            size="sm"
+            onClick={() => {
+              setSearchTerm("");
+              setRoleFilter("all");
+            }}
+          >
+            Clear Filters
+          </Button>
+        ) : canManage ? (
+          <Button size="sm" onClick={handleOpenCreate}>
+            <Plus data-icon="inline-start" />
+            Add User
+          </Button>
+        ) : undefined
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredUsers.map((userItem) => {
+        const email = userItem.email || "Unknown";
+        const initials = email.slice(0, 2).toUpperCase();
+        const roleName = userItem.role?.name || "User";
+        const roleLabel = getRoleLabel(roleName);
+        const scopeLabel = [userItem.region?.name, userItem.depot?.name]
+          .filter(Boolean)
+          .join(" · ");
+
+        return (
+          <MasterListItem
+            key={userItem.id}
+            selected={workspace.mode !== "create" && workspace.selectedId === userItem.id}
+            onSelect={() => workspace.selectItem(userItem.id)}
+            inactive={!userItem.active}
+            leading={
+              <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                <AvatarFallback
+                  className={cn("rounded-lg text-xs font-semibold", getAvatarTone(roleName))}
+                >
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            }
+            title={email}
+            subtitle={scopeLabel || activeOrgName}
+            trailing={
+              <Badge variant={userItem.active ? "success" : "secondary"} className="text-[10px]">
+                {userItem.active ? "Active" : "Suspended"}
+              </Badge>
+            }
+            meta={
+              <Badge variant={getRoleBadgeVariant(roleName)} className="text-[10px]">
+                {roleLabel}
+              </Badge>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
+
+  const detailPanel =
+    workspace.mode === "create" || workspace.mode === "edit" ? (
+      <DetailWorkspacePanel
+        mode={workspace.mode}
+        icon={workspace.mode === "edit" ? <Pencil /> : <Plus />}
+        title={
+          workspace.mode === "edit"
+            ? `Edit ${editingUser?.email || "STU User"}`
+            : "Add STU User"
+        }
+        subtitle={
+          workspace.mode === "edit"
+            ? "Modify staff credentials, hierarchy terminal, and active status. Modules are inherited from the organization."
+            : `Provision a new staff account under ${activeOrgName}. Modules are inherited from the organization.`
+        }
+        footer={
+          <DetailFormFooter
+            formId="stu-user-form"
+            onCancel={workspace.cancelForm}
+            submitLabel={editingUser ? "Save Changes" : "Create User"}
+            submittingLabel="Saving..."
+            isSubmitting={isSubmitting}
+            isDirty={workspace.isDirty}
+          />
+        }
+      >
+        <form id="stu-user-form" onSubmit={handleFormSubmit} className="flex flex-col gap-5">
+          <DetailSection
+            title="Staff Credentials"
+            description="Email address and account password."
+            icon={<Mail />}
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(formEmailError) || undefined}>
+                <FieldLabel htmlFor="user-email">Staff Email *</FieldLabel>
+                <Input
+                  id="user-email"
+                  type="email"
+                  value={formEmail}
+                  onChange={(e) => {
+                    setFormEmail(e.target.value);
+                    if (formEmailError) setFormEmailError("");
+                  }}
+                  disabled={Boolean(editingUser)}
+                  placeholder="staff@transport.org"
+                  aria-invalid={Boolean(formEmailError)}
+                  autoFocus={!editingUser}
+                />
+                <FieldErrorText message={formEmailError} />
+              </Field>
+
+              <Field data-invalid={Boolean(formPasswordError) || undefined}>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="user-password">
+                    {editingUser ? "Password (Editable)" : "Account Password *"}
+                  </FieldLabel>
+                  {editingUser && editingUser.password && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Current:
+                      </span>
+                      <PasswordViewerCell password={editingUser.password} />
+                    </div>
+                  )}
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="h-4 w-full" />
-              </CardContent>
-              <CardFooter className="justify-end gap-2">
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-7 w-16" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : filteredUsers.length === 0 ? (
-        <EmptyState
-          icon={<Users className="size-5 text-muted-foreground" />}
-          title="No users found"
-          description={
-            searchTerm || roleFilter !== "all"
-              ? `No users match your filters in ${activeOrgName}.`
-              : `No staff user accounts have been added to ${activeOrgName} yet.`
-          }
-          action={
-            searchTerm || roleFilter !== "all" ? (
+                <div className="relative">
+                  <Input
+                    id="user-password"
+                    type={showPassword ? "text" : "password"}
+                    value={formPassword}
+                    onChange={(e) => {
+                      setFormPassword(e.target.value);
+                      if (formPasswordError) setFormPasswordError("");
+                    }}
+                    placeholder={
+                      editingUser
+                        ? "Enter new password or leave current"
+                        : "Min 8 chars with uppercase, lowercase, number & special char"
+                    }
+                    className="pr-9"
+                    aria-invalid={Boolean(formPasswordError)}
+                  />
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="icon-xs"
+                    className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
+                </div>
+                <FieldErrorText message={formPasswordError} />
+              </Field>
+            </FieldGroup>
+          </DetailSection>
+
+          <DetailSection
+            title="Role & Organizational Hierarchy"
+            description={
+              isSuperAdmin(loggedInUser)
+                ? "Super Admins can provision Organization Admins, Region Admins, and Depot Admins."
+                : "Organization Admins can provision Region Admins and Depot Admins for this tenant."
+            }
+            icon={<ShieldCheck />}
+            tone="info"
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(formRoleError) || undefined}>
+                <FieldLabel htmlFor="user-role-select">Staff Role *</FieldLabel>
+                <Select
+                  value={formRoleId}
+                  onValueChange={(val) => {
+                    setFormRoleId(val ?? "");
+                    if (formRoleError) setFormRoleError("");
+                    const selected = allRoles.find((r) => r.id === val)?.name?.toLowerCase();
+                    if (selected !== "region_admin" && selected !== "depot_admin") {
+                      setFormRegionId("");
+                      setFormDepotId("");
+                    } else if (selected === "region_admin") {
+                      setFormDepotId("");
+                    }
+                  }}
+                  items={assignableRoles.map((r) => ({
+                    label: getRoleLabel(r.name),
+                    value: r.id,
+                  }))}
+                >
+                  <SelectTrigger
+                    id="user-role-select"
+                    className="w-full"
+                    aria-invalid={Boolean(formRoleError)}
+                  >
+                    <SelectValue placeholder="Select staff role..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {assignableRoles.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {getRoleLabel(r.name)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <FieldErrorText message={formRoleError} />
+              </Field>
+
+              {(requiresRegion || requiresDepot) && (
+                <div className="grid grid-cols-2 gap-4">
+                  {requiresRegion && (
+                    <Field data-invalid={Boolean(formRegionError) || undefined}>
+                      <FieldLabel htmlFor="user-region-select">Assigned Region *</FieldLabel>
+                      <Select
+                        value={formRegionId}
+                        onValueChange={(val) => {
+                          setFormRegionId(val ?? "");
+                          setFormDepotId("");
+                          if (formRegionError) setFormRegionError("");
+                        }}
+                        items={regions.map((r) => ({
+                          label: r.name,
+                          value: r.id,
+                        }))}
+                      >
+                        <SelectTrigger
+                          id="user-region-select"
+                          className="w-full"
+                          aria-invalid={Boolean(formRegionError)}
+                        >
+                          <SelectValue placeholder="Select region...">
+                            {(val: string | null) => {
+                              if (!val) return null;
+                              const match = regions.find((r) => r.id === val);
+                              return match ? match.name : val;
+                            }}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {regions.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                {r.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FieldErrorText message={formRegionError} />
+                    </Field>
+                  )}
+
+                  {requiresDepot && (
+                    <Field data-invalid={Boolean(formDepotError) || undefined}>
+                      <FieldLabel htmlFor="user-depot-select">Assigned Depot *</FieldLabel>
+                      <Select
+                        value={formDepotId}
+                        onValueChange={(val) => {
+                          setFormDepotId(val ?? "");
+                          if (formDepotError) setFormDepotError("");
+                        }}
+                        items={depots.map((d) => ({
+                          label: d.name,
+                          value: d.id,
+                        }))}
+                        disabled={!formRegionId || depots.length === 0}
+                      >
+                        <SelectTrigger
+                          id="user-depot-select"
+                          className="w-full"
+                          aria-invalid={Boolean(formDepotError)}
+                        >
+                          <SelectValue placeholder="Select depot...">
+                            {(val: string | null) => {
+                              if (!val) return null;
+                              const match = depots.find((d) => d.id === val);
+                              return match ? match.name : val;
+                            }}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {depots.map((d) => (
+                              <SelectItem key={d.id} value={d.id}>
+                                {d.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FieldErrorText message={formDepotError} />
+                      {formRegionId && depots.length === 0 && (
+                        <Alert variant="warning" className="mt-1.5">
+                          <AlertTriangle />
+                          <AlertDescription>No depots found in this region</AlertDescription>
+                        </Alert>
+                      )}
+                    </Field>
+                  )}
+                </div>
+              )}
+            </FieldGroup>
+          </DetailSection>
+
+          <DetailSection
+            title="Account Status"
+            description="Control platform sign-in access for this staff account."
+            icon={<CheckCircle2 />}
+            tone="success"
+          >
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 p-3.5">
+              <div className="flex flex-col gap-0.5">
+                <FieldLabel htmlFor="user-active-switch">Account Active</FieldLabel>
+                <p className="text-xs text-muted-foreground">
+                  Allow this staff member to sign in to the platform.
+                </p>
+              </div>
+              <Switch
+                id="user-active-switch"
+                tone="success"
+                checked={formActive}
+                onCheckedChange={setFormActive}
+              />
+            </div>
+          </DetailSection>
+        </form>
+      </DetailWorkspacePanel>
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!selectedUser}
+        emptyIcon={<Users className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a user"
+        emptyDescription="Choose a staff account from the left list to inspect their role, assigned territory, credentials, and inherited modules."
+        emptyAction={
+          canManage ? (
+            <Button size="sm" onClick={handleOpenCreate}>
+              <Plus data-icon="inline-start" />
+              Add User
+            </Button>
+          ) : undefined
+        }
+        icon={
+          selectedUser ? (
+            <Avatar className="size-10 rounded-xl after:rounded-xl">
+              <AvatarFallback
+                className={cn(
+                  "rounded-xl text-sm font-semibold",
+                  getAvatarTone(selectedUser.role?.name)
+                )}
+              >
+                {(selectedUser.email || "U").slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          ) : undefined
+        }
+        title={selectedUser?.email || "Unknown"}
+        subtitle={
+          selectedUser
+            ? `${activeOrgName} · Registered ${formatDate(selectedUser.created_at)}`
+            : undefined
+        }
+        badges={
+          selectedUser && (
+            <>
+              <Badge variant={getRoleBadgeVariant(selectedUser.role?.name)}>
+                <ShieldCheck data-icon="inline-start" />
+                {getRoleLabel(selectedUser.role?.name || "User")}
+              </Badge>
+              <Badge variant={selectedUser.active ? "success" : "secondary"}>
+                {selectedUser.active ? "Active" : "Suspended"}
+              </Badge>
+            </>
+          )
+        }
+        actions={
+          selectedUser &&
+          canManage && (
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-1">
+                <span
+                  className={cn(
+                    "text-xs font-medium select-none",
+                    selectedUser.active ? "text-success" : "text-muted-foreground"
+                  )}
+                >
+                  {selectedUser.active ? "Active" : "Suspended"}
+                </span>
+                <Switch
+                  size="sm"
+                  tone="success"
+                  checked={Boolean(selectedUser.active)}
+                  onCheckedChange={() => handleRequestToggleActive(selectedUser)}
+                  aria-label={`Toggle active for ${selectedUser.email}`}
+                />
+              </div>
               <Button
                 variant="neutral"
                 size="sm"
-                onClick={() => {
-                  setSearchTerm("");
-                  setRoleFilter("all");
-                }}
+                onClick={() => handleOpenEdit(selectedUser)}
               >
-                Clear Filters
+                <Pencil data-icon="inline-start" />
+                Edit
               </Button>
-            ) : canManage ? (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Add User
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredUsers.map((userItem) => {
-            const email = userItem.email || "Unknown";
-            const initials = email.slice(0, 2).toUpperCase();
-            const roleName = userItem.role?.name || "User";
-            const roleLabel = getRoleLabel(roleName);
-            const regionName = userItem.region?.name;
-            const depotName = userItem.depot?.name;
-
-            return (
-              <Card
-                key={userItem.id}
-                variant="interactive"
-                className="flex flex-col justify-between"
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => handlePromptDelete(selectedUser)}
               >
-                <div className="flex flex-col gap-3">
-                  <CardHeader className="pb-0">
-                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
-                          <AvatarFallback
-                            className={cn(
-                              "rounded-xl text-xs font-semibold",
-                              getAvatarTone(roleName)
-                            )}
-                          >
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <CardTitle className="truncate text-xs font-semibold" title={email}>
-                            {email}
-                          </CardTitle>
-                        </div>
-                      </div>
-
-                      <div
-                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
-                        title={`Click to ${userItem.active ? "suspend" : "activate"}`}
-                      >
-                        <span
-                          className={cn(
-                            "text-xs font-medium select-none",
-                            userItem.active ? "text-success" : "text-muted-foreground"
-                          )}
-                        >
-                          {userItem.active ? "Active" : "Suspended"}
-                        </span>
-                        <Switch
-                          size="sm"
-                          checked={Boolean(userItem.active)}
-                          onCheckedChange={() => handleRequestToggleActive(userItem)}
-                          aria-label={`Toggle active for ${email}`}
-                          className="data-checked:bg-success"
-                        />
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3">
-                    <div>
-                      <Badge variant={getRoleBadgeVariant(roleName)}>
-                        <ShieldCheck data-icon="inline-start" />
-                        {roleLabel}
-                      </Badge>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-                      <span className="font-medium text-muted-foreground">Password</span>
-                      <PasswordViewerCell password={userItem.password} />
-                    </div>
-
-                    {(regionName || depotName) && (
-                      <div className="space-y-1.5 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                        {regionName && (
-                          <div className="flex items-center gap-1.5">
-                            <Compass className="size-3.5 shrink-0 text-primary" />
-                            <span
-                              className="truncate font-medium text-foreground"
-                              title={regionName}
-                            >
-                              {regionName}
-                            </span>
-                          </div>
-                        )}
-
-                        {depotName && (
-                          <div className="flex items-center gap-1.5">
-                            <Warehouse className="size-3.5 shrink-0" />
-                            <span className="truncate" title={depotName}>
-                              {depotName}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {userItem.v1_routes && (
-                        <Badge variant="warning">
-                          <Tag data-icon="inline-start" />
-                          V1 Engine
-                        </Badge>
-                      )}
-                      {userItem.v2_routes && (
-                        <Badge variant="default">
-                          <Layers data-icon="inline-start" />
-                          V2 Engine
-                        </Badge>
-                      )}
-                      {(userItem as { PIS?: boolean }).PIS && (
-                        <Badge variant="info">PIS</Badge>
-                      )}
-                      {(userItem as { PAS?: boolean }).PAS && (
-                        <Badge variant="secondary">PAS</Badge>
-                      )}
-                      {(userItem as { ITMS?: boolean }).ITMS && (
-                        <Badge variant="outline">ITMS</Badge>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Calendar className="size-3.5 shrink-0" />
-                      <span>Registered {formatDate(userItem.created_at)}</span>
-                    </div>
-                  </CardContent>
-                </div>
-
-                {canManage && (
-                  <CardFooter className="justify-end gap-2">
-                    <Button
-                      variant="neutral"
-                      size="sm"
-                      onClick={() => handleOpenEdit(userItem)}
-                    >
-                      <Pencil data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handlePromptDelete(userItem)}
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      Delete
-                    </Button>
-                  </CardFooter>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create / Edit User Dialog */}
-      <Dialog
-        open={isFormOpen}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
-            }
-            setIsFormOpen(false);
-          }
-        }}
-        disablePointerDismissal={true}
+                <Trash2 data-icon="inline-start" />
+                Delete
+              </Button>
+            </>
+          )
+        }
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader className="border-b border-border pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                {editingUser ? <Pencil className="size-4" /> : <Plus className="size-4" />}
-              </div>
-              <div>
-                <DialogTitle>{editingUser ? "Edit STU User" : "Add STU User"}</DialogTitle>
-                <DialogDescription>
-                  {editingUser
-                    ? "Modify staff credentials, hierarchy terminal, and active status. Modules are inherited from the organization."
-                    : `Provision a new staff account under ${activeOrgName}. Modules are inherited from the organization.`}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+        {selectedUser && (
+          <>
+            <DetailMetricGrid
+              items={[
+                {
+                  label: "Account Status",
+                  value: selectedUser.active ? "Active" : "Suspended",
+                  caption: selectedUser.active
+                    ? "Sign-in permitted"
+                    : "Sign-in blocked",
+                  icon: <CheckCircle2 />,
+                  tone: selectedUser.active ? "success" : "warning",
+                },
+                {
+                  label: "Staff Role",
+                  value: getRoleLabel(selectedUser.role?.name || "User"),
+                  caption: activeOrgName,
+                  icon: <ShieldCheck />,
+                  tone: "brand",
+                },
+                {
+                  label: "Territory Scope",
+                  value:
+                    selectedUser.depot?.name ||
+                    selectedUser.region?.name ||
+                    "Organization-wide",
+                  caption: selectedUser.depot?.name
+                    ? `Depot · ${selectedUser.region?.name || "Region"}`
+                    : selectedUser.region?.name
+                      ? "Regional scope"
+                      : "All regions & depots",
+                  icon: <Compass />,
+                  tone: "info",
+                },
+                {
+                  label: "Registered On",
+                  value: formatDate(selectedUser.created_at),
+                  caption: "Staff account created",
+                  icon: <Calendar />,
+                  tone: "neutral",
+                },
+              ]}
+            />
 
-          <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div className="space-y-4">
-                <Field data-invalid={Boolean(formEmailError) || undefined}>
-                  <FieldLabel htmlFor="user-email">Staff Email *</FieldLabel>
-                  <Input
-                    id="user-email"
-                    type="email"
-                    value={formEmail}
-                    onChange={(e) => {
-                      setFormEmail(e.target.value);
-                      if (formEmailError) setFormEmailError("");
-                    }}
-                    disabled={Boolean(editingUser)}
-                    placeholder="staff@transport.org"
-                    aria-invalid={Boolean(formEmailError)}
-                    autoFocus={!editingUser}
-                  />
-                  <FieldErrorText message={formEmailError} />
-                </Field>
+            <DetailSection
+              title="Account & Hierarchy"
+              description="Staff identity, credentials, and operational assignment."
+              icon={<Users />}
+              tone="brand"
+            >
+              <DetailFieldGrid columns={2}>
+                <DetailFieldRow
+                  label="Email Address"
+                  value={selectedUser.email}
+                  icon={<Mail />}
+                  tone="brand"
+                />
+                <DetailFieldRow
+                  label="Password"
+                  icon={<KeyRound />}
+                  tone="warning"
+                  value={<PasswordViewerCell password={selectedUser.password} />}
+                />
+                <DetailFieldRow
+                  label="Organization"
+                  value={activeOrgName}
+                  icon={<Building2 />}
+                  tone="info"
+                />
+                <DetailFieldRow
+                  label="Assigned Role"
+                  icon={<ShieldCheck />}
+                  value={
+                    <Badge variant={getRoleBadgeVariant(selectedUser.role?.name)}>
+                      {getRoleLabel(selectedUser.role?.name || "User")}
+                    </Badge>
+                  }
+                />
+                <DetailFieldRow
+                  label="Assigned Region"
+                  value={selectedUser.region?.name || "Organization-wide"}
+                  icon={<Compass />}
+                />
+                <DetailFieldRow
+                  label="Assigned Depot"
+                  value={selectedUser.depot?.name || "All Depots"}
+                  icon={<Warehouse />}
+                />
+                <DetailFieldRow
+                  label="Registered On"
+                  value={formatDate(selectedUser.created_at)}
+                  icon={<Calendar />}
+                />
+              </DetailFieldGrid>
+            </DetailSection>
 
-                <Field data-invalid={Boolean(formPasswordError) || undefined}>
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="user-password">
-                      {editingUser ? "Password (Editable)" : "Account Password *"}
-                    </FieldLabel>
-                    {editingUser && editingUser.password && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Current:
-                        </span>
-                        <PasswordViewerCell password={editingUser.password} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <Input
-                      id="user-password"
-                      type={showPassword ? "text" : "password"}
-                      value={formPassword}
-                      onChange={(e) => {
-                        setFormPassword(e.target.value);
-                        if (formPasswordError) setFormPasswordError("");
-                      }}
-                      placeholder={
-                        editingUser
-                          ? "Enter new password or leave current"
-                          : "Min 8 chars with uppercase, lowercase, number & special char"
-                      }
-                      className="pr-9"
-                      aria-invalid={Boolean(formPasswordError)}
-                    />
-                    <Button
-                      type="button"
-                      variant="neutral"
-                      size="icon-sm"
-                      className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                    </Button>
-                  </div>
-                  <FieldErrorText message={formPasswordError} />
-                </Field>
-
-                <Field data-invalid={Boolean(formRoleError) || undefined}>
-                  <FieldLabel htmlFor="user-role-select">Staff Role *</FieldLabel>
-                  <Select
-                    value={formRoleId}
-                    onValueChange={(val) => {
-                      setFormRoleId(val ?? "");
-                      if (formRoleError) setFormRoleError("");
-                      const selected = allRoles.find((r) => r.id === val)?.name?.toLowerCase();
-                      if (selected !== "region_admin" && selected !== "depot_admin") {
-                        setFormRegionId("");
-                        setFormDepotId("");
-                      } else if (selected === "region_admin") {
-                        setFormDepotId("");
-                      }
-                    }}
-                    items={assignableRoles.map((r) => ({
-                      label: getRoleLabel(r.name),
-                      value: r.id,
-                    }))}
-                  >
-                    <SelectTrigger
-                      id="user-role-select"
-                      className="w-full"
-                      aria-invalid={Boolean(formRoleError)}
-                    >
-                      <SelectValue placeholder="Select staff role..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {assignableRoles.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {getRoleLabel(r.name)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FieldErrorText message={formRoleError} />
-                  <p className="text-xs text-muted-foreground">
-                    {isSuperAdmin(loggedInUser)
-                      ? "Super Admins can provision Organization Admins, Region Admins, and Depot Admins."
-                      : "Organization Admins can provision Region Admins and Depot Admins for this tenant."}
-                  </p>
-                </Field>
-
-                {requiresRegion && (
-                  <Field data-invalid={Boolean(formRegionError) || undefined}>
-                    <FieldLabel htmlFor="user-region-select">Assigned Region *</FieldLabel>
-                    <Select
-                      value={formRegionId}
-                      onValueChange={(val) => {
-                        setFormRegionId(val ?? "");
-                        setFormDepotId("");
-                        if (formRegionError) setFormRegionError("");
-                      }}
-                      items={regions.map((r) => ({
-                        label: r.name,
-                        value: r.id,
-                      }))}
-                    >
-                      <SelectTrigger
-                        id="user-region-select"
-                        className="w-full"
-                        aria-invalid={Boolean(formRegionError)}
-                      >
-                        <SelectValue placeholder="Select region...">
-                          {(val: string | null) => {
-                            if (!val) return null;
-                            const match = regions.find((r) => r.id === val);
-                            return match ? match.name : val;
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {regions.map((r) => (
-                            <SelectItem key={r.id} value={r.id}>
-                              {r.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <FieldErrorText message={formRegionError} />
-                  </Field>
-                )}
-
-                {requiresDepot && (
-                  <Field data-invalid={Boolean(formDepotError) || undefined}>
-                    <FieldLabel htmlFor="user-depot-select">Assigned Depot *</FieldLabel>
-                    <Select
-                      value={formDepotId}
-                      onValueChange={(val) => {
-                        setFormDepotId(val ?? "");
-                        if (formDepotError) setFormDepotError("");
-                      }}
-                      items={depots.map((d) => ({
-                        label: d.name,
-                        value: d.id,
-                      }))}
-                      disabled={!formRegionId || depots.length === 0}
-                    >
-                      <SelectTrigger
-                        id="user-depot-select"
-                        className="w-full"
-                        aria-invalid={Boolean(formDepotError)}
-                      >
-                        <SelectValue placeholder="Select depot...">
-                          {(val: string | null) => {
-                            if (!val) return null;
-                            const match = depots.find((d) => d.id === val);
-                            return match ? match.name : val;
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {depots.map((d) => (
-                            <SelectItem key={d.id} value={d.id}>
-                              {d.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <FieldErrorText message={formDepotError} />
-                    {formRegionId && depots.length === 0 && (
-                      <Alert variant="warning" className="mt-1.5">
-                        <AlertTriangle />
-                        <AlertDescription>No depots found in this region</AlertDescription>
-                      </Alert>
-                    )}
-                  </Field>
-                )}
-
-                <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="user-active-switch">Account Status</FieldLabel>
-                    <p className="text-xs text-muted-foreground">
-                      Allow this staff member to sign in to the platform.
-                    </p>
-                  </div>
-                  <Switch
-                    id="user-active-switch"
-                    checked={formActive}
-                    onCheckedChange={setFormActive}
-                    className="data-checked:bg-success"
-                  />
-                </div>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="neutral"
-                  onClick={() => setIsFormOpen(false)}
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <span>{editingUser ? "Save Changes" : "Create User"}</span>
+            <DetailSection
+              title="Inherited Organization Entitlements"
+              description="Modules and route builders inherited from the parent organization."
+              icon={<ShieldCheck />}
+              tone="info"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <DetailModuleTile
+                  title="PIS"
+                  subtitle="Passenger Information"
+                  description="LED signboard displays and route builder authoring."
+                  icon={<Airplay />}
+                  enabled={Boolean(
+                    (selectedUser as { PIS?: boolean }).PIS ||
+                      selectedUser.v1_routes ||
+                      selectedUser.v2_routes
                   )}
-                </Button>
-              </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+                  tone="brand"
+                  badge={
+                    selectedUser.v1_routes || selectedUser.v2_routes ? (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {selectedUser.v1_routes && (
+                          <Badge variant="warning" className="text-[10px]">
+                            <Tag data-icon="inline-start" />
+                            V1
+                          </Badge>
+                        )}
+                        {selectedUser.v2_routes && (
+                          <Badge variant="brand" className="text-[10px]">
+                            <Layers data-icon="inline-start" />
+                            V2
+                          </Badge>
+                        )}
+                      </div>
+                    ) : undefined
+                  }
+                />
+                <DetailModuleTile
+                  title="PAS"
+                  subtitle="Public Address System"
+                  description="GPS stops, audio announcements, and TTS synthesis."
+                  icon={<Volume2 />}
+                  enabled={Boolean((selectedUser as { PAS?: boolean }).PAS)}
+                  tone="info"
+                />
+                <DetailModuleTile
+                  title="ITMS"
+                  subtitle="Intelligent Transit"
+                  description="Live fleet telemetry, CAN data, and IP cameras."
+                  icon={<Cpu />}
+                  enabled={Boolean((selectedUser as { ITMS?: boolean }).ITMS)}
+                  tone="success"
+                />
+              </div>
+            </DetailSection>
+          </>
+        )}
+      </DetailWorkspacePanel>
+    );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       {/* Delete User Dialog */}
       <ConfirmAlertDialog
@@ -1368,7 +1510,7 @@ export function UsersPage() {
         loading={isUpdatingStatus}
         onConfirm={handleConfirmStatusToggle}
       />
-    </PageContainer>
+    </>
   );
 }
 

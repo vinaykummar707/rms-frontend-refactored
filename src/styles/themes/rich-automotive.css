@@ -1,11 +1,13 @@
 /* Theme 03: Rich Automotive
  * Personality: Precision-engineered, compact, crisp instrument borders, high contrast, minimal shadows.
  */
+:root[data-theme="rich-automotive"],
 [data-theme="rich-automotive"] {
+    color-scheme: light;
     /* Canvas & Core Surfaces */
-    --background: #EFF4F5;
+    --background: #F3F5F5;
     --foreground: #0A2422;
-    --card: #FAFDFC;
+    --card: #FFFFFF;
     --card-foreground: #0A2422;
     --popover: #FAFDFC;
     --popover-foreground: #0A2422;
@@ -26,21 +28,22 @@
     --ring: #0F766E;
 
     /* Surface Hierarchy */
-    --surface: #E7F2F0;
+    --surface: #F4F6F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E3EBEC;
+    --surface-sunken: #E9ECEC;
     --surface-tinted: #EBF3F3;
     --surface-brand: #042F2E;
     --surface-brand-foreground: #D5F4EF;
     --surface-hover: #DBE8E9;
-    --surface-selected: #C0E9E5;
+    --surface-selected: #BFE8E4;
     --surface-selected-foreground: #06211F;
     --surface-overlay: rgba(15, 37, 44, 0.32);
 
     /* Brand Accents */
     --brand: #0F766E;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #DBF4F1;
+    --brand-text: #0D665F;
+    --brand-subtle: #E2F5F3;
     --brand-subtle-foreground: #0E4A45;
     --brand-emphasis: #0D5C56;
     --brand-emphasis-foreground: #FFFFFF;

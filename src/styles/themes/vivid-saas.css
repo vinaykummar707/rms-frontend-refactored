@@ -1,9 +1,11 @@
 /* Theme 02: Vivid Modern SaaS
  * Personality: Fresh, energetic, light navigation, mint-tinted canvas, soft elevation & generous radii.
  */
+:root[data-theme="vivid-saas"],
 [data-theme="vivid-saas"] {
+    color-scheme: light;
     /* Canvas & Core Surfaces */
-    --background: #F0F6F7;
+    --background: #F3F5F5;
     --foreground: #0D3D3A;
     --card: #FFFFFF;
     --card-foreground: #0D3D3A;
@@ -26,21 +28,22 @@
     --ring: #0D9387;
 
     /* Surface Hierarchy */
-    --surface: #ECF9F6;
+    --surface: #F4F6F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E4EEEE;
+    --surface-sunken: #EAECEC;
     --surface-tinted: #EBF5F5;
     --surface-brand: #0A756B;
     --surface-brand-foreground: #FFFFFF;
     --surface-hover: #DCEEED;
-    --surface-selected: #C5ECE6;
+    --surface-selected: #C1EAE4;
     --surface-selected-foreground: #093D38;
     --surface-overlay: rgba(19, 42, 48, 0.32);
 
     /* Brand Accents */
     --brand: #0D9488;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #D2F2ED;
+    --brand-text: #0A6E64;
+    --brand-subtle: #E1F6F3;
     --brand-subtle-foreground: #0B4D47;
     --brand-emphasis: #085A52;
     --brand-emphasis-foreground: #FFFFFF;

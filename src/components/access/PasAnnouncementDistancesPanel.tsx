@@ -91,7 +91,7 @@ export function PasAnnouncementDistancesPanel() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Volume2 className="size-4 text-primary" />
+              <Volume2 className="size-4 text-brand-text" />
               <span>Global PAS Announcement Distance Rules</span>
               <Badge variant="brand">Master Setting</Badge>
             </CardTitle>

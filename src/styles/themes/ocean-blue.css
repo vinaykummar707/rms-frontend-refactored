@@ -1,8 +1,10 @@
 /* Theme 05: Ocean Blue
  * Category: Professional | Mode: Light | Density: Balanced | Radius: 8px
  */
+:root[data-theme="ocean-blue"],
 [data-theme="ocean-blue"] {
-    --background: #F0F4F9;
+    color-scheme: light;
+    --background: #F3F5F7;
     --foreground: #082742;
     --card: #FFFFFF;
     --card-foreground: #082742;
@@ -23,20 +25,21 @@
     --input: #6585A0;
     --ring: #0284C7;
 
-    --surface: #EDF5FC;
+    --surface: #F4F6F8;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E4EBF1;
+    --surface-sunken: #E9ECF0;
     --surface-tinted: #ECF3F9;
     --surface-brand: #0C3456;
     --surface-brand-foreground: #E0F2FE;
     --surface-hover: #DEE9F4;
-    --surface-selected: #CBE2F7;
+    --surface-selected: #C5DFF7;
     --surface-selected-foreground: #062138;
     --surface-overlay: rgba(17, 34, 52, 0.32);
 
     --brand: #0284C7;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #DBE9F9;
+    --brand-text: #035A8C;
+    --brand-subtle: #E5F1FC;
     --brand-subtle-foreground: #074970;
     --brand-emphasis: #074970;
     --brand-emphasis-foreground: #FFFFFF;

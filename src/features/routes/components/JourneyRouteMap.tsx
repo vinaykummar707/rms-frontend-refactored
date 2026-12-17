@@ -881,7 +881,7 @@ export function JourneyRouteMap({
                     {stop.coordinates ? (
                       <button
                         type="button"
-                        className="block max-w-full truncate rounded-xs text-left text-xs font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
+                        className="block max-w-full truncate rounded-xs text-left text-xs font-semibold text-foreground transition-colors hover:text-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
                         disabled={status !== "ready"}
                         onClick={() => focusStop(index)}
                       >

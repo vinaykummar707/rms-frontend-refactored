@@ -1,8 +1,10 @@
 /* Theme 10: Nordic Frost
  * Category: Minimal | Mode: Light | Density: Balanced | Radius: 4px
  */
+:root[data-theme="nordic-frost"],
 [data-theme="nordic-frost"] {
-    --background: #F0F3F7;
+    color-scheme: light;
+    --background: #F3F5F7;
     --foreground: #1B2B3A;
     --card: #FFFFFF;
     --card-foreground: #1B2B3A;
@@ -23,20 +25,21 @@
     --input: #6C8294;
     --ring: #456B8A;
 
-    --surface: #ECF1F6;
+    --surface: #F4F6F8;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E4EAEF;
+    --surface-sunken: #E9ECEF;
     --surface-tinted: #ECF1F6;
     --surface-brand: #263849;
     --surface-brand-foreground: #F8FAFC;
     --surface-hover: #DFE7F0;
-    --surface-selected: #CDDDEB;
+    --surface-selected: #C8DAEA;
     --surface-selected-foreground: #13212E;
     --surface-overlay: rgba(25, 35, 48, 0.32);
 
     --brand: #375A78;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #DBE6F1;
+    --brand-text: #2E4F6B;
+    --brand-subtle: #E6EFF6;
     --brand-subtle-foreground: #1E3A52;
     --brand-emphasis: #28455E;
     --brand-emphasis-foreground: #FFFFFF;

@@ -3520,7 +3520,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                         <div className="flex flex-col gap-2.5 pt-2 border-t border-border/60">
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                              <MapPin className="size-3.5 text-primary" />
+                              <MapPin className="size-3.5 text-brand-text" />
                               Via
                               {viaStops.length > 0 && (
                                 <Badge variant="secondary" className="font-mono tabular-nums">
@@ -3640,7 +3640,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                   >
                                     {editingViaIdx === idx ? (
                                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
+                                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-brand-text shrink-0 tabular-nums">
                                           {idx + 1}
                                         </span>
                                         <Input
@@ -3682,7 +3682,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                       <>
                                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                           <GripVertical className="size-3.5 text-muted-foreground/60 cursor-grab active:cursor-grabbing shrink-0" />
-                                          <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary shrink-0 tabular-nums">
+                                          <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-brand-text shrink-0 tabular-nums">
                                             {idx + 1}
                                           </span>
                                           <div className="flex flex-col min-w-0">
@@ -3731,7 +3731,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <Card role="region" aria-label="Journey Flow" className="flex min-h-0 min-w-0 flex-col">
                       <CardHeader className="border-b">
                         <CardTitle className="flex items-center gap-1.5 self-center">
-                          <GitBranch className="size-4 shrink-0 text-primary" />
+                          <GitBranch className="size-4 shrink-0 text-brand-text" />
                           Journey Flow
                         </CardTitle>
                         <CardAction>
@@ -3775,7 +3775,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     <Card hidden={isJourneyExpanded} className="flex flex-col lg:h-full min-h-0">
                       <CardHeader className="border-b">
                         <CardTitle className="flex items-center gap-1.5">
-                          <Languages className="size-4 text-primary" />
+                          <Languages className="size-4 text-brand-text" />
                           Route Languages
                         </CardTitle>
                       </CardHeader>
@@ -4701,15 +4701,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           {(selectedTab !== Tab.INTERNAL || internalSubTab === "route") && (
                             <>
                               <DropdownMenuItem onClick={() => handleAddSlide("single", "route")}>
-                                <Layers className="size-3.5 text-primary" />
+                                <Layers className="size-3.5 text-brand-text" />
                                 <span>Single-Line</span>
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleAddSlide("two", "route")}>
-                                <Columns className="size-3.5 text-primary" />
+                                <Columns className="size-3.5 text-brand-text" />
                                 <span>Two-Line</span>
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleAddSlide("three", "route")}>
-                                <Layers className="size-3.5 text-primary" />
+                                <Layers className="size-3.5 text-brand-text" />
                                 <span>Three-Line</span>
                               </DropdownMenuItem>
                               {selectedTab !== Tab.INTERNAL && <DropdownMenuSeparator />}
@@ -4733,7 +4733,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => setIsPremadePickerOpen(true)}>
-                                  <FileAudio className="size-3.5 text-primary" />
+                                  <FileAudio className="size-3.5 text-brand-text" />
                                   <span>Premade Audios</span>
                                 </DropdownMenuItem>
                               </>
@@ -5089,7 +5089,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     className={cn(
                                       "size-3.5 shrink-0",
                                       playingSlideAudioUrl === sim.audioFileUrl
-                                        ? "text-primary animate-pulse"
+                                        ? "text-brand-text animate-pulse"
                                         : "text-warning"
                                     )}
                                   />

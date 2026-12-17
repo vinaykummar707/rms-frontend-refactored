@@ -729,7 +729,7 @@ export function AccessRegistryPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 text-primary" />
+                    <ShieldCheck className="size-4 text-brand-text" />
                     <span>Role Access Matrix</span>
                   </CardTitle>
                   <CardDescription>
@@ -1093,7 +1093,7 @@ export function AccessRegistryPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <Building2 className="size-4 text-primary" />
+                    <Building2 className="size-4 text-brand-text" />
                     <span>Organization Feature &amp; Module Toggles</span>
                   </CardTitle>
                   <CardDescription>
@@ -1292,7 +1292,7 @@ export function AccessRegistryPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <Users className="size-4 text-primary" />
+                    <Users className="size-4 text-brand-text" />
                     <span>Regular Customer Feature &amp; Module Toggles</span>
                   </CardTitle>
                   <CardDescription>

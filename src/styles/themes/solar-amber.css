@@ -1,8 +1,10 @@
 /* Theme 08: Solar Amber
  * Category: Expressive | Mode: Light | Density: Balanced | Radius: 8px
  */
+:root[data-theme="solar-amber"],
 [data-theme="solar-amber"] {
-    --background: #F6F4EF;
+    color-scheme: light;
+    --background: #F6F5F2;
     --foreground: #301E0C;
     --card: #FFFFFF;
     --card-foreground: #301E0C;
@@ -23,20 +25,21 @@
     --input: #9A7F48;
     --ring: #B45309;
 
-    --surface: #FCF6E3;
+    --surface: #F7F6F3;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #ECEAE4;
+    --surface-sunken: #EDECE8;
     --surface-tinted: #F5F3EB;
     --surface-brand: #422D16;
     --surface-brand-foreground: #FFF4D6;
     --surface-hover: #EDEADD;
-    --surface-selected: #F1E1B6;
+    --surface-selected: #EFDCAA;
     --surface-selected-foreground: #291807;
     --surface-overlay: rgba(33, 30, 30, 0.32);
 
     --brand: #B45309;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #F5EACC;
+    --brand-text: #8F3D05;
+    --brand-subtle: #FAF2DE;
     --brand-subtle-foreground: #5C2808;
     --brand-emphasis: #78350F;
     --brand-emphasis-foreground: #FFFFFF;

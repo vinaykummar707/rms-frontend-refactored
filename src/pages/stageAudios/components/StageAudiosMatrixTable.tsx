@@ -114,7 +114,7 @@ export function StageAudiosMatrixTable({
               aria-label="Select all languages"
             />
           )}
-          <Languages className="size-3.5 text-primary" />
+          <Languages className="size-3.5 text-brand-text" />
           <span>Language (Row)</span>
         </div>
 

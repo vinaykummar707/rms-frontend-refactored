@@ -1,8 +1,10 @@
 /* Theme 14: Electric Cobalt
  * Category: Expressive | Mode: Light | Density: Compact | Radius: 6px
  */
+:root[data-theme="electric-cobalt"],
 [data-theme="electric-cobalt"] {
-    --background: #F1F4FA;
+    color-scheme: light;
+    --background: #F3F4F6;
     --foreground: #0F1C47;
     --card: #FFFFFF;
     --card-foreground: #0F1C47;
@@ -23,9 +25,9 @@
     --input: #6680AF;
     --ring: #1D4ED8;
 
-    --surface: #EDF3FF;
+    --surface: #F4F5F7;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #E4EAF3;
+    --surface-sunken: #E9ECF0;
     --surface-tinted: #ECF1FA;
     --surface-brand: #172554;
     --surface-brand-foreground: #DBEAFE;
@@ -36,7 +38,8 @@
 
     --brand: #1D4ED8;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #DBE7FA;
+    --brand-text: #1A44BF;
+    --brand-subtle: #E6EFFC;
     --brand-subtle-foreground: #17348F;
     --brand-emphasis: #17348F;
     --brand-emphasis-foreground: #FFFFFF;

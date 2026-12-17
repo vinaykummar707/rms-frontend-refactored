@@ -66,7 +66,7 @@ export function FontSettingsTable({
   if (configs.length === 0) {
     return (
       <EmptyState
-        icon={<Languages className="size-5 text-primary" />}
+        icon={<Languages className="size-5 text-brand-text" />}
         title={hasSearch ? "No matching languages found" : "No font configurations yet"}
         description={
           hasSearch

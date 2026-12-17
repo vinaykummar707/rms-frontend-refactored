@@ -31,10 +31,10 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <Empty className={cn("border border-dashed border-brand-border/60 bg-surface-tinted/50 py-10 shadow-2xs", className)}>
+    <Empty className={cn("border border-dashed border-border bg-card py-10 shadow-2xs", className)}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          {icon ?? <Inbox className="size-5 text-primary" />}
+          {icon ?? <Inbox className="size-5 text-brand-subtle-foreground" />}
         </EmptyMedia>
         <EmptyTitle className="text-foreground">{title}</EmptyTitle>
         {description && <EmptyDescription>{description}</EmptyDescription>}

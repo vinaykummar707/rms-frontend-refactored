@@ -344,7 +344,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
   const mapFallback = (
     <ol aria-label="Journey stops" className="flex flex-col gap-1 p-3 text-sm">
       {stops.map((stop, index) => (
-        <li key={index} className={index === state.stop ? "font-semibold text-primary" : "text-muted-foreground"}>
+        <li key={index} className={index === state.stop ? "font-semibold text-brand-text" : "text-muted-foreground"}>
           {index + 1}. {stop.name}
         </li>
       ))}

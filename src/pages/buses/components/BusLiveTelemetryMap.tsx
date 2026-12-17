@@ -256,7 +256,7 @@ export function BusLiveTelemetryMap({
           </div>
         )}
         <EmptyState
-          icon={<Radio className="size-5 text-primary" />}
+          icon={<Radio className="size-5 text-brand-text" />}
           title="No Live GPS Coordinates Yet"
           description="Buses appear on the live fleet map once their onboard CAN/GPS unit transmits a telemetry packet with latitude and longitude."
         />

@@ -55,7 +55,7 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
                 render={
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="neutral"
                     size={compact ? "icon" : "sm"}
                     className={compact ? "rounded-full" : "gap-1.5"}
                     aria-label="Switch application theme"
@@ -134,7 +134,7 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
           <DropdownMenuGroup>
             <DropdownMenuItem
               onClick={() => setSettingsOpen(true)}
-              className="cursor-pointer text-xs font-medium text-primary"
+              className="cursor-pointer text-xs font-medium text-brand-text"
             >
               <SlidersHorizontal />
               <span>Browse All {themes.length} Themes &amp; Preview...</span>

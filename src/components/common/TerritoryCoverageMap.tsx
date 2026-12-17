@@ -336,7 +336,7 @@ export function TerritoryCoverageMap({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <Warehouse className="size-4 shrink-0 text-primary" />
+                  <Warehouse className="size-4 shrink-0 text-brand-text" />
                   <h3 className="truncate text-sm font-bold text-foreground">
                     {effectiveFocusedSummary.depotName}
                   </h3>
@@ -373,7 +373,7 @@ export function TerritoryCoverageMap({
 
               <div className="rounded-lg border border-border/75 bg-surface-tinted/60 p-2">
                 <div className="flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
-                  <RouteIcon className="size-3 text-primary" />
+                  <RouteIcon className="size-3 text-brand-text" />
                   Routes
                 </div>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-foreground">

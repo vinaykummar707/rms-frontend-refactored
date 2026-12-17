@@ -20,7 +20,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("bg-surface-sunken/85 [&_tr]:border-b [&_tr]:border-border/80 [&_tr]:hover:bg-transparent", className)}
+      className={cn("bg-muted/60 [&_tr]:border-b [&_tr]:border-border [&_tr]:hover:bg-transparent", className)}
       {...props}
     />
   )
@@ -41,7 +41,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t bg-surface-sunken/60 font-medium [&>tr]:last:border-b-0",
+        "border-t border-border bg-muted/40 font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}
@@ -54,7 +54,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border/70 transition-colors duration-150 hover:bg-hover-surface/75 has-aria-expanded:bg-hover-surface data-[state=selected]:bg-selection data-[state=selected]:text-selection-foreground",
+        "border-b border-border transition-colors duration-150 hover:bg-hover-surface has-aria-expanded:bg-hover-surface data-[state=selected]:bg-selection data-[state=selected]:text-selection-foreground",
         className
       )}
       {...props}

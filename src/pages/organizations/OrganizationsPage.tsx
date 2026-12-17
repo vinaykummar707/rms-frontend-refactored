@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { cn } from "cn";
 import {
   useOrganizations,
@@ -9,34 +9,28 @@ import {
 } from "@/features/organizations";
 import { formatDate } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
-import { STUOnboardingWizardDialog } from "@/components/organizations/STUOnboardingWizardDialog";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
+import { STUOnboardingPanel } from "@/components/organizations/STUOnboardingPanel";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState, ErrorState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import {
+  MasterDetailLayout,
+  MasterListPanel,
+  MasterListItem,
+  DetailWorkspacePanel,
+  DetailFormFooter,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailModuleTile,
+  CompactMetricStrip,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import {
   Building2,
   Phone,
@@ -46,11 +40,12 @@ import {
   Sparkles,
   Pencil,
   Trash2,
-  Save,
   Volume2,
   Cpu,
   CheckCircle2,
   Airplay,
+  ShieldCheck,
+  Hash,
 } from "lucide-react";
 import type { IOrganization } from "@/shared/types/organization";
 import { useAccess } from "@/core/access/useAccess";
@@ -60,13 +55,8 @@ export function OrganizationsPage() {
   const { can } = useAccess();
   const canManage = can(PERMISSIONS.ORGANIZATIONS_MANAGE);
 
-  const {
-    organizations,
-    isLoading,
-    isError,
-    refetch,
-    useUpdate,
-  } = useOrganizations();
+  const { organizations, isLoading, isError, refetch, useUpdate } =
+    useOrganizations();
 
   const { mutateAsync: updateOrganization, isPending: isUpdating } = useUpdate();
 
@@ -74,14 +64,11 @@ export function OrganizationsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Dialog states
-  const [isOnboardOpen, setIsOnboardOpen] = useState(false);
-  const [editingOrg, setEditingOrg] = useState<IOrganization | null>(null);
+  // Destructive & Status confirmation states
   const [deletingOrg, setDeletingOrg] = useState<IOrganization | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Status Toggle confirmation state
-  const [statusConfirmOrg, setStatusConfirmOrg] = useState<IOrganization | null>(null);
+  const [statusConfirmOrg, setStatusConfirmOrg] =
+    useState<IOrganization | null>(null);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
 
   // Edit Form states
@@ -104,6 +91,46 @@ export function OrganizationsPage() {
         (org.phone && org.phone.toLowerCase().includes(search))
     );
   }, [organizations, searchTerm]);
+
+  const getId = useCallback((org: IOrganization) => org.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredOrgs,
+    getId,
+  });
+
+  const editingOrg = workspace.mode === "edit" ? workspace.selectedItem : null;
+  const selectedOrg = workspace.selectedItem;
+  const activeCount = useMemo(
+    () => organizations.filter((o) => o.active).length,
+    [organizations]
+  );
+
+  const editSyncKey = `${workspace.mode}:${selectedOrg?.id ?? ""}`;
+  const [prevEditSyncKey, setPrevEditSyncKey] = useState(editSyncKey);
+  if (editSyncKey !== prevEditSyncKey) {
+    setPrevEditSyncKey(editSyncKey);
+    if (workspace.mode === "edit" && selectedOrg) {
+      setEditName(selectedOrg.name || "");
+      setEditEmail(selectedOrg.email || "");
+      setEditPhone(selectedOrg.phone || "");
+      setEditActive(Boolean(selectedOrg.active));
+      setEditNameError("");
+      setEditEmailError("");
+      setEditPhoneError("");
+    }
+  }
+
+  // Track edit form dirty state
+  useEffect(() => {
+    if (workspace.mode !== "edit" || !selectedOrg) return;
+    const dirty =
+      editName !== (selectedOrg.name || "") ||
+      editEmail !== (selectedOrg.email || "") ||
+      editPhone !== (selectedOrg.phone || "") ||
+      editActive !== Boolean(selectedOrg.active);
+    workspace.setIsDirty(dirty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.mode, selectedOrg, editName, editEmail, editPhone, editActive]);
 
   // Handle Refresh
   const handleRefresh = async () => {
@@ -170,16 +197,9 @@ export function OrganizationsPage() {
     }
   };
 
-  // Open Edit Dialog
+  // Open Edit Mode
   const handleOpenEdit = (org: IOrganization) => {
-    setEditingOrg(org);
-    setEditNameError("");
-    setEditEmailError("");
-    setEditPhoneError("");
-    setEditName(org.name || "");
-    setEditEmail(org.email || "");
-    setEditPhone(org.phone || "");
-    setEditActive(Boolean(org.active));
+    workspace.startEdit(org.id);
   };
 
   // Submit Update
@@ -272,7 +292,7 @@ export function OrganizationsPage() {
       });
 
       notify.success("Organization updated successfully", `Saved changes for "${trimmedName}"`);
-      setEditingOrg(null);
+      workspace.completeSave(editingOrg.id);
       refetch();
     } catch (err: any) {
       notify.error(err.message || "Failed to update organization");
@@ -332,301 +352,201 @@ export function OrganizationsPage() {
     }
   };
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Organizations"
-        count={organizations.length}
-        description="Manage transit agencies, state transport corporations, and customer fleets."
-        actions={
-          <>
-            {canManage && (
-              <Button size="sm" onClick={() => setIsOnboardOpen(true)}>
-                <Sparkles data-icon="inline-start" />
-                Create Organization
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
-            </Button>
-          </>
-        }
-      />
+  const renderOrgAvatar = (org: IOrganization, size: "sm" | "md" = "sm") => {
+    const isNavitronix = org.name.toLowerCase() === "navitronix";
+    const isRegular = org.customer_type === "regular";
+    const initials = org.name.slice(0, 2).toUpperCase();
 
-      {/* Search Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          containerClassName="max-w-md"
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search by name, email, or phone..."
-        />
-      </div>
-
-      {/* Loading Skeletons */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-3">
-                <Skeleton className="size-9 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-              </CardContent>
-              <CardFooter className="justify-end gap-2">
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-7 w-16" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState
-          message="Failed to load organizations. Please check your connection."
-          onRetry={handleRefresh}
-          retryLabel="Try Again"
-        />
-      ) : filteredOrgs.length === 0 ? (
-        <EmptyState
-          icon={<Building2 className="size-5 text-muted-foreground" />}
-          title="No organizations found"
-          description={
-            searchTerm
-              ? `No organizations match "${searchTerm}".`
-              : "No organizations have been registered yet. Click 'Create Organization' to create one."
-          }
-          action={
-            searchTerm ? (
-              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
-                Clear Search
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredOrgs.map((org) => {
-            const isNavitronix = org.name.toLowerCase() === "navitronix";
-            const initials = org.name.slice(0, 2).toUpperCase();
-            const isRegular = org.customer_type === "regular";
-
-            return (
-              <Card
-                key={org.id}
-                variant="interactive"
-                className="flex flex-col justify-between"
-              >
-                <div className="flex flex-col gap-3">
-                  <CardHeader className="pb-0">
-                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
-                          {org.logo && (
-                            <AvatarImage
-                              src={org.logo}
-                              alt={org.name}
-                              className="rounded-xl bg-background object-contain p-0.5"
-                            />
-                          )}
-                          <AvatarFallback
-                            className={cn(
-                              "rounded-xl border text-xs font-semibold",
-                              isNavitronix
-                                ? "border-warning/30 bg-warning-subtle text-warning"
-                                : isRegular
-                                  ? "border-border bg-secondary text-secondary-foreground"
-                                  : "border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground"
-                            )}
-                          >
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <CardTitle
-                            className="line-clamp-2 text-sm leading-snug break-words [overflow-wrap:anywhere]"
-                            title={org.name}
-                          >
-                            {org.name}
-                          </CardTitle>
-                        </div>
-                      </div>
-
-                      <div
-                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
-                        title={
-                          canManage
-                            ? `Click to ${org.active ? "suspend" : "activate"} ${org.name}`
-                            : `${org.name} status`
-                        }
-                      >
-                        <span
-                          className={cn(
-                            "text-xs font-medium select-none",
-                            org.active ? "text-success" : "text-muted-foreground"
-                          )}
-                        >
-                          {org.active ? "Active" : "Suspended"}
-                        </span>
-                        <Switch
-                          size="sm"
-                          checked={Boolean(org.active)}
-                          disabled={!canManage}
-                          onCheckedChange={() => canManage && setStatusConfirmOrg(org)}
-                          aria-label={`Toggle status for ${org.name}`}
-                          className="data-checked:bg-success"
-                        />
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3">
-                    <div className="space-y-1.5 text-xs text-muted-foreground">
-                      {org.email && (
-                        <div className="flex items-center gap-2 truncate" title={org.email}>
-                          <Mail className="size-3.5 shrink-0" />
-                          <span className="truncate">{org.email}</span>
-                        </div>
-                      )}
-                      {org.phone && (
-                        <div className="flex items-center gap-2 truncate" title={org.phone}>
-                          <Phone className="size-3.5 shrink-0" />
-                          <span className="truncate tabular-nums">{org.phone}</span>
-                        </div>
-                      )}
-                      <div className="flex items-center gap-2">
-                        <Calendar className="size-3.5 shrink-0" />
-                        <span>Created {formatDate(org.created_at)}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2.5">
-                      {org.PIS && (
-                        <Badge variant="brand">
-                          <Airplay data-icon="inline-start" />
-                          {org.v2_routes && org.v1_routes && "PIS - V1 & V2"}
-                          {org.v2_routes && !org.v1_routes && "PIS - V2"}
-                          {!org.v2_routes && org.v1_routes && "PIS - V1"}
-                        </Badge>
-                      )}
-                      {org.PAS && (
-                        <Badge variant="info">
-                          <Volume2 data-icon="inline-start" />
-                          PAS
-                        </Badge>
-                      )}
-                      {org.ITMS && (
-                        <Badge variant="outline">
-                          <Cpu data-icon="inline-start" />
-                          ITMS
-                        </Badge>
-                      )}
-                      {!org.PIS && !org.PAS && !org.ITMS && !org.v1_routes && !org.v2_routes && (
-                        <span className="text-xs text-muted-foreground italic">
-                          None configured
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </div>
-
-                {canManage && (
-                  <CardFooter className="justify-end gap-2">
-                    <Button
-                      variant="neutral"
-                      size="sm"
-                      onClick={() => handleOpenEdit(org)}
-                    >
-                      <Pencil data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeletingOrg(org)}
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      Delete
-                    </Button>
-                  </CardFooter>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* STU Onboarding Wizard Modal */}
-      <STUOnboardingWizardDialog
-        open={isOnboardOpen}
-        onOpenChange={setIsOnboardOpen}
-        onSuccess={() => refetch()}
-      />
-
-      {/* Edit Organization Dialog */}
-      <Dialog
-        open={!!editingOrg}
-        onOpenChange={(open, details) => {
-          if (
-            !open &&
-            (details?.reason === "outside-press" ||
-              (details as { reason?: string })?.reason === "outsidePress")
-          ) {
-            return;
-          }
-          if (!open) setEditingOrg(null);
-        }}
-        disablePointerDismissal={true}
+    return (
+      <Avatar
+        className={cn(
+          size === "md"
+            ? "size-10 rounded-xl after:rounded-xl"
+            : "size-8 rounded-lg after:rounded-lg",
+          "shrink-0"
+        )}
       >
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Pencil className="size-4" />
-              </div>
-              <div>
-                <DialogTitle>Edit Organization</DialogTitle>
-                <DialogDescription>
-                  Update corporate parameters and contact details.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+        {org.logo && (
+          <AvatarImage
+            src={org.logo}
+            alt={org.name}
+            className="rounded-lg bg-background object-contain p-0.5"
+          />
+        )}
+        <AvatarFallback
+          className={cn(
+            size === "md" ? "rounded-xl text-sm" : "rounded-lg text-xs",
+            "border font-semibold",
+            isNavitronix
+              ? "border-warning/30 bg-warning-subtle text-warning"
+              : isRegular
+                ? "border-border bg-secondary text-secondary-foreground"
+                : "border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground"
+          )}
+        >
+          {initials}
+        </AvatarFallback>
+      </Avatar>
+    );
+  };
 
-          {editingOrg && (
-            <form onSubmit={handleSaveEdit} className="space-y-5">
-              <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Field data-invalid={!!editNameError || undefined}>
-                  <FieldLabel htmlFor="edit-org-name">Organization Name *</FieldLabel>
-                  <Input
-                    id="edit-org-name"
-                    value={editName}
-                    onChange={(e) => {
-                      setEditName(e.target.value);
-                      if (editNameError) setEditNameError("");
-                    }}
-                    onBlur={handleBlurName}
-                    placeholder="e.g. KSRTC"
-                    aria-invalid={!!editNameError}
-                    autoFocus
-                  />
-                  {editNameError && <FieldError>{editNameError}</FieldError>}
-                </Field>
+  const masterPanel = (
+    <MasterListPanel
+      title="Organizations"
+      icon={<Building2 />}
+      count={filteredOrgs.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search by name, email, or phone..."
+      summary={
+        <CompactMetricStrip
+          items={[
+            { label: "Total", value: organizations.length, tone: "brand" },
+            { label: "Active", value: activeCount, tone: "success" },
+            {
+              label: "Suspended",
+              value: organizations.length - activeCount,
+              tone: "warning",
+            },
+          ]}
+        />
+      }
+      headerActions={
+        <>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh organizations"
+            title="Refresh"
+          >
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (
+            <Button size="sm" onClick={workspace.startCreate}>
+              <Sparkles data-icon="inline-start" />
+              Create
+            </Button>
+          )}
+        </>
+      }
+      isLoading={isLoading}
+      isError={isError}
+      errorDescription="Failed to load organizations. Please check your connection."
+      onRetry={handleRefresh}
+      isEmpty={filteredOrgs.length === 0}
+      emptyIcon={<Building2 className="size-5 text-muted-foreground" />}
+      emptyTitle="No organizations found"
+      emptyDescription={
+        searchTerm
+          ? `No organizations match "${searchTerm}".`
+          : "No organizations have been registered yet."
+      }
+      emptyAction={
+        searchTerm ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
+            Clear Search
+          </Button>
+        ) : canManage ? (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Sparkles data-icon="inline-start" />
+            Create Organization
+          </Button>
+        ) : undefined
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredOrgs.map((org) => (
+        <MasterListItem
+          key={org.id}
+          selected={workspace.mode !== "create" && workspace.selectedId === org.id}
+          onSelect={() => workspace.selectItem(org.id)}
+          inactive={!org.active}
+          leading={renderOrgAvatar(org, "sm")}
+          title={org.name}
+          subtitle={org.email || org.phone || "No contact info"}
+          trailing={
+            <Badge variant={org.active ? "success" : "secondary"} className="text-[10px]">
+              {org.active ? "Active" : "Suspended"}
+            </Badge>
+          }
+          meta={
+            <>
+              {org.PIS && (
+                <Badge variant="brand" className="text-[10px]">
+                  PIS
+                </Badge>
+              )}
+              {org.PAS && (
+                <Badge variant="info" className="text-[10px]">
+                  PAS
+                </Badge>
+              )}
+              {org.ITMS && (
+                <Badge variant="outline" className="text-[10px]">
+                  ITMS
+                </Badge>
+              )}
+            </>
+          }
+        />
+      ))}
+    </MasterListPanel>
+  );
 
+  const detailPanel =
+    workspace.mode === "create" ? (
+      <STUOnboardingPanel
+        onCancel={workspace.cancelForm}
+        onSuccess={() => {
+          workspace.completeSave();
+          refetch();
+        }}
+        onDirtyChange={workspace.setIsDirty}
+      />
+    ) : workspace.mode === "edit" && selectedOrg ? (
+      <DetailWorkspacePanel
+        mode="edit"
+        icon={renderOrgAvatar(selectedOrg, "md")}
+        title={`Edit ${selectedOrg.name}`}
+        subtitle="Update corporate profile, contact details, and operational status."
+        footer={
+          <DetailFormFooter
+            formId="edit-organization-form"
+            onCancel={workspace.cancelForm}
+            submitLabel="Save Changes"
+            submittingLabel={isValidatingDuplicates ? "Validating..." : "Saving..."}
+            isSubmitting={isUpdating || isValidatingDuplicates}
+            isDirty={workspace.isDirty}
+          />
+        }
+      >
+        <form id="edit-organization-form" onSubmit={handleSaveEdit} className="flex flex-col gap-5">
+          <DetailSection
+            title="Organization Profile"
+            description="Corporate name and verified contact details."
+            icon={<Building2 />}
+          >
+            <FieldGroup>
+              <Field data-invalid={!!editNameError || undefined}>
+                <FieldLabel htmlFor="edit-org-name">Organization Name *</FieldLabel>
+                <Input
+                  id="edit-org-name"
+                  value={editName}
+                  onChange={(e) => {
+                    setEditName(e.target.value);
+                    if (editNameError) setEditNameError("");
+                  }}
+                  onBlur={handleBlurName}
+                  placeholder="e.g. KSRTC"
+                  aria-invalid={!!editNameError}
+                  autoFocus
+                />
+                {editNameError && <FieldError>{editNameError}</FieldError>}
+              </Field>
+
+              <div className="grid grid-cols-2 gap-4">
                 <Field data-invalid={!!editEmailError || undefined}>
                   <FieldLabel htmlFor="edit-org-email">Corporate Email *</FieldLabel>
                   <Input
@@ -663,35 +583,246 @@ export function OrganizationsPage() {
                   />
                   {editPhoneError && <FieldError>{editPhoneError}</FieldError>}
                 </Field>
-              </FieldGroup>
+              </div>
+            </FieldGroup>
+          </DetailSection>
 
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="neutral"
-                  onClick={() => setEditingOrg(null)}
-                  disabled={isUpdating || isValidatingDuplicates}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isUpdating || isValidatingDuplicates}>
-                  {isUpdating || isValidatingDuplicates ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      {isValidatingDuplicates ? "Validating..." : "Saving..."}
-                    </>
-                  ) : (
-                    <>
-                      <Save data-icon="inline-start" />
-                      Save Changes
-                    </>
+          <DetailSection
+            title="Operational Status"
+            description="Control access for users belonging to this organization."
+            icon={<ShieldCheck />}
+            tone="success"
+          >
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 p-3.5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold text-foreground">
+                  Organization Active
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Suspending restricts depot access, telemetry, and vehicle configurations.
+                </span>
+              </div>
+              <Switch
+                checked={editActive}
+                onCheckedChange={setEditActive}
+                aria-label="Toggle organization active status"
+              />
+            </div>
+          </DetailSection>
+        </form>
+      </DetailWorkspacePanel>
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!selectedOrg}
+        emptyIcon={<Building2 className="size-5 text-muted-foreground" />}
+        emptyTitle="Select an organization"
+        emptyDescription="Choose an organization from the list on the left to inspect its profile, contact details, and licensed modules."
+        emptyAction={
+          canManage ? (
+            <Button size="sm" onClick={workspace.startCreate}>
+              <Sparkles data-icon="inline-start" />
+              Create Organization
+            </Button>
+          ) : undefined
+        }
+        icon={selectedOrg ? renderOrgAvatar(selectedOrg, "md") : undefined}
+        title={selectedOrg?.name}
+        subtitle={selectedOrg ? `Created ${formatDate(selectedOrg.created_at)}` : undefined}
+        badges={
+          selectedOrg && (
+            <Badge variant={selectedOrg.active ? "success" : "secondary"}>
+              {selectedOrg.active ? "Active" : "Suspended"}
+            </Badge>
+          )
+        }
+        actions={
+          selectedOrg &&
+          canManage && (
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-1">
+                <span
+                  className={cn(
+                    "text-xs font-medium select-none",
+                    selectedOrg.active ? "text-success" : "text-muted-foreground"
                   )}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+                >
+                  {selectedOrg.active ? "Active" : "Suspended"}
+                </span>
+                <Switch
+                  size="sm"
+                  tone="success"
+                  checked={Boolean(selectedOrg.active)}
+                  onCheckedChange={() => setStatusConfirmOrg(selectedOrg)}
+                  aria-label={`Toggle status for ${selectedOrg.name}`}
+                />
+              </div>
+              <Button
+                variant="neutral"
+                size="sm"
+                onClick={() => handleOpenEdit(selectedOrg)}
+              >
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeletingOrg(selectedOrg)}
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete
+              </Button>
+            </>
+          )
+        }
+      >
+        {selectedOrg && (
+          <>
+            <DetailMetricGrid
+              items={[
+                {
+                  label: "Operational Status",
+                  value: selectedOrg.active ? "Active" : "Suspended",
+                  caption: selectedOrg.active
+                    ? "Operational access enabled"
+                    : "Access temporarily restricted",
+                  icon: <ShieldCheck />,
+                  tone: selectedOrg.active ? "success" : "warning",
+                },
+                {
+                  label: "Customer Tier",
+                  value: (selectedOrg.customer_type || "STU").toUpperCase(),
+                  caption: "Tenant classification",
+                  icon: <Building2 />,
+                  tone: "brand",
+                },
+                {
+                  label: "Licensed Modules",
+                  value: `${[selectedOrg.PIS, selectedOrg.PAS, selectedOrg.ITMS].filter(Boolean).length} / 3`,
+                  caption: "Active platform suites",
+                  icon: <Cpu />,
+                  tone: "info",
+                },
+                {
+                  label: "Member Since",
+                  value: formatDate(selectedOrg.created_at),
+                  caption: "Registration date",
+                  icon: <Calendar />,
+                  tone: "neutral",
+                },
+              ]}
+            />
+
+            <DetailSection
+              title="Contact & Identity"
+              description="Registered corporate identity and communication details."
+              icon={<Building2 />}
+              tone="brand"
+            >
+              <DetailFieldGrid columns={2}>
+                <DetailFieldRow
+                  label="Organization Name"
+                  value={selectedOrg.name}
+                  icon={<Building2 />}
+                  tone="brand"
+                />
+                <DetailFieldRow
+                  label="Customer Tier"
+                  icon={<ShieldCheck />}
+                  value={
+                    <Badge variant="brand" className="uppercase">
+                      {selectedOrg.customer_type || "STU"}
+                    </Badge>
+                  }
+                />
+                <DetailFieldRow
+                  label="Corporate Email"
+                  value={selectedOrg.email || "Not provided"}
+                  icon={<Mail />}
+                  tone="info"
+                />
+                <DetailFieldRow
+                  label="Mobile Number"
+                  value={selectedOrg.phone || "Not provided"}
+                  icon={<Phone />}
+                  tone="info"
+                  mono
+                />
+                <DetailFieldRow
+                  label="Created On"
+                  value={formatDate(selectedOrg.created_at)}
+                  icon={<Calendar />}
+                />
+                <DetailFieldRow
+                  label="Record ID"
+                  value={selectedOrg.id}
+                  icon={<Hash />}
+                  mono
+                />
+              </DetailFieldGrid>
+            </DetailSection>
+
+            <DetailSection
+              title="Licensed Platform Modules"
+              description="Enabled transit modules and route builder engines."
+              icon={<ShieldCheck />}
+              tone="info"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <DetailModuleTile
+                  title="PIS"
+                  subtitle="Passenger Information"
+                  description="LED signboard bitmap generation and route builder engines."
+                  icon={<Airplay />}
+                  enabled={Boolean(selectedOrg.PIS)}
+                  tone="brand"
+                  badge={
+                    selectedOrg.PIS ? (
+                      <Badge variant="brand" className="shrink-0 text-[10px]">
+                        {selectedOrg.v2_routes && selectedOrg.v1_routes
+                          ? "V1 & V2"
+                          : selectedOrg.v2_routes
+                            ? "V2 Engine"
+                            : selectedOrg.v1_routes
+                              ? "V1 Engine"
+                              : "Enabled"}
+                      </Badge>
+                    ) : undefined
+                  }
+                />
+                <DetailModuleTile
+                  title="PAS"
+                  subtitle="Public Address System"
+                  description="Stop GPS triggers, Edge-TTS synthesis, and audio announcements."
+                  icon={<Volume2 />}
+                  enabled={Boolean(selectedOrg.PAS)}
+                  tone="info"
+                />
+                <DetailModuleTile
+                  title="ITMS"
+                  subtitle="Intelligent Transit"
+                  description="Real-time CAN bus telemetry, live GPS fleet tracking, and video."
+                  icon={<Cpu />}
+                  enabled={Boolean(selectedOrg.ITMS)}
+                  tone="success"
+                />
+              </div>
+            </DetailSection>
+          </>
+        )}
+      </DetailWorkspacePanel>
+    );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       <ConfirmAlertDialog
         open={!!statusConfirmOrg}
@@ -739,7 +870,7 @@ export function OrganizationsPage() {
         loading={isDeleting}
         onConfirm={handleDeleteConfirm}
       />
-    </PageContainer>
+    </>
   );
 }
 

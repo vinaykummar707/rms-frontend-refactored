@@ -442,7 +442,7 @@ export function PremadeAudioStudioDialog({
           <Field data-invalid={Boolean(referenceTextError) || undefined}>
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="ref-text" className="flex items-center gap-1.5">
-                <FileText className="size-3.5 text-primary" />
+                <FileText className="size-3.5 text-brand-text" />
                 <span>Reference Title / Name *</span>
               </FieldLabel>
               <span className="text-xs text-muted-foreground">

@@ -206,7 +206,7 @@ export function FontConfigDialog({
             <div className="rounded-xl border border-border/80 bg-surface-tinted/40 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Languages className="size-3.5 text-primary" />
+                  <Languages className="size-3.5 text-brand-text" />
                   Language Identity
                 </div>
                 <Badge variant="brand" className="font-mono text-[11px] tabular-nums">
@@ -245,7 +245,7 @@ export function FontConfigDialog({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Layers className="size-3.5 text-primary" />
+                  <Layers className="size-3.5 text-brand-text" />
                   LED Display Zone Mappings
                 </div>
                 <Button

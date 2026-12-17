@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "cn";
 import { useAuthStore } from "@/core/auth/authStore";
@@ -18,15 +18,19 @@ import { useFontFileByLanguage } from "@/shared/utils/getFontFileByLanguage";
 import type { IRoute } from "@/shared/types/route";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState } from "@/components/common/StateFeedback";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
-import { RouteTable } from "@/pages/routes/components/RouteTable";
+import {
+  MasterDetailLayout,
+  MasterListItem,
+  MasterListPagination,
+  MasterListPanel,
+  useMasterDetailState,
+} from "@/components/master-detail";
+import { RouteDetailWorkspace } from "@/pages/routes/components/RouteDetailWorkspace";
 import { RouteExportButton } from "@/pages/routes/components/RouteExportButton";
 import { MixedVersionExportDialog } from "@/pages/routes/components/MixedVersionExportDialog";
-import { RoutePreviewMapDialog } from "@/pages/routes/components/RoutePreviewMapDialog";
 import {
   WifiTransferStatusBadge,
   WifiTransferDialog,
@@ -37,7 +41,6 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-  Search,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -47,6 +50,8 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+
+const LIST_PAGE_SIZE = 20;
 
 export function RegularRoutesPage() {
   const navigate = useNavigate();
@@ -78,19 +83,12 @@ export function RegularRoutesPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pasManualStop, setPasManualStop] = useState<"0" | "1" | "2">("1");
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // Dialogs
-  const [previewRoute, setPreviewRoute] = useState<IRoute | null>(null);
+  // Dialogs (Destructive / Export Conflict only)
   const [deletingRoute, setDeletingRoute] = useState<IRoute | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isMixedVersionDialogOpen, setIsMixedVersionDialogOpen] = useState(false);
-
-  const previewOwnerId = isRegular ? user?.id || null : previewRoute?.created_by || null;
-  const { stops: previewCatalogStops } = useStops(null, null, {
-    isRegular: true,
-    createdBy: previewOwnerId,
-    skip: !canUsePAS || !previewRoute || !previewOwnerId,
-  });
 
   // Auto-open route creation if URL has ?create=true
   useEffect(() => {
@@ -432,239 +430,290 @@ export function RegularRoutesPage() {
     [rawRoutes]
   );
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title={isRegular ? "My Routes" : "Regular Customer Routes"}
-        icon={<Navigation />}
-        count={filteredRoutes.length}
-        description={
-          isRegular
-            ? "Create and manage your standalone custom transit routes."
-            : "View and manage standalone transit routes created by regular customers across the platform."
-        }
-        actions={
-          <>
-            {canWifiTransfer && <WifiTransferStatusBadge />}
+  const getId = useCallback((r: IRoute) => r.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredRoutes,
+    getId,
+    initialSelectedId: highlightRouteId,
+  });
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
-            </Button>
+  useEffect(() => {
+    if (highlightRouteId && rawRoutes.some((r) => r.id === highlightRouteId)) {
+      workspace.setSelectedId(highlightRouteId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightRouteId, rawRoutes.length]);
 
-            {canManage && canV1 && (
-              <Button
-                variant={canV2 ? "secondary" : "primary"}
-                size="sm"
-                onClick={handleAddV1Route}
-              >
-                <Plus data-icon="inline-start" />
-                {canV1 && !canV2 ? "Add Route" : "V1 Add Route"}
-              </Button>
-            )}
+  const selectedRoute = workspace.selectedItem;
+  const previewOwnerId = isRegular
+    ? user?.id || null
+    : selectedRoute?.created_by || null;
+  const { stops: previewCatalogStops } = useStops(null, null, {
+    isRegular: true,
+    createdBy: previewOwnerId,
+    skip: !canUsePAS || !selectedRoute || !previewOwnerId,
+  });
 
-            {canManage && canV2 && (
-              <Button size="sm" onClick={handleAddV2Route}>
-                <Plus data-icon="inline-start" />
-                {canV2 && !canV1 ? "Add Route" : "V2 Add Route"}
-              </Button>
-            )}
+  const totalPages = Math.max(1, Math.ceil(filteredRoutes.length / LIST_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
 
-            {selectedRouteIds.length > 0 && (
-              <>
-                <RouteExportButton
-                  selectedCount={selectedRouteIds.length}
-                  isExporting={isExporting}
-                  canUsePAS={canUsePAS}
-                  pasManualStop={pasManualStop}
-                  onPasManualStopChange={setPasManualStop}
-                  onExport={handleExportSelectedRoutes}
-                />
+  const paginatedRoutes = useMemo(() => {
+    const start = (safePage - 1) * LIST_PAGE_SIZE;
+    return filteredRoutes.slice(start, start + LIST_PAGE_SIZE);
+  }, [filteredRoutes, safePage]);
 
-                {canManage && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setIsBulkDeleteOpen(true)}
-                  >
-                    <Trash2 data-icon="inline-start" />
-                    <span className="tabular-nums">
-                      Delete ({selectedRouteIds.length})
-                    </span>
-                  </Button>
-                )}
-              </>
-            )}
-          </>
-        }
-      />
+  const allSelected =
+    filteredRoutes.length > 0 &&
+    filteredRoutes.every((r) => selectedRouteIdsSet.has(r.id));
 
-      {/* Search Controls */}
-      <div className="flex flex-col items-stretch gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center">
-        <SearchInput
-          containerClassName="min-w-[240px] flex-1"
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search route number, terminal, stop..."
-        />
-
-        {!isRegular && (
-          <InputGroup className="w-full sm:w-[230px]">
-            <InputGroupAddon align="inline-start">
-              <UserIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={createdBySearch}
-              onChange={(e) => setCreatedBySearch(e.target.value)}
-              placeholder="Search creator email..."
-            />
-            {createdBySearch && (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  variant="neutral"
-                  onClick={() => setCreatedBySearch("")}
-                  aria-label="Clear creator search"
-                >
-                  <X className="size-3.5" />
-                </InputGroupButton>
+  const masterPanel = (
+    <MasterListPanel
+      title={isRegular ? "My Routes" : "Regular Routes"}
+      icon={<Navigation />}
+      count={filteredRoutes.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search route number, source, destination..."
+      filters={
+        <div className="flex flex-col gap-2">
+          {!isRegular && (
+            <InputGroup className="w-full">
+              <InputGroupAddon align="inline-start">
+                <UserIcon className="size-4 text-muted-foreground" aria-hidden="true" />
               </InputGroupAddon>
-            )}
-          </InputGroup>
-        )}
-      </div>
+              <InputGroupInput
+                value={createdBySearch}
+                onChange={(e) => setCreatedBySearch(e.target.value)}
+                placeholder="Filter by creator email..."
+              />
+              {createdBySearch && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    variant="neutral"
+                    onClick={() => setCreatedBySearch("")}
+                    aria-label="Clear creator search"
+                  >
+                    <X className="size-3.5" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+          )}
 
-      {/* Meta Bar: Record Count & Version Pills */}
-      <div className="flex flex-col justify-between gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3 tabular-nums">
-          <span>
-            Showing <strong className="text-foreground">{filteredRoutes.length}</strong> of{" "}
-            <strong className="text-foreground">{rawRoutes.length}</strong> records
-          </span>
-
-          {selectedRouteIds.length > 0 && (
-            <Badge variant="secondary" className="tabular-nums">
-              {selectedRouteIds.length} selected
-            </Badge>
+          {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[versionFilter]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (next === "all" || next === "v1" || next === "v2") {
+                  setVersionFilter(next);
+                }
+              }}
+              className="w-full"
+              aria-label="Filter routes by version"
+            >
+              <ToggleGroupItem value="all" className="flex-1 tabular-nums text-xs">
+                All ({rawRoutes.length})
+              </ToggleGroupItem>
+              <ToggleGroupItem value="v1" className="flex-1 tabular-nums text-xs">
+                V1 ({v1Count})
+              </ToggleGroupItem>
+              <ToggleGroupItem value="v2" className="flex-1 tabular-nums text-xs">
+                V2 ({v2Count})
+              </ToggleGroupItem>
+            </ToggleGroup>
           )}
         </div>
+      }
+      bulkActions={
+        filteredRoutes.length > 0 || canWifiTransfer ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground select-none">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={(checked) =>
+                  handleSelectAllChange(Boolean(checked))
+                }
+                aria-label="Select all regular routes"
+              />
+              <span>
+                {selectedRouteIds.length > 0
+                  ? `${selectedRouteIds.length} selected`
+                  : "Select all"}
+              </span>
+            </label>
 
-        {(routeAccess.isDualUser || isSuper) && rawRoutes.length > 0 && (
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            value={[versionFilter]}
-            onValueChange={(vals) => {
-              const next = vals[0];
-              if (next === "all" || next === "v1" || next === "v2") {
-                setVersionFilter(next);
-              }
-            }}
-            aria-label="Filter routes by version"
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canWifiTransfer && <WifiTransferStatusBadge />}
+              {selectedRouteIds.length > 0 && (
+                <>
+                  <RouteExportButton
+                    selectedCount={selectedRouteIds.length}
+                    isExporting={isExporting}
+                    canUsePAS={canUsePAS}
+                    pasManualStop={pasManualStop}
+                    onPasManualStopChange={setPasManualStop}
+                    onExport={handleExportSelectedRoutes}
+                  />
+                  {canManage && (
+                    <Button
+                      variant="destructive"
+                      size="xs"
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                    >
+                      <Trash2 data-icon="inline-start" />
+                      Delete ({selectedRouteIds.length})
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ) : undefined
+      }
+      headerActions={
+        <>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh regular routes"
+            title="Refresh"
           >
-            <ToggleGroupItem value="all" className="tabular-nums">
-              All ({rawRoutes.length})
-            </ToggleGroupItem>
-            <ToggleGroupItem value="v1" className="tabular-nums">
-              V1 ({v1Count})
-            </ToggleGroupItem>
-            <ToggleGroupItem value="v2" className="tabular-nums">
-              V2 ({v2Count})
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-      </div>
-
-      {/* Content Area */}
-      {rawRoutes.length === 0 && !isRoutesLoading ? (
-        <EmptyState
-          icon={<Navigation className="size-5 text-muted-foreground" />}
-          title="No Routes Found"
-          description={
-            isRegular
-              ? "You haven't created any standalone routes yet. Get started by creating your first route."
-              : "No regular customer routes have been created on the system yet."
-          }
-          action={
-            canManage ? (
-              <div className="flex items-center gap-2">
-                {canV1 && (
-                  <Button
-                    size="sm"
-                    variant={canV2 ? "neutral" : "primary"}
-                    onClick={handleAddV1Route}
-                  >
-                    <Plus data-icon="inline-start" />
-                    {canV1 && !canV2 ? "Create Route" : "Create V1 Route"}
-                  </Button>
-                )}
-                {canV2 && (
-                  <Button size="sm" onClick={handleAddV2Route}>
-                    <Plus data-icon="inline-start" />
-                    {canV2 && !canV1 ? "Create Route" : "Create V2 Route"}
-                  </Button>
-                )}
-              </div>
-            ) : undefined
-          }
-        />
-      ) : filteredRoutes.length === 0 && !isRoutesLoading ? (
-        <EmptyState
-          icon={<Search className="size-5 text-muted-foreground" />}
-          title="No Matching Routes"
-          description={`No routes matched "${[searchTerm, createdBySearch]
-            .filter(Boolean)
-            .join(" / ")}". Try searching for a different keyword or reset the filter.`}
-          action={
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && canV1 && (
             <Button
-              variant="neutral"
+              variant={canV2 ? "secondary" : "primary"}
               size="sm"
-              onClick={() => {
-                setSearchTerm("");
-                setCreatedBySearch("");
-              }}
+              onClick={handleAddV1Route}
             >
-              Clear Search
+              <Plus data-icon="inline-start" />
+              {canV2 ? "V1" : "Add"}
             </Button>
-          }
+          )}
+          {canManage && canV2 && (
+            <Button size="sm" onClick={handleAddV2Route}>
+              <Plus data-icon="inline-start" />
+              {canV1 ? "V2" : "Add"}
+            </Button>
+          )}
+        </>
+      }
+      isLoading={isRoutesLoading}
+      isEmpty={filteredRoutes.length === 0}
+      emptyIcon={<Navigation className="size-5 text-muted-foreground" />}
+      emptyTitle={rawRoutes.length === 0 ? "No Routes Found" : "No Matching Routes"}
+      emptyDescription={
+        rawRoutes.length === 0
+          ? isRegular
+            ? "You haven't created any standalone routes yet."
+            : "No regular customer routes have been created on the system yet."
+          : `No routes matched "${[searchTerm, createdBySearch]
+              .filter(Boolean)
+              .join(" / ")}".`
+      }
+      emptyAction={
+        searchTerm || createdBySearch ? (
+          <Button
+            variant="neutral"
+            size="sm"
+            onClick={() => {
+              setSearchTerm("");
+              setCreatedBySearch("");
+            }}
+          >
+            Clear Search
+          </Button>
+        ) : canManage && canV2 ? (
+          <Button size="sm" onClick={handleAddV2Route}>
+            <Plus data-icon="inline-start" />
+            Create Route
+          </Button>
+        ) : undefined
+      }
+      footer={
+        <MasterListPagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filteredRoutes.length}
+          pageSize={LIST_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="routes"
         />
-      ) : (
-        <RouteTable
-          routes={filteredRoutes}
-          selectedRouteIds={selectedRouteIds}
-          onSelectedChange={handleSelectedChange}
-          onSelectAllChange={handleSelectAllChange}
-          highlightedRouteId={highlightRouteId}
-          onPreviewMap={canUsePAS ? setPreviewRoute : undefined}
-          onEdit={handleEditRoute}
-          onDuplicate={handleDuplicateRoute}
-          onReturn={handleReturnRoute}
-          onDelete={handlePromptDeleteRoute}
-          canManage={canManage}
-          isLoading={isRoutesLoading}
-        />
-      )}
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {paginatedRoutes.map((route) => {
+        const isV1 = route.version === "1.0";
+        const label = route.is_split_route
+          ? `${route.route_number_1 || ""}${route.separation || "-"}${route.route_number_2 || ""}`
+          : route.route_number || "Untitled";
 
-      {canUsePAS && (
-        <RoutePreviewMapDialog
-          route={previewRoute}
-          open={Boolean(previewRoute)}
-          onOpenChange={(next) => {
-            if (!next) setPreviewRoute(null);
-          }}
-          allRoutes={rawRoutes}
-          catalogStops={previewCatalogStops}
-          onEditRoute={canManage ? handleEditRoute : undefined}
-        />
-      )}
+        return (
+          <MasterListItem
+            key={route.id}
+            id={`route-row-${route.id}`}
+            selected={workspace.selectedId === route.id}
+            onSelect={() => workspace.selectItem(route.id)}
+            checked={selectedRouteIdsSet.has(route.id)}
+            onCheckedChange={(checked) => handleSelectedChange(route.id, checked)}
+            checkboxAriaLabel={`Select route ${label}`}
+            title={<span className="font-mono">{label}</span>}
+            subtitle={`${route.source || "Origin"} → ${route.destination || "Destination"}`}
+            trailing={
+              <Badge variant={isV1 ? "warning" : "brand"} className="text-[10px]">
+                {isV1 ? "V1" : "V2"}
+              </Badge>
+            }
+            meta={
+              <>
+                {route.return && (
+                  <Badge variant="outline" className="text-[10px]">
+                    Return
+                  </Badge>
+                )}
+                {!isRegular && route.created_by_user?.email && (
+                  <span className="truncate">{route.created_by_user.email}</span>
+                )}
+              </>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
+
+  const detailPanel = (
+    <RouteDetailWorkspace
+      route={selectedRoute}
+      allRoutes={rawRoutes}
+      catalogStops={previewCatalogStops}
+      canManage={canManage}
+      canUsePAS={canUsePAS}
+      onEdit={handleEditRoute}
+      onDuplicate={handleDuplicateRoute}
+      onReturn={handleReturnRoute}
+      onDelete={handlePromptDeleteRoute}
+      emptyAction={
+        canManage && canV2 ? (
+          <Button size="sm" onClick={handleAddV2Route}>
+            <Plus data-icon="inline-start" />
+            Create Route
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+
+  return (
+    <>
+      <MasterDetailLayout master={masterPanel} detail={detailPanel} />
 
       <ConfirmAlertDialog
         open={Boolean(deletingRoute)}
@@ -707,7 +756,7 @@ export function RegularRoutesPage() {
       />
 
       {canWifiTransfer && <WifiTransferDialog />}
-    </PageContainer>
+    </>
   );
 }
 

@@ -1,10 +1,12 @@
 /* Theme 13: Terracotta Studio
  * Category: Natural | Mode: Light | Density: Comfortable | Radius: 8px
  */
+:root[data-theme="terracotta-studio"],
 [data-theme="terracotta-studio"] {
-    --background: #F5F3F0;
+    color-scheme: light;
+    --background: #F5F4F2;
     --foreground: #3D241C;
-    --card: #FFFCF7;
+    --card: #FFFFFF;
     --card-foreground: #3D241C;
     --popover: #FFFCF7;
     --popover-foreground: #3D241C;
@@ -23,20 +25,21 @@
     --input: #957B64;
     --ring: #B45335;
 
-    --surface: #F7EFE4;
+    --surface: #F6F5F3;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #EAE8E6;
+    --surface-sunken: #ECEAE8;
     --surface-tinted: #F3EFED;
     --surface-brand: #653E30;
     --surface-brand-foreground: #FFF0E4;
     --surface-hover: #EAE6E2;
-    --surface-selected: #E4D4C7;
+    --surface-selected: #E2CFC0;
     --surface-selected-foreground: #2E1912;
     --surface-overlay: rgba(38, 32, 36, 0.32);
 
     --brand: #B45335;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #EFDFD5;
+    --brand-text: #943E23;
+    --brand-subtle: #F5EAE2;
     --brand-subtle-foreground: #662916;
     --brand-emphasis: #7F321A;
     --brand-emphasis-foreground: #FFFFFF;

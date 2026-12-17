@@ -60,7 +60,7 @@ export function GlobalOrgSelector() {
     if (user?.organization) {
       return (
         <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-brand-border/70 bg-brand-subtle/60 text-xs shadow-2xs">
-          <span className="flex size-5 items-center justify-center rounded-md bg-primary/15 text-primary">
+          <span className="flex size-5 items-center justify-center rounded-md bg-brand-subtle text-brand-subtle-foreground">
             <Building2 className="size-3" />
           </span>
           <span className="font-semibold text-foreground max-w-[140px] truncate">
@@ -76,7 +76,7 @@ export function GlobalOrgSelector() {
     if (isRegularCustomer) {
       return (
         <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-brand-border/70 bg-brand-subtle/60 text-xs shadow-2xs">
-          <span className="flex size-5 items-center justify-center rounded-md bg-primary/15 text-primary">
+          <span className="flex size-5 items-center justify-center rounded-md bg-brand-subtle text-brand-subtle-foreground">
             <Building2 className="size-3" />
           </span>
           <span className="font-semibold text-foreground">Standalone Account</span>
@@ -103,7 +103,7 @@ export function GlobalOrgSelector() {
         }
       >
         <div className="flex items-center gap-2 truncate">
-          <div className="size-5 rounded-md bg-primary/15 text-primary flex items-center justify-center shrink-0">
+          <div className="flex size-5 shrink-0 items-center justify-center rounded-md bg-brand-subtle text-brand-subtle-foreground">
             <Building2 className="size-3" />
           </div>
           <span className="truncate text-xs font-medium">
@@ -147,12 +147,12 @@ export function GlobalOrgSelector() {
               className="flex cursor-pointer items-center justify-between py-1.5 text-xs"
             >
               <div className="flex items-center gap-2">
-                <div className="flex size-5 items-center justify-center rounded border border-dashed border-brand-border text-[10px] font-bold text-primary">
+                <div className="flex size-5 items-center justify-center rounded border border-dashed border-brand-border text-[10px] font-bold text-brand-text">
                   ALL
                 </div>
                 <span className="font-medium">All Organizations</span>
               </div>
-              {!selectedOrganization && <Check className="size-3.5 text-primary" />}
+              {!selectedOrganization && <Check className="size-3.5 text-brand-text" />}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </DropdownMenuGroup>
@@ -203,7 +203,7 @@ export function GlobalOrgSelector() {
                       <Badge variant={org.customer_type === "regular" ? "secondary" : "brand"} className="uppercase">
                         {org.customer_type === "regular" ? "Reg" : "STU"}
                       </Badge>
-                      {isSelected && <Check className="size-3.5 text-primary" />}
+                      {isSelected && <Check className="size-3.5 text-brand-text" />}
                     </div>
                   </DropdownMenuItem>
                 );
@@ -217,7 +217,7 @@ export function GlobalOrgSelector() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => navigate("/home/organizations")}
-              className="flex cursor-pointer items-center gap-2 py-1.5 text-xs text-primary"
+              className="flex cursor-pointer items-center gap-2 py-1.5 text-xs text-brand-text"
             >
               <Plus className="size-3.5" />
               <span>Manage & Add Organizations</span>

@@ -461,7 +461,7 @@ export function STUOnboardingWizardDialog({
           {/* Dialog Header */}
           <DialogHeader className="border-b border-border pb-3">
             <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-brand-text">
                 <Sparkles className="size-5" />
               </div>
               <div>
@@ -484,7 +484,7 @@ export function STUOnboardingWizardDialog({
                     className={cn(
                       "flex flex-col items-center gap-1 border-b-2 pb-1.5 text-center transition-colors",
                       isCurrent
-                        ? "border-primary font-semibold text-primary"
+                        ? "border-primary font-semibold text-brand-text"
                         : isPassed
                           ? "border-success text-success"
                           : "border-border text-muted-foreground opacity-70"
@@ -684,7 +684,7 @@ export function STUOnboardingWizardDialog({
                           className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
                               <Compass className="size-4" />
                             </div>
                             <div className="min-w-0">
@@ -829,7 +829,7 @@ export function STUOnboardingWizardDialog({
                         className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
                             <Warehouse className="size-4" />
                           </div>
                           <div className="min-w-0 space-y-1">
@@ -956,7 +956,7 @@ export function STUOnboardingWizardDialog({
                     <div className="space-y-1 sm:border-r sm:border-border/60 sm:pr-3">
                       <span className="block text-muted-foreground">Agency</span>
                       <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                        <Building2 className="size-3.5 shrink-0 text-primary" />
+                        <Building2 className="size-3.5 shrink-0 text-brand-text" />
                         <span className="truncate">{name || "—"}</span>
                       </div>
                     </div>

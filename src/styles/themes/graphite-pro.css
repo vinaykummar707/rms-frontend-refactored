@@ -1,8 +1,10 @@
 /* Theme 11: Graphite Pro
  * Category: Technical | Mode: Dark | Density: Compact | Radius: 4px
  */
+:root[data-theme="graphite-pro"],
 [data-theme="graphite-pro"] {
-    --background: #181A1E;
+    color-scheme: dark;
+    --background: #16181C;
     --foreground: #F4F4F5;
     --card: #25272D;
     --card-foreground: #F4F4F5;
@@ -14,7 +16,7 @@
     --secondary: #30333A;
     --secondary-foreground: #F4F4F5;
     --muted: #292C32;
-    --muted-foreground: #A8A8B1;
+    --muted-foreground: #B2B2BB;
     --accent: #3F4249;
     --accent-foreground: #F4F4F5;
     --destructive: #F87171;
@@ -23,20 +25,21 @@
     --input: #7F8289;
     --ring: #A1A1AA;
 
-    --surface: #1F2126;
+    --surface: #1B1D22;
     --surface-raised: #2A2D34;
-    --surface-sunken: #121316;
-    --surface-tinted: #272930;
+    --surface-sunken: #101114;
+    --surface-tinted: #2E3139;
     --surface-brand: #30333A;
     --surface-brand-foreground: #F4F4F5;
     --surface-hover: #31343C;
-    --surface-selected: #383C45;
+    --surface-selected: #383C46;
     --surface-selected-foreground: #FAFAFA;
     --surface-overlay: rgba(8, 9, 11, 0.72);
 
     --brand: #E4E4E7;
     --brand-foreground: #181A1E;
-    --brand-subtle: #33363E;
+    --brand-text: #E4E4E7;
+    --brand-subtle: #2A2D35;
     --brand-subtle-foreground: #F4F4F5;
     --brand-emphasis: #FFFFFF;
     --brand-emphasis-foreground: #181A1E;

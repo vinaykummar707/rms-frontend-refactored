@@ -166,7 +166,7 @@ function QuestionnaireInput({
       <QuestionnairePrimitive.Input
         data-slot="questionnaire-input"
         className={cn(
-          "h-(--control-height-md) min-h-11 w-full min-w-0 rounded-lg border border-border/60 bg-secondary px-2.5 py-1 text-base text-secondary-foreground shadow-2xs transition-[color,box-shadow,background-color,border-color] outline-none hover:border-brand-border/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 sm:min-h-0 md:text-sm dark:disabled:bg-muted dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+          "h-(--control-height-md) min-h-11 w-full min-w-0 rounded-lg border border-border/60 bg-secondary px-2.5 py-1 text-base text-secondary-foreground shadow-2xs transition-[color,box-shadow,background-color,border-color] outline-none hover:border-brand-border/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 sm:min-h-0 md:text-sm dark:disabled:bg-muted",
           "selection:bg-primary selection:text-primary-foreground placeholder:text-secondary-foreground/65",
           className
         )}

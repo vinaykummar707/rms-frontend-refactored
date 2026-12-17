@@ -1,8 +1,10 @@
 /* Theme 17: MTN South Africa
  * Category: Expressive | Mode: Light | Density: Balanced | Radius: 8px
  */
+:root[data-theme="mtn-south-africa"],
 [data-theme="mtn-south-africa"] {
-    --background: #F5F5F1;
+    color-scheme: light;
+    --background: #F5F5F3;
     --foreground: #141414;
     --card: #FFFFFF;
     --card-foreground: #141414;
@@ -23,20 +25,21 @@
     --input: #8D8160;
     --ring: #A37C00;
 
-    --surface: #FAF6E8;
+    --surface: #F6F6F4;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #EAEAE5;
+    --surface-sunken: #ECECE9;
     --surface-tinted: #F5F3E9;
     --surface-brand: #141414;
     --surface-brand-foreground: #FFCC00;
     --surface-hover: #F0EBD4;
-    --surface-selected: #F5E5A4;
+    --surface-selected: #F3DF96;
     --surface-selected-foreground: #141414;
     --surface-overlay: rgba(22, 26, 33, 0.32);
 
     --brand: #FFCC00;
     --brand-foreground: #141414;
-    --brand-subtle: #F7EECC;
+    --brand-text: #7A5600;
+    --brand-subtle: #FBF5DC;
     --brand-subtle-foreground: #1C1917;
     --brand-emphasis: #E6B800;
     --brand-emphasis-foreground: #141414;

@@ -1,10 +1,12 @@
 /* Theme 16: Midnight Aurora
  * Category: Luxury | Mode: Dark | Density: Balanced | Radius: 10px
  */
+:root[data-theme="midnight-aurora"],
 [data-theme="midnight-aurora"] {
-    --background: #101A2C;
+    color-scheme: dark;
+    --background: #11161F;
     --foreground: #E2E8F0;
-    --card: #1B2940;
+    --card: #1A212E;
     --card-foreground: #E2E8F0;
     --popover: #20304B;
     --popover-foreground: #E2E8F0;
@@ -23,20 +25,21 @@
     --input: #768399;
     --ring: #5EEAD4;
 
-    --surface: #142136;
+    --surface: #141A24;
     --surface-raised: #20304B;
-    --surface-sunken: #0B1322;
-    --surface-tinted: #1A2C46;
+    --surface-sunken: #0B0F16;
+    --surface-tinted: #22334F;
     --surface-brand: #233354;
     --surface-brand-foreground: #E2E8F0;
     --surface-hover: #253654;
-    --surface-selected: #204556;
+    --surface-selected: #1E4B5E;
     --surface-selected-foreground: #99F6E4;
     --surface-overlay: rgba(6, 11, 22, 0.72);
 
     --brand: #2DD4BF;
     --brand-foreground: #0A1120;
-    --brand-subtle: #1D3A47;
+    --brand-text: #5EEAD4;
+    --brand-subtle: #173545;
     --brand-subtle-foreground: #99F6E4;
     --brand-emphasis: #5EEAD4;
     --brand-emphasis-foreground: #0A1120;

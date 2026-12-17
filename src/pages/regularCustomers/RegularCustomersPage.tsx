@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { cn } from "cn";
 import { supabase, supabaseAuthHelper } from "@/integrations/supabase/client";
 import { loggedUserCrud } from "@/features/users/api/userCrud";
@@ -9,33 +9,27 @@ import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { validateAccountPassword } from "@/shared/schemas/user.schema";
 import { notify } from "@/core/notifications/notificationService";
 import type { ILoggedUser } from "@/shared/types/user";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { PageContainer, PageHeader, StatCard } from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import { EmptyState } from "@/components/common/StateFeedback";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import {
+  MasterDetailLayout,
+  MasterListPanel,
+  MasterListItem,
+  DetailWorkspacePanel,
+  DetailFormFooter,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldRow,
+  DetailMetricGrid,
+  DetailModuleTile,
+  CompactMetricStrip,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import { PasswordViewerCell } from "./components/PasswordViewerCell";
 import {
   Users,
@@ -50,6 +44,12 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Mail,
+  ShieldCheck,
+  KeyRound,
+  Airplay,
+  Volume2,
+  Cpu,
 } from "lucide-react";
 
 const REGULAR_ROLE_ID = "fd72d0e0-831e-494c-96a5-3e153ab3e2db";
@@ -64,17 +64,12 @@ export function RegularCustomersPage() {
   const { user: loggedInUser, can } = useAccess();
   const canManage = can(PERMISSIONS.REGULAR_CUSTOMERS_MANAGE);
 
-  // Search & Filter state
   const [searchTerm, setSearchTerm] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Dialog States
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState<ILoggedUser | null>(null);
+  // Destructive & Status Dialog States
   const [deletingCustomer, setDeletingCustomer] = useState<ILoggedUser | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Status Suspension Dialog State
   const [statusPromptCustomer, setStatusPromptCustomer] = useState<{
     customer: ILoggedUser;
     nextActive: boolean;
@@ -142,6 +137,51 @@ export function RegularCustomersPage() {
     );
   }, [regularCustomers, searchTerm]);
 
+  const getId = useCallback((u: ILoggedUser) => u.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredCustomers,
+    getId,
+  });
+
+  const selectedCustomer = workspace.selectedItem;
+  const editingCustomer = workspace.mode === "edit" ? selectedCustomer : null;
+
+  const formSyncKey = `${workspace.mode}:${selectedCustomer?.id ?? ""}`;
+  const [prevFormSyncKey, setPrevFormSyncKey] = useState(formSyncKey);
+  if (formSyncKey !== prevFormSyncKey) {
+    setPrevFormSyncKey(formSyncKey);
+    if (workspace.mode === "create") {
+      setFormEmail("");
+      setFormEmailError("");
+      setFormPassword("");
+      setFormPasswordError("");
+      setShowPassword(false);
+      setFormActive(true);
+    } else if (workspace.mode === "edit" && selectedCustomer) {
+      setFormEmail(selectedCustomer.email || "");
+      setFormEmailError("");
+      setFormPassword(selectedCustomer.password || "");
+      setFormPasswordError("");
+      setShowPassword(false);
+      setFormActive(Boolean(selectedCustomer.active));
+    }
+  }
+
+  // Track form dirty state
+  useEffect(() => {
+    if (workspace.mode === "create") {
+      workspace.setIsDirty(
+        Boolean(formEmail.trim() || formPassword.trim() || !formActive)
+      );
+    } else if (workspace.mode === "edit" && selectedCustomer) {
+      workspace.setIsDirty(
+        formPassword !== (selectedCustomer.password || "") ||
+          formActive !== Boolean(selectedCustomer.active)
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.mode, selectedCustomer, formEmail, formPassword, formActive]);
+
   // Summary Metrics
   const metrics = useMemo(() => {
     const total = regularCustomers.length;
@@ -162,29 +202,8 @@ export function RegularCustomersPage() {
     }
   };
 
-  // Open Create Modal
-  const handleOpenCreate = () => {
-    setEditingCustomer(null);
-    setFormEmail("");
-    setFormEmailError("");
-    setFormPassword("");
-    setFormPasswordError("");
-    setShowPassword(false);
-    setFormActive(true);
-    setIsFormOpen(true);
-  };
-
-  // Open Edit Modal
-  const handleOpenEdit = (customer: ILoggedUser) => {
-    setEditingCustomer(customer);
-    setFormEmail(customer.email || "");
-    setFormEmailError("");
-    setFormPassword(customer.password || "");
-    setFormPasswordError("");
-    setShowPassword(false);
-    setFormActive(Boolean(customer.active));
-    setIsFormOpen(true);
-  };
+  const handleOpenCreate = () => workspace.startCreate();
+  const handleOpenEdit = (customer: ILoggedUser) => workspace.startEdit(customer.id);
 
   // Form Submit Handler
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -263,8 +282,7 @@ export function RegularCustomersPage() {
         if (updateError) throw updateError;
 
         notify.success("Regular Customer updated successfully");
-        setIsFormOpen(false);
-        setEditingCustomer(null);
+        workspace.completeSave(editingCustomer.id);
         refetch();
         return;
       }
@@ -369,7 +387,7 @@ export function RegularCustomersPage() {
       if (insErr) throw insErr;
 
       notify.success("Regular Customer created successfully");
-      setIsFormOpen(false);
+      workspace.completeSave();
       refetch();
     } catch (err: any) {
       notify.error(err.message || "Operation failed");
@@ -433,366 +451,456 @@ export function RegularCustomersPage() {
 
 
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Regular Customers"
-        icon={<UserCheck />}
-        count={metrics.total}
-        description="Manage standalone customer accounts, login status, and format permissions."
-        actions={
-          <>
-            {canManage && (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Add Regular Customer
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isRefreshing && "animate-spin")}
-              />
-              Refresh
+  const masterPanel = (
+    <MasterListPanel
+      title="Regular Customers"
+      icon={<UserCheck />}
+      count={filteredCustomers.length}
+      searchValue={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder="Search by customer email..."
+      summary={
+        <CompactMetricStrip
+          items={[
+            { label: "Total", value: metrics.total, tone: "brand" },
+            { label: "Active", value: metrics.active, tone: "success" },
+            { label: "V1", value: metrics.v1Enabled, tone: "warning" },
+            { label: "V2", value: metrics.v2Enabled, tone: "info" },
+          ]}
+        />
+      }
+      headerActions={
+        <>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh regular customers"
+            title="Refresh"
+          >
+            <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+          </Button>
+          {canManage && (
+            <Button size="sm" onClick={handleOpenCreate}>
+              <Plus data-icon="inline-start" />
+              Add
             </Button>
-          </>
+          )}
+        </>
+      }
+      isLoading={isLoading}
+      isEmpty={filteredCustomers.length === 0}
+      emptyIcon={<Users className="size-5 text-muted-foreground" />}
+      emptyTitle="No regular customers found"
+      emptyDescription={
+        searchTerm
+          ? `No customers match "${searchTerm}".`
+          : "No regular enterprise customers have been registered yet."
+      }
+      emptyAction={
+        searchTerm ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
+            Clear Search
+          </Button>
+        ) : canManage ? (
+          <Button size="sm" onClick={handleOpenCreate}>
+            <Plus data-icon="inline-start" />
+            Add Regular Customer
+          </Button>
+        ) : undefined
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredCustomers.map((customer) => {
+        const email = customer.email || "Unknown";
+        const initials = email.slice(0, 2).toUpperCase();
+        return (
+          <MasterListItem
+            key={customer.id}
+            selected={workspace.mode !== "create" && workspace.selectedId === customer.id}
+            onSelect={() => workspace.selectItem(customer.id)}
+            inactive={!customer.active}
+            leading={
+              <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                <AvatarFallback className="rounded-lg border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            }
+            title={email}
+            subtitle={`Registered ${formatDate(customer.created_at)}`}
+            trailing={
+              <Badge variant={customer.active ? "success" : "secondary"} className="text-[10px]">
+                {customer.active ? "Active" : "Suspended"}
+              </Badge>
+            }
+            meta={
+              <>
+                {customer.v1_routes && (
+                  <Badge variant="warning" className="text-[10px]">
+                    V1
+                  </Badge>
+                )}
+                {customer.v2_routes && (
+                  <Badge variant="brand" className="text-[10px]">
+                    V2
+                  </Badge>
+                )}
+                {(customer as { PIS?: boolean }).PIS && (
+                  <Badge variant="info" className="text-[10px]">
+                    PIS
+                  </Badge>
+                )}
+                {(customer as { PAS?: boolean }).PAS && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    PAS
+                  </Badge>
+                )}
+                {(customer as { ITMS?: boolean }).ITMS && (
+                  <Badge variant="outline" className="text-[10px]">
+                    ITMS
+                  </Badge>
+                )}
+              </>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
+
+  const detailPanel =
+    workspace.mode === "create" || workspace.mode === "edit" ? (
+      <DetailWorkspacePanel
+        mode={workspace.mode}
+        icon={workspace.mode === "edit" ? <Pencil /> : <Plus />}
+        title={
+          workspace.mode === "edit"
+            ? `Edit ${editingCustomer?.email || "Regular Customer"}`
+            : "Add Regular Customer"
         }
-      />
+        subtitle={
+          workspace.mode === "edit"
+            ? "Update account credentials and active status. Modules are managed in Access Registry."
+            : "Provision a new standalone commercial customer account. Modules are configured in Access Registry."
+        }
+        footer={
+          <DetailFormFooter
+            formId="regular-customer-form"
+            onCancel={workspace.cancelForm}
+            submitLabel={editingCustomer ? "Save Changes" : "Create Customer"}
+            submittingLabel="Saving..."
+            isSubmitting={isSubmitting}
+            isDirty={workspace.isDirty}
+          />
+        }
+      >
+        <form id="regular-customer-form" onSubmit={handleFormSubmit} className="flex flex-col gap-5">
+          <DetailSection
+            title="Account Credentials"
+            description="Login email and password for this standalone customer."
+            icon={<Mail />}
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(formEmailError) || undefined}>
+                <FieldLabel htmlFor="customer-email">Customer Email *</FieldLabel>
+                <Input
+                  id="customer-email"
+                  type="email"
+                  value={formEmail}
+                  onChange={(e) => {
+                    setFormEmail(e.target.value);
+                    if (formEmailError) setFormEmailError("");
+                  }}
+                  disabled={Boolean(editingCustomer)}
+                  placeholder="customer@company.com"
+                  aria-invalid={Boolean(formEmailError)}
+                  autoFocus={!editingCustomer}
+                />
+                <FieldErrorText message={formEmailError} />
+              </Field>
 
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-        <StatCard
-          label="Total Customers"
-          value={metrics.total}
-          icon={<Users />}
-          featured
-        />
-        <StatCard
-          label="Active Accounts"
-          value={metrics.active}
-          icon={<CheckCircle2 />}
-          tone="success"
-        />
-        <StatCard
-          label="V1 Format Enabled"
-          value={metrics.v1Enabled}
-          icon={<Tag />}
-          tone="warning"
-        />
-        <StatCard
-          label="V2 Format Enabled"
-          value={metrics.v2Enabled}
-          icon={<Layers />}
-          tone="primary"
-        />
-      </div>
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          containerClassName="max-w-md"
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search by customer email..."
-        />
-      </div>
-
-      {/* Main Content Area */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex-row items-center gap-3">
-                <Skeleton className="size-9 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
+              <Field data-invalid={Boolean(formPasswordError) || undefined}>
+                <FieldLabel htmlFor="customer-password">
+                  {editingCustomer ? "Password (Editable)" : "Account Password *"}
+                </FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="customer-password"
+                    type={showPassword ? "text" : "password"}
+                    value={formPassword}
+                    onChange={(e) => {
+                      setFormPassword(e.target.value);
+                      if (formPasswordError) setFormPasswordError("");
+                    }}
+                    placeholder={
+                      editingCustomer
+                        ? "Enter new password or leave current"
+                        : "Min 8 chars: upper, lower, number & symbol"
+                    }
+                    className="pr-9"
+                    aria-invalid={Boolean(formPasswordError)}
+                  />
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="icon-xs"
+                    className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-1/2" />
-              </CardContent>
-              <CardFooter className="justify-end gap-2">
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-7 w-16" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : filteredCustomers.length === 0 ? (
-        <EmptyState
-          icon={<Users className="size-5 text-muted-foreground" />}
-          title="No regular customers found"
-          description={
-            searchTerm
-              ? `No customers match "${searchTerm}".`
-              : "No regular enterprise customers have been registered yet."
-          }
-          action={
-            searchTerm ? (
-              <Button variant="neutral" size="sm" onClick={() => setSearchTerm("")}>
-                Clear Search
-              </Button>
-            ) : canManage ? (
-              <Button size="sm" onClick={handleOpenCreate}>
-                <Plus data-icon="inline-start" />
-                Add Regular Customer
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredCustomers.map((customer) => {
-            const email = customer.email || "Unknown";
-            const initials = email.slice(0, 2).toUpperCase();
+                <FieldErrorText message={formPasswordError} />
+              </Field>
+            </FieldGroup>
+          </DetailSection>
 
-            return (
-              <Card
-                key={customer.id}
-                variant="interactive"
-                className="flex flex-col justify-between"
+          <DetailSection
+            title="Account Status"
+            description="Control login and route management access."
+            icon={<ShieldCheck />}
+            tone="success"
+          >
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 p-3.5">
+              <div className="flex flex-col gap-0.5">
+                <FieldLabel htmlFor="customer-active-switch">Account Active</FieldLabel>
+                <p className="text-xs text-muted-foreground">
+                  Allow this customer to log in and create routes.
+                </p>
+              </div>
+              <Switch
+                id="customer-active-switch"
+                tone="success"
+                checked={formActive}
+                onCheckedChange={setFormActive}
+              />
+            </div>
+          </DetailSection>
+        </form>
+      </DetailWorkspacePanel>
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!selectedCustomer}
+        emptyIcon={<UserCheck className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a regular customer"
+        emptyDescription="Choose a standalone customer from the list on the left to inspect credentials, active status, and enabled format engines."
+        emptyAction={
+          canManage ? (
+            <Button size="sm" onClick={handleOpenCreate}>
+              <Plus data-icon="inline-start" />
+              Add Regular Customer
+            </Button>
+          ) : undefined
+        }
+        icon={<UserCheck />}
+        title={selectedCustomer?.email || "Unknown"}
+        subtitle={
+          selectedCustomer
+            ? `Registered ${formatDate(selectedCustomer.created_at)}`
+            : undefined
+        }
+        badges={
+          selectedCustomer && (
+            <Badge variant={selectedCustomer.active ? "success" : "secondary"}>
+              {selectedCustomer.active ? "Active" : "Suspended"}
+            </Badge>
+          )
+        }
+        actions={
+          selectedCustomer &&
+          canManage && (
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-1">
+                <span
+                  className={cn(
+                    "text-xs font-medium select-none",
+                    selectedCustomer.active ? "text-success" : "text-muted-foreground"
+                  )}
+                >
+                  {selectedCustomer.active ? "Active" : "Suspended"}
+                </span>
+                <Switch
+                  size="sm"
+                  tone="success"
+                  checked={Boolean(selectedCustomer.active)}
+                  onCheckedChange={() => handleRequestToggleActive(selectedCustomer)}
+                  aria-label={`Toggle active for ${selectedCustomer.email}`}
+                />
+              </div>
+              <Button
+                variant="neutral"
+                size="sm"
+                onClick={() => handleOpenEdit(selectedCustomer)}
               >
-                <div className="flex flex-col gap-3">
-                  <CardHeader className="pb-0">
-                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <Avatar className="size-9 shrink-0 rounded-xl after:rounded-xl">
-                          <AvatarFallback className="rounded-xl border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <CardTitle className="truncate text-xs font-semibold" title={email}>
-                            {email}
-                          </CardTitle>
-                        </div>
-                      </div>
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeletingCustomer(selectedCustomer)}
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete
+              </Button>
+            </>
+          )
+        }
+      >
+        {selectedCustomer && (
+          <>
+            <DetailMetricGrid
+              items={[
+                {
+                  label: "Account Status",
+                  value: selectedCustomer.active ? "Active" : "Suspended",
+                  caption: selectedCustomer.active
+                    ? "Route management active"
+                    : "Account access paused",
+                  icon: <CheckCircle2 />,
+                  tone: selectedCustomer.active ? "success" : "warning",
+                },
+                {
+                  label: "Route Engines",
+                  value:
+                    selectedCustomer.v1_routes && selectedCustomer.v2_routes
+                      ? "V1 & V2"
+                      : selectedCustomer.v2_routes
+                        ? "V2 Engine"
+                        : selectedCustomer.v1_routes
+                          ? "V1 Engine"
+                          : "None",
+                  caption: "Enabled format builders",
+                  icon: <Layers />,
+                  tone: "brand",
+                },
+                {
+                  label: "Modules Active",
+                  value: `${[
+                    (selectedCustomer as { PIS?: boolean }).PIS,
+                    (selectedCustomer as { PAS?: boolean }).PAS,
+                    (selectedCustomer as { ITMS?: boolean }).ITMS,
+                  ].filter(Boolean).length} / 3`,
+                  caption: "Platform capabilities",
+                  icon: <ShieldCheck />,
+                  tone: "info",
+                },
+                {
+                  label: "Registered On",
+                  value: formatDate(selectedCustomer.created_at),
+                  caption: "Standalone customer",
+                  icon: <Calendar />,
+                  tone: "neutral",
+                },
+              ]}
+            />
 
-                      <div
-                        className="mt-0.5 flex shrink-0 items-center gap-1.5"
-                        title={
-                          canManage
-                            ? `Click to ${customer.active ? "suspend" : "activate"}`
-                            : undefined
-                        }
-                      >
-                        <span
-                          className={cn(
-                            "text-xs font-medium select-none",
-                            customer.active ? "text-success" : "text-muted-foreground"
-                          )}
-                        >
-                          {customer.active ? "Active" : "Suspended"}
-                        </span>
-                        {canManage && (
-                          <Switch
-                            size="sm"
-                            checked={Boolean(customer.active)}
-                            onCheckedChange={() => handleRequestToggleActive(customer)}
-                            aria-label={`Toggle active for ${customer.email}`}
-                            className="data-checked:bg-success"
-                          />
+            <DetailSection
+              title="Account Details"
+              description="Standalone customer identity and credentials."
+              icon={<UserCheck />}
+              tone="brand"
+            >
+              <DetailFieldGrid columns={2}>
+                <DetailFieldRow
+                  label="Customer Email"
+                  value={selectedCustomer.email}
+                  icon={<Mail />}
+                  tone="brand"
+                />
+                <DetailFieldRow
+                  label="Password"
+                  icon={<KeyRound />}
+                  tone="warning"
+                  value={<PasswordViewerCell password={selectedCustomer.password} />}
+                />
+                <DetailFieldRow
+                  label="Registered On"
+                  value={formatDate(selectedCustomer.created_at)}
+                  icon={<Calendar />}
+                />
+                <DetailFieldRow
+                  label="Account Type"
+                  icon={<UserCheck />}
+                  tone="info"
+                  value={<Badge variant="info">Regular Customer</Badge>}
+                />
+              </DetailFieldGrid>
+            </DetailSection>
+
+            <DetailSection
+              title="Route Engine & Module Entitlements"
+              description="Configured route formats and platform modules (managed via Access Registry)."
+              icon={<ShieldCheck />}
+              tone="info"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <DetailModuleTile
+                  title="PIS"
+                  subtitle="Passenger Information"
+                  description="LED signboard display routes and bitmap packages."
+                  icon={<Airplay />}
+                  enabled={Boolean(
+                    (selectedCustomer as { PIS?: boolean }).PIS ||
+                      selectedCustomer.v1_routes ||
+                      selectedCustomer.v2_routes
+                  )}
+                  tone="brand"
+                  badge={
+                    selectedCustomer.v1_routes || selectedCustomer.v2_routes ? (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {selectedCustomer.v1_routes && (
+                          <Badge variant="warning" className="text-[10px]">
+                            <Tag data-icon="inline-start" />
+                            V1
+                          </Badge>
+                        )}
+                        {selectedCustomer.v2_routes && (
+                          <Badge variant="brand" className="text-[10px]">
+                            <Layers data-icon="inline-start" />
+                            V2
+                          </Badge>
                         )}
                       </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3">
-                    <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-                      <span className="font-medium text-muted-foreground">Password</span>
-                      <PasswordViewerCell password={customer.password} />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {customer.v1_routes && (
-                        <Badge variant="warning">
-                          <Tag data-icon="inline-start" />
-                          V1 Engine
-                        </Badge>
-                      )}
-                      {customer.v2_routes && (
-                        <Badge variant="default">
-                          <Layers data-icon="inline-start" />
-                          V2 Engine
-                        </Badge>
-                      )}
-                      {(customer as { PIS?: boolean }).PIS && (
-                        <Badge variant="info">PIS</Badge>
-                      )}
-                      {(customer as { PAS?: boolean }).PAS && (
-                        <Badge variant="secondary">PAS</Badge>
-                      )}
-                      {(customer as { ITMS?: boolean }).ITMS && (
-                        <Badge variant="outline">ITMS</Badge>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Calendar className="size-3.5 shrink-0" />
-                      <span>Registered {formatDate(customer.created_at)}</span>
-                    </div>
-                  </CardContent>
-                </div>
-
-                {canManage && (
-                  <CardFooter className="justify-end gap-2">
-                    <Button
-                      variant="neutral"
-                      size="sm"
-                      onClick={() => handleOpenEdit(customer)}
-                    >
-                      <Pencil data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeletingCustomer(customer)}
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      Delete
-                    </Button>
-                  </CardFooter>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create / Edit Customer Dialog */}
-      <Dialog
-        open={isFormOpen}
-        onOpenChange={(open, details?: { reason?: string }) => {
-          if (!open) {
-            if (details?.reason === "outside-press" || details?.reason === "outsidePress") {
-              return;
-            }
-            setIsFormOpen(false);
-          }
-        }}
-        disablePointerDismissal={true}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader className="border-b border-border pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                {editingCustomer ? <Pencil className="size-4" /> : <Plus className="size-4" />}
+                    ) : undefined
+                  }
+                />
+                <DetailModuleTile
+                  title="PAS"
+                  subtitle="Public Address System"
+                  description="Personal bus stops, GPS waypoints, and voice synthesis."
+                  icon={<Volume2 />}
+                  enabled={Boolean((selectedCustomer as { PAS?: boolean }).PAS)}
+                  tone="info"
+                />
+                <DetailModuleTile
+                  title="ITMS"
+                  subtitle="Intelligent Transit"
+                  description="Personal fleet telemetry and onboard camera feeds."
+                  icon={<Cpu />}
+                  enabled={Boolean((selectedCustomer as { ITMS?: boolean }).ITMS)}
+                  tone="success"
+                />
               </div>
-              <div>
-                <DialogTitle>
-                  {editingCustomer ? "Edit Regular Customer" : "Add Regular Customer"}
-                </DialogTitle>
-                <DialogDescription>
-                  {editingCustomer
-                    ? "Update account credentials and active status. Modules are managed in Access Registry."
-                    : "Provision a new standalone commercial customer account. Modules are configured in Access Registry."}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+            </DetailSection>
+          </>
+        )}
+      </DetailWorkspacePanel>
+    );
 
-          <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div className="space-y-4">
-                <Field data-invalid={Boolean(formEmailError) || undefined}>
-                  <FieldLabel htmlFor="customer-email">Customer Email *</FieldLabel>
-                  <Input
-                    id="customer-email"
-                    type="email"
-                    value={formEmail}
-                    onChange={(e) => {
-                      setFormEmail(e.target.value);
-                      if (formEmailError) setFormEmailError("");
-                    }}
-                    disabled={Boolean(editingCustomer)}
-                    placeholder="customer@company.com"
-                    aria-invalid={Boolean(formEmailError)}
-                    autoFocus={!editingCustomer}
-                  />
-                  <FieldErrorText message={formEmailError} />
-                </Field>
-
-                <Field data-invalid={Boolean(formPasswordError) || undefined}>
-                  <FieldLabel htmlFor="customer-password">
-                    {editingCustomer ? "Password (Editable)" : "Account Password *"}
-                  </FieldLabel>
-                  <div className="relative">
-                    <Input
-                      id="customer-password"
-                      type={showPassword ? "text" : "password"}
-                      value={formPassword}
-                      onChange={(e) => {
-                        setFormPassword(e.target.value);
-                        if (formPasswordError) setFormPasswordError("");
-                      }}
-                      placeholder={
-                        editingCustomer
-                          ? "Enter new password or leave current"
-                          : "Min 8 chars: upper, lower, number & symbol"
-                      }
-                      className="pr-9"
-                      aria-invalid={Boolean(formPasswordError)}
-                    />
-                    <Button
-                      type="button"
-                      variant="neutral"
-                      size="icon-sm"
-                      className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                    </Button>
-                  </div>
-                  <FieldErrorText message={formPasswordError} />
-                </Field>
-
-                <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="customer-active-switch">Account Status</FieldLabel>
-                    <p className="text-xs text-muted-foreground">
-                      Allow this customer to log in and create routes.
-                    </p>
-                  </div>
-                  <Switch
-                    id="customer-active-switch"
-                    checked={formActive}
-                    onCheckedChange={setFormActive}
-                    className="data-checked:bg-success"
-                  />
-                </div>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="neutral"
-                  onClick={() => setIsFormOpen(false)}
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? (
-                    <>
-                      <Spinner data-icon="inline-start" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <span>{editingCustomer ? "Save Changes" : "Create Customer"}</span>
-                  )}
-                </Button>
-              </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
+      />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmAlertDialog
@@ -856,7 +964,7 @@ export function RegularCustomersPage() {
         loading={isUpdatingStatus}
         onConfirm={handleConfirmStatusToggle}
       />
-    </PageContainer>
+    </>
   );
 }
 

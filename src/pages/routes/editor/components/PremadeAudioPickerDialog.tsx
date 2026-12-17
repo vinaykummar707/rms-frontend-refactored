@@ -143,7 +143,7 @@ export function PremadeAudioPickerDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+            <div className="size-8 rounded-lg bg-primary/10 border border-primary/20 text-brand-text flex items-center justify-center shrink-0">
               <Volume2 className="size-4" />
             </div>
             <div>

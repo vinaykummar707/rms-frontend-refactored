@@ -46,7 +46,7 @@ export function AppHeader() {
     : "NV";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-card/90 px-4 shadow-2xs backdrop-blur-md transition-[width,height] ease-linear">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 shadow-2xs transition-[width,height] ease-linear">
       {/* Left: Sidebar trigger + Breadcrumbs */}
       <div className="flex items-center gap-2.5 min-w-0">
         <SidebarTrigger className="-ml-1 hover:bg-brand-subtle hover:text-brand-subtle-foreground" />
@@ -57,7 +57,7 @@ export function AppHeader() {
             <BreadcrumbItem>
               <BreadcrumbLink
                 render={<Link to="/home" />}
-                className="text-muted-foreground hover:text-primary"
+                className="text-muted-foreground hover:text-brand-text"
               >
                 Home
               </BreadcrumbLink>
@@ -65,7 +65,7 @@ export function AppHeader() {
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbPage className="inline-flex items-center gap-1.5 font-semibold text-foreground truncate max-w-[220px]">
-                <span className="size-1.5 rounded-full bg-primary shrink-0" />
+                <span className="size-1.5 rounded-full bg-brand-text shrink-0" />
                 <span className="truncate">{pageTitle}</span>
               </BreadcrumbPage>
             </BreadcrumbItem>
@@ -128,7 +128,7 @@ export function AppHeader() {
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="flex items-center gap-1.5 font-normal text-muted-foreground">
-                    <Shield className="size-3.5 shrink-0 text-primary" />
+                    <Shield className="size-3.5 shrink-0 text-brand-text" />
                     <span className="truncate">{user.organization.name}</span>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>

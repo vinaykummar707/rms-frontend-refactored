@@ -1,72 +1,105 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { cn } from "cn";
 import { ConfirmAlertDialog } from "@/components/common/ConfirmAlertDialog";
+import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import {
-  PageContainer,
-  PageHeader,
-  StatCard,
-} from "@/components/common/PageShell";
-import { SearchInput } from "@/components/common/SearchInput";
-import {
-  AccessRestrictedState,
-  ErrorState,
-} from "@/components/common/StateFeedback";
+  CompactMetricStrip,
+  DetailMetricGrid,
+  DetailSection,
+  DetailWorkspacePanel,
+  MasterDetailLayout,
+  MasterListItem,
+  MasterListPanel,
+  useMasterDetailState,
+} from "@/components/master-detail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PERMISSIONS } from "@/core/access/registry";
 import { useAccess } from "@/core/access/useAccess";
 import { notify } from "@/core/notifications/notificationService";
 import { fontSettingsCrud } from "@/features/fontSettings/api/fontSettingsCrud";
-import { parseFontConfigStructure } from "@/features/fontSettings/schemas/fontConfig.schema";
+import {
+  FONT_ZONE_META,
+  parseFontConfigStructure,
+} from "@/features/fontSettings/schemas/fontConfig.schema";
 import {
   type ITextConfig,
   type ITextConfigCreate,
   texts,
 } from "@/shared/types/textConfig";
-import { sortByLatestCreated } from "@/shared/utils/dateUtils";
+import { formatDate, sortByLatestCreated } from "@/shared/utils/dateUtils";
 import {
+  AlignLeft,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Calendar,
+  Hash,
   Languages,
   Layers,
-  LayoutGrid,
+  PanelLeft,
+  Pencil,
   Plus,
   RefreshCw,
-  Ruler,
-  SlidersHorizontal,
-  Table2,
+  Trash2,
   Type,
 } from "lucide-react";
-import { FontConfigDetailsDialog } from "./components/FontConfigDetailsDialog";
-import { FontConfigDialog } from "./components/FontConfigDialog";
-import { FontSettingsCardGrid } from "./components/FontSettingsCardGrid";
-import { FontSettingsTable } from "./components/FontSettingsTable";
+import { FontConfigFormPanel } from "./components/FontConfigFormPanel";
 
-type ViewMode = "table" | "cards";
+const ZONE_CARD_TONE: Record<
+  "brand" | "destructive" | "secondary" | "warning" | "info",
+  { header: string; icon: string }
+> = {
+  brand: {
+    header: "bg-linear-to-r from-brand-subtle/60 via-surface-tinted/35 to-card",
+    icon: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
+  },
+  info: {
+    header: "bg-linear-to-r from-info-subtle/60 via-info-subtle/20 to-card",
+    icon: "border-info/35 bg-info-subtle text-info-subtle-foreground",
+  },
+  warning: {
+    header: "bg-linear-to-r from-warning-subtle/60 via-warning-subtle/20 to-card",
+    icon: "border-warning/35 bg-warning-subtle text-warning-subtle-foreground",
+  },
+  destructive: {
+    header:
+      "bg-linear-to-r from-destructive-subtle/60 via-destructive-subtle/20 to-card",
+    icon: "border-destructive/35 bg-destructive-subtle text-destructive-subtle-foreground",
+  },
+  secondary: {
+    header: "bg-linear-to-r from-success-subtle/55 via-success-subtle/15 to-card",
+    icon: "border-success/35 bg-success-subtle text-success-subtle-foreground",
+  },
+};
+
+const ZONE_ICONS: Record<
+  (typeof texts)[number],
+  React.ComponentType<{ className?: string }>
+> = {
+  sideText: PanelLeft,
+  text: AlignLeft,
+  upperHalfText: ArrowUpToLine,
+  lowerHalfText: ArrowDownToLine,
+  routeNumber1: Hash,
+  routeNumber2: Hash,
+};
 
 export function FontConfigurationPage() {
   const { can, isSuperAdmin } = useAccess();
   const canManageFonts = isSuperAdmin || can(PERMISSIONS.FONTS_MANAGE);
 
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = fontSettingsCrud.useList({
-    orderBy: { column: "created_at", ascending: false },
-    skip: !canManageFonts,
-  });
+  const { data, isLoading, isError, error, isFetching, refetch } =
+    fontSettingsCrud.useList({
+      orderBy: { column: "created_at", ascending: false },
+      skip: !canManageFonts,
+    });
 
   const createMutation = fontSettingsCrud.useCreate();
   const updateMutation = fontSettingsCrud.useUpdate();
   const deleteMutation = fontSettingsCrud.useDelete();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("table");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editData, setEditData] = useState<ITextConfig | null>(null);
-  const [inspectTarget, setInspectTarget] = useState<ITextConfig | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ITextConfig | null>(null);
 
   const configs = useMemo<ITextConfig[]>(() => {
@@ -110,6 +143,14 @@ export function FontConfigurationPage() {
       });
     });
   }, [configs, searchQuery]);
+
+  const getId = useCallback((item: ITextConfig) => item.id, []);
+  const workspace = useMasterDetailState({
+    items: filteredConfigs,
+    getId,
+  });
+
+  const selectedConfig = workspace.selectedItem;
 
   const stats = useMemo(() => {
     let customOverrideCount = 0;
@@ -158,16 +199,6 @@ export function FontConfigurationPage() {
     }
   };
 
-  const handleOpenCreate = () => {
-    setEditData(null);
-    setDialogOpen(true);
-  };
-
-  const handleOpenEdit = (config: ITextConfig) => {
-    setEditData(config);
-    setDialogOpen(true);
-  };
-
   const handleSubmitConfig = async (
     payload: ITextConfigCreate,
     editId?: string
@@ -179,12 +210,12 @@ export function FontConfigurationPage() {
           payload: { id: editId, ...payload },
         });
         notify.success(`Updated font configuration for "${updated.name}"`);
+        workspace.completeSave(updated.id);
       } else {
         const created = await createMutation.mutateAsync(payload);
         notify.success(`Created font configuration for "${created.name}"`);
+        workspace.completeSave(created.id);
       }
-      setDialogOpen(false);
-      setEditData(null);
     } catch (err) {
       const msg =
         err instanceof Error
@@ -201,8 +232,8 @@ export function FontConfigurationPage() {
     const deletedName = deleteTarget.name;
     try {
       await deleteMutation.mutateAsync(deletedId);
-      if (inspectTarget?.id === deletedId) {
-        setInspectTarget(null);
+      if (workspace.selectedId === deletedId) {
+        workspace.setSelectedId(null);
       }
       setDeleteTarget(null);
       notify.success(`Deleted font configuration "${deletedName}"`);
@@ -217,174 +248,357 @@ export function FontConfigurationPage() {
 
   if (!canManageFonts) {
     return (
-      <PageContainer>
+      <div className="flex h-full items-center justify-center p-8">
         <AccessRestrictedState description="You do not have permission to view or manage global font configurations." />
-      </PageContainer>
+      </div>
     );
   }
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title="Font Configuration"
-        description="Manage global language font height presets and height-tiered LED signboard font families."
-        icon={<Type />}
-        count={configs.length}
-        badge={
-          <Badge variant="outline" className="font-medium">
-            Super Admin
-          </Badge>
-        }
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={isFetching}
-              onClick={handleRefresh}
-            >
-              <RefreshCw
-                aria-hidden="true"
-                data-icon="inline-start"
-                className={isFetching ? "animate-spin" : undefined}
-              />
-              Refresh
-            </Button>
-            <Button type="button" size="sm" onClick={handleOpenCreate}>
-              <Plus aria-hidden="true" data-icon="inline-start" />
-              Add Language Setting
-            </Button>
-          </>
-        }
-      />
+  const parsedSelected = selectedConfig
+    ? parseFontConfigStructure(
+        typeof selectedConfig.config === "string" ||
+          (selectedConfig.config && typeof selectedConfig.config === "object")
+          ? selectedConfig.config
+          : undefined
+      )
+    : null;
 
-      {/* KPI Metrics Row */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Configured Languages"
-          value={stats.totalLanguages}
-          description="Active font setting profiles"
-          icon={<Languages />}
-          featured
+  const masterPanel = (
+    <MasterListPanel
+      title="Font Settings"
+      icon={<Type />}
+      count={filteredConfigs.length}
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Search language, code, height, or family..."
+      summary={
+        <CompactMetricStrip
+          items={[
+            { label: "Languages", value: stats.totalLanguages, tone: "brand" },
+            { label: "Overrides", value: stats.customOverrides, tone: "info" },
+            { label: "Heights", value: stats.uniqueHeights, tone: "success" },
+          ]}
         />
-        <StatCard
-          label="Custom Family Overrides"
-          value={stats.customOverrides}
-          description="Non-default script font mappings"
-          icon={<SlidersHorizontal />}
-          tone="info"
-        />
-        <StatCard
-          label="Distinct Height Presets"
-          value={stats.uniqueHeights}
-          description="Pixel tiers across languages"
-          icon={<Ruler />}
-          tone="success"
-        />
-        <StatCard
-          label="LED Display Zones"
-          value={stats.totalZones}
-          description="Text, Side, Upper, Lower, Routes"
-          icon={<Layers />}
-          tone="muted"
-        />
-      </div>
-
-      {/* Action Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs sm:flex-row sm:items-center">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search language, code, height, or font family..."
-          className="w-full sm:max-w-md"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-          <span className="text-xs font-medium text-muted-foreground tabular-nums">
-            Showing {filteredConfigs.length} of {configs.length}
-          </span>
-
-          <ToggleGroup
-            value={[viewMode]}
-            onValueChange={(next) => {
-              const mode = next[0] as ViewMode | undefined;
-              if (mode) setViewMode(mode);
-            }}
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label="Font configuration layout mode"
+      }
+      headerActions={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon-sm"
+            disabled={isFetching}
+            onClick={handleRefresh}
+            aria-label="Refresh font configurations"
+            title="Refresh"
           >
-            <ToggleGroupItem value="table" aria-label="Table view" className="gap-1.5 px-2.5">
-              <Table2 className="size-3.5" />
-              Table
-            </ToggleGroupItem>
-            <ToggleGroupItem value="cards" aria-label="Cards view" className="gap-1.5 px-2.5">
-              <LayoutGrid className="size-3.5" />
-              Cards
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-      </div>
+            <RefreshCw className={cn(isFetching && "animate-spin")} />
+          </Button>
+          <Button type="button" size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Add
+          </Button>
+        </>
+      }
+      isLoading={isLoading}
+      isError={isError}
+      errorTitle="Failed to load font configurations"
+      errorDescription={
+        error instanceof Error
+          ? error.message
+          : "An unexpected error occurred while fetching font settings."
+      }
+      onRetry={() => refetch()}
+      isEmpty={filteredConfigs.length === 0}
+      emptyIcon={<Languages className="size-5 text-muted-foreground" />}
+      emptyTitle="No font configurations found"
+      emptyDescription={
+        searchQuery.trim()
+          ? `No font settings match "${searchQuery}".`
+          : "Create a language font profile to define LED height presets and font families."
+      }
+      emptyAction={
+        searchQuery.trim() ? (
+          <Button variant="neutral" size="sm" onClick={() => setSearchQuery("")}>
+            Clear Search
+          </Button>
+        ) : (
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Add Language Setting
+          </Button>
+        )
+      }
+      onListKeyDown={workspace.handleListKeyDown}
+    >
+      {filteredConfigs.map((item) => {
+        const parsed = parseFontConfigStructure(
+          typeof item.config === "string" ||
+            (item.config && typeof item.config === "object")
+            ? item.config
+            : undefined
+        );
+        const configuredZones = texts.filter((k) => {
+          const z = parsed[k];
+          return Boolean(
+            z.fontHeight || z.fontFamily8 || z.fontFamily16 || z.fontFamily32
+          );
+        }).length;
 
-      {/* Main Content */}
-      {isError ? (
-        <ErrorState
-          title="Failed to load font configurations"
-          message={
-            error instanceof Error
-              ? error.message
-              : "An unexpected error occurred while fetching font settings."
-          }
-          onRetry={() => refetch()}
-        />
-      ) : viewMode === "table" ? (
-        <FontSettingsTable
-          configs={filteredConfigs}
-          isLoading={isLoading}
-          hasSearch={Boolean(searchQuery.trim())}
-          onInspect={setInspectTarget}
-          onEdit={handleOpenEdit}
-          onDelete={setDeleteTarget}
-          onAddNew={handleOpenCreate}
-        />
-      ) : (
-        <FontSettingsCardGrid
-          configs={filteredConfigs}
-          isLoading={isLoading}
-          hasSearch={Boolean(searchQuery.trim())}
-          onInspect={setInspectTarget}
-          onEdit={handleOpenEdit}
-          onDelete={setDeleteTarget}
-          onAddNew={handleOpenCreate}
-        />
-      )}
+        return (
+          <MasterListItem
+            key={item.id}
+            selected={workspace.mode !== "create" && workspace.selectedId === item.id}
+            onSelect={() => workspace.selectItem(item.id)}
+            leading={
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle font-mono text-xs font-bold uppercase text-brand-subtle-foreground">
+                {item.code.slice(0, 3)}
+              </span>
+            }
+            title={<span className="capitalize">{item.name}</span>}
+            subtitle={`Updated ${formatDate(item.updated_at || item.created_at)}`}
+            trailing={
+              <Badge variant="secondary" className="font-mono text-[10px] tabular-nums">
+                {configuredZones}/{texts.length}
+              </Badge>
+            }
+          />
+        );
+      })}
+    </MasterListPanel>
+  );
 
-      {/* Create / Edit Modal Dialog */}
-      <FontConfigDialog
-        open={dialogOpen}
-        onOpenChange={(next) => {
-          setDialogOpen(next);
-          if (!next) setEditData(null);
-        }}
-        initialData={editData}
+  const detailPanel =
+    workspace.mode === "create" || workspace.mode === "edit" ? (
+      <FontConfigFormPanel
+        initialData={workspace.mode === "edit" ? selectedConfig : null}
         existingConfigs={configs}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
+        onCancel={workspace.cancelForm}
+        onDirtyChange={workspace.setIsDirty}
         onSubmitConfig={handleSubmitConfig}
       />
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!selectedConfig || !parsedSelected}
+        emptyIcon={<Languages className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a language configuration"
+        emptyDescription="Choose a language profile from the left list to inspect its 6 LED display zones and font height tiers."
+        emptyAction={
+          <Button size="sm" onClick={workspace.startCreate}>
+            <Plus data-icon="inline-start" />
+            Add Language Setting
+          </Button>
+        }
+        icon={<Languages />}
+        title={
+          selectedConfig ? (
+            <span className="capitalize">{selectedConfig.name}</span>
+          ) : undefined
+        }
+        subtitle={
+          selectedConfig
+            ? `Created ${formatDate(selectedConfig.created_at)}${
+                selectedConfig.updated_at
+                  ? ` · Updated ${formatDate(selectedConfig.updated_at)}`
+                  : ""
+              }`
+            : undefined
+        }
+        badges={
+          selectedConfig && (
+            <Badge variant="brand" className="font-mono uppercase">
+              {selectedConfig.code}
+            </Badge>
+          )
+        }
+        actions={
+          selectedConfig && (
+            <>
+              <Button
+                variant="neutral"
+                size="sm"
+                onClick={() => workspace.startEdit(selectedConfig.id)}
+              >
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteTarget(selectedConfig)}
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete
+              </Button>
+            </>
+          )
+        }
+      >
+        {selectedConfig && parsedSelected && (() => {
+          const configuredZoneCount = texts.filter((k) => {
+            const z = parsedSelected[k];
+            return Boolean(
+              z.fontHeight || z.fontFamily8 || z.fontFamily16 || z.fontFamily32
+            );
+          }).length;
+          const uniquePresetHeights = new Set(
+            texts.flatMap((k) =>
+              parsedSelected[k].fontHeight
+                .split(",")
+                .map((h) => h.trim())
+                .filter(Boolean)
+            )
+          ).size;
 
-      {/* Read-Only Zone Inspector Modal */}
-      <FontConfigDetailsDialog
-        config={inspectTarget}
-        open={Boolean(inspectTarget)}
-        onOpenChange={(next) => {
-          if (!next) setInspectTarget(null);
-        }}
-        onEdit={handleOpenEdit}
+          return (
+            <>
+              <DetailMetricGrid
+                items={[
+                  {
+                    label: "Language Code",
+                    value: (
+                      <span className="font-mono uppercase">
+                        {selectedConfig.code}
+                      </span>
+                    ),
+                    caption: selectedConfig.name,
+                    icon: <Languages />,
+                    tone: "brand",
+                  },
+                  {
+                    label: "Configured Zones",
+                    value: `${configuredZoneCount} / ${texts.length}`,
+                    caption:
+                      configuredZoneCount === texts.length
+                        ? "All display zones customized"
+                        : "Remaining use fallback",
+                    icon: <Layers />,
+                    tone: configuredZoneCount === texts.length ? "success" : "info",
+                  },
+                  {
+                    label: "Height Presets",
+                    value: uniquePresetHeights,
+                    caption: "Unique pixel tiers",
+                    icon: <Type />,
+                    tone: "warning",
+                  },
+                  {
+                    label: "Last Updated",
+                    value: formatDate(
+                      selectedConfig.updated_at || selectedConfig.created_at
+                    ),
+                    caption: `Created ${formatDate(selectedConfig.created_at)}`,
+                    icon: <Calendar />,
+                    tone: "neutral",
+                  },
+                ]}
+              />
+
+              <DetailSection
+                title="LED Display Zone Specifications"
+                description="Height presets and height-tiered font families applied during bitmap generation."
+                icon={<Layers />}
+                tone="brand"
+              >
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {texts.map((zoneKey) => {
+                    const meta = FONT_ZONE_META[zoneKey];
+                    const zoneProps = parsedSelected[zoneKey];
+                    const ZoneIcon = ZONE_ICONS[zoneKey];
+                    const zoneTone = ZONE_CARD_TONE[meta.badgeVariant];
+                    const rows = [
+                      { label: "Font Height", value: zoneProps.fontHeight },
+                      { label: "Family (≤8px)", value: zoneProps.fontFamily8 },
+                      { label: "Family (9–16px)", value: zoneProps.fontFamily16 },
+                      { label: "Family (>16px)", value: zoneProps.fontFamily32 },
+                    ];
+                    const hasAnyCustom = rows.some((r) => Boolean(r.value));
+
+                    return (
+                      <Card
+                        key={zoneKey}
+                        className="gap-0 overflow-hidden border border-border/90 bg-card py-0 shadow-surface ring-0 transition-colors hover:border-brand-border/70"
+                      >
+                        <CardHeader
+                          className={cn(
+                            "border-b border-border/80 px-3.5 py-3",
+                            zoneTone.header
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={cn(
+                                  "flex size-8 shrink-0 items-center justify-center rounded-lg border shadow-2xs",
+                                  zoneTone.icon
+                                )}
+                              >
+                                <ZoneIcon className="size-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <CardTitle className="truncate text-sm font-semibold text-foreground">
+                                  {meta.label}
+                                </CardTitle>
+                                <p className="truncate font-mono text-[10px] text-muted-foreground">
+                                  {meta.shortLabel}
+                                </p>
+                              </div>
+                            </div>
+                            <Badge
+                              variant={hasAnyCustom ? meta.badgeVariant : "secondary"}
+                              className="shrink-0 text-[10px]"
+                            >
+                              {hasAnyCustom ? "Custom" : "Default"}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+
+                        <CardContent className="divide-y divide-border/60 px-3.5 py-1.5 text-xs">
+                          {rows.map((row) => (
+                            <div
+                              key={row.label}
+                              className="flex items-center justify-between gap-2 py-2"
+                            >
+                              <span className="text-muted-foreground">
+                                {row.label}
+                              </span>
+                              {row.value ? (
+                                <span
+                                  className="max-w-[58%] truncate rounded-md border border-border/80 bg-surface-sunken px-2 py-0.5 text-right font-mono text-[11px] font-semibold text-foreground"
+                                  title={row.value}
+                                >
+                                  {row.value}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] italic text-muted-foreground/70">
+                                  Fallback
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </DetailSection>
+            </>
+          );
+        })()}
+      </DetailWorkspacePanel>
+    );
+
+  return (
+    <>
+      <MasterDetailLayout
+        master={masterPanel}
+        detail={detailPanel}
+        unsavedDialogOpen={workspace.showUnsavedDialog}
+        onConfirmDiscard={workspace.confirmDiscard}
+        onDismissUnsaved={workspace.dismissUnsavedDialog}
       />
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmAlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(next) => {
@@ -403,7 +617,7 @@ export function FontConfigurationPage() {
         loading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
       />
-    </PageContainer>
+    </>
   );
 }
 

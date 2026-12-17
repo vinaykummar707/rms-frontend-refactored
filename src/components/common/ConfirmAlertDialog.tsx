@@ -32,7 +32,7 @@ interface ConfirmAlertDialogProps {
 const MEDIA_TONE_CLASSES: Record<ConfirmTone, string> = {
   destructive: "bg-destructive/10 text-destructive",
   warning: "bg-warning/15 text-warning",
-  default: "bg-primary/10 text-primary",
+  default: "bg-primary/10 text-brand-text",
 };
 
 /**

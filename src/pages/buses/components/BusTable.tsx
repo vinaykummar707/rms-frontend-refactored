@@ -115,7 +115,7 @@ export function BusTable({
   if (buses.length === 0) {
     return (
       <EmptyState
-        icon={<Bus className="size-5 text-primary" />}
+        icon={<Bus className="size-5 text-brand-text" />}
         title="No buses registered"
         description="No buses match the current depot or search criteria. Register a bus to assign its Wi-Fi IP and camera IP addresses."
       />
@@ -220,7 +220,7 @@ export function BusTable({
                             className="inline-flex items-center gap-1.5 rounded-md border border-brand-border/50 bg-surface-tinted/50 px-2 py-0.5 text-xs"
                             title={metaParts.length > 0 ? metaParts.join(" • ") : undefined}
                           >
-                            <Camera className="size-3 shrink-0 text-primary" />
+                            <Camera className="size-3 shrink-0 text-brand-text" />
                             {cam.label && (
                               <span className="font-medium text-foreground">
                                 {cam.label}:
@@ -292,7 +292,7 @@ export function BusTable({
                           <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
                             {latest.speed_kmh != null && (
                               <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                                <Gauge className="size-3 text-primary" />
+                                <Gauge className="size-3 text-brand-text" />
                                 {Math.round(latest.speed_kmh)} km/h
                               </span>
                             )}

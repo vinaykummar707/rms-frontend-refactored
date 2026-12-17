@@ -183,7 +183,7 @@ export function StatCard({
             className={cn(
               "flex size-10 shrink-0 items-center justify-center rounded-xl border shadow-2xs [&_svg]:size-5",
               featured
-                ? "border-sidebar-primary/30 bg-sidebar-primary/20 text-sidebar-primary"
+                ? "border-surface-brand-foreground/20 bg-surface-brand-foreground/10 text-surface-brand-foreground"
                 : toneStyles.icon
             )}
           >

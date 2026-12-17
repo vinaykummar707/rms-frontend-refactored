@@ -1,10 +1,12 @@
 /* Theme 15: Champagne Luxe
  * Category: Luxury | Mode: Light | Density: Balanced | Radius: 6px
  */
+:root[data-theme="champagne-luxe"],
 [data-theme="champagne-luxe"] {
-    --background: #F4F3F0;
+    color-scheme: light;
+    --background: #F5F4F2;
     --foreground: #2E251B;
-    --card: #FFFDF8;
+    --card: #FFFFFF;
     --card-foreground: #2E251B;
     --popover: #FFFDF8;
     --popover-foreground: #2E251B;
@@ -24,20 +26,21 @@
     --input: #907E5E;
     --ring: #8A6B35;
 
-    --surface: #F6F0E3;
+    --surface: #F6F5F3;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #EAE9E5;
+    --surface-sunken: #ECEBE8;
     --surface-tinted: #F3F1ED;
     --surface-brand: #302B23;
     --surface-brand-foreground: #F5EAD5;
     --surface-hover: #E9E7E0;
-    --surface-selected: #E2DAC7;
+    --surface-selected: #DDD3BC;
     --surface-selected-foreground: #241C13;
     --surface-overlay: rgba(32, 33, 36, 0.32);
 
     --brand: #7D602E;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #ECE6D6;
+    --brand-text: #6B5022;
+    --brand-subtle: #F4EFE2;
     --brand-subtle-foreground: #4A3716;
     --brand-emphasis: #59431C;
     --brand-emphasis-foreground: #FFFFFF;

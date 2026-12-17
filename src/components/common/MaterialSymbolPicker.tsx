@@ -107,7 +107,7 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
         <DialogHeader className="flex-row items-start justify-between gap-4 pr-8">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Grid className="size-5 text-primary" />
+              <Grid className="size-5 text-brand-text" />
               <DialogTitle>Select Signboard Symbol</DialogTitle>
             </div>
             <DialogDescription>
@@ -185,7 +185,7 @@ export const MaterialSymbolPicker: React.FC<MaterialSymbolPickerProps> = ({
                     className={cn(
                       "group relative flex min-h-[72px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
-                        ? "border-primary bg-primary/10 text-primary ring-1 ring-primary"
+                        ? "border-primary bg-primary/10 text-brand-text ring-1 ring-primary"
                         : "border-border/70 text-foreground hover:border-primary/50 hover:bg-muted/50"
                     )}
                     title={item.label}

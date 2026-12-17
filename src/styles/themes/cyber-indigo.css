@@ -1,10 +1,12 @@
 /* Theme 12: Cyber Indigo
  * Category: Technical | Mode: Dark | Density: Compact | Radius: 6px
  */
+:root[data-theme="cyber-indigo"],
 [data-theme="cyber-indigo"] {
-    --background: #111329;
+    color-scheme: dark;
+    --background: #12131D;
     --foreground: #E0E7FF;
-    --card: #1C2040;
+    --card: #1A1C2A;
     --card-foreground: #E0E7FF;
     --popover: #22274D;
     --popover-foreground: #E0E7FF;
@@ -23,10 +25,10 @@
     --input: #7A7E9F;
     --ring: #A5B4FC;
 
-    --surface: #161934;
+    --surface: #141522;
     --surface-raised: #22274D;
-    --surface-sunken: #0C0E20;
-    --surface-tinted: #1F234A;
+    --surface-sunken: #0C0D15;
+    --surface-tinted: #232852;
     --surface-brand: #312E81;
     --surface-brand-foreground: #E0E7FF;
     --surface-hover: #2A2F5C;
@@ -36,7 +38,8 @@
 
     --brand: #818CF8;
     --brand-foreground: #0D0F24;
-    --brand-subtle: #272B59;
+    --brand-text: #A5B4FC;
+    --brand-subtle: #232752;
     --brand-subtle-foreground: #C7D2FE;
     --brand-emphasis: #A5B4FC;
     --brand-emphasis-foreground: #0D0F24;

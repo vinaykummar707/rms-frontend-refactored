@@ -180,7 +180,7 @@ export function ThemeSelector() {
           {/* Collection-Grouped Theme Cards */}
           {filteredThemes.length === 0 ? (
             <EmptyState
-              icon={<Palette className="size-5 text-primary" />}
+              icon={<Palette className="size-5 text-brand-text" />}
               title="No matching themes"
               description="Try clearing your search query or switching appearance mode and category filters."
               action={

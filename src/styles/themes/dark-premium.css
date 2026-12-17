@@ -1,11 +1,13 @@
 /* Theme 04: Dark Premium
  * Personality: Deep teal-black obsidian surfaces, layered dark elevation, vivid teal accents, crisp contrast.
  */
+:root[data-theme="dark-premium"],
 [data-theme="dark-premium"] {
+    color-scheme: dark;
     /* Canvas & Core Surfaces */
-    --background: #102322;
+    --background: #111A1A;
     --foreground: #E0F2F1;
-    --card: #1D3634;
+    --card: #1B2726;
     --card-foreground: #E0F2F1;
     --popover: #213D3B;
     --popover-foreground: #E0F2F1;
@@ -26,21 +28,22 @@
     --ring: #2DD4BF;
 
     /* Surface Hierarchy */
-    --surface: #152B2A;
+    --surface: #141F1F;
     --surface-raised: #213D3B;
-    --surface-sunken: #0B1B1A;
-    --surface-tinted: #173835;
+    --surface-sunken: #0B1212;
+    --surface-tinted: #23403D;
     --surface-brand: #134E4A;
     --surface-brand-foreground: #E6F7F4;
     --surface-hover: #244542;
-    --surface-selected: #164E49;
+    --surface-selected: #16524C;
     --surface-selected-foreground: #99F6E4;
     --surface-overlay: rgba(4, 15, 14, 0.65);
 
     /* Brand Accents */
     --brand: #2DD4BF;
     --brand-foreground: #042F2E;
-    --brand-subtle: #164E49;
+    --brand-text: #2DD4BF;
+    --brand-subtle: #143B38;
     --brand-subtle-foreground: #99F6E4;
     --brand-emphasis: #2DD4BF;
     --brand-emphasis-foreground: #042F2E;

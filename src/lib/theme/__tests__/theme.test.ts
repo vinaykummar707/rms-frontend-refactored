@@ -105,6 +105,20 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function rgbDistance(hexA: string, hexB: string): number {
+  const parse = (hex: string) => {
+    const clean = hex.replace("#", "");
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  };
+  const [r1, g1, b1] = parse(hexA);
+  const [r2, g2, b2] = parse(hexB);
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+}
+
 describe("Multi-Theme Registry & Validation", () => {
   it("registers all 28 curated theme presets with complete metadata and collection coverage", () => {
     expect(VALID_THEME_IDS).toEqual([
@@ -357,6 +371,7 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     "--surface-overlay",
     "--brand",
     "--brand-foreground",
+    "--brand-text",
     "--brand-subtle",
     "--brand-subtle-foreground",
     "--brand-emphasis",
@@ -422,6 +437,11 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
     ["--brand-subtle-foreground", "--card"],
     ["--brand-subtle-foreground", "--background"],
     ["--brand-subtle-foreground", "--surface-tinted"],
+    ["--brand-text", "--background"],
+    ["--brand-text", "--card"],
+    ["--brand-text", "--popover"],
+    ["--brand-text", "--surface-tinted"],
+    ["--brand-text", "--surface-selected"],
     ["--sidebar-foreground", "--sidebar"],
     ["--sidebar-primary-foreground", "--sidebar-primary"],
     ["--sidebar-accent-foreground", "--sidebar-accent"],
@@ -478,8 +498,42 @@ describe("Theme Stylesheets, Contrast & Anti-Flash Bootstrap Parity", () => {
       }
 
       expect(def.preview.background).toBe(tokens.get("--background"));
+      expect(def.preview.card).toBe(tokens.get("--card"));
       expect(def.preview.border).toBe(tokens.get("--border"));
       expect(def.preview.accent).toBe(tokens.get("--accent"));
+
+      // Enforce explicit native color-scheme parity across all 28 themes
+      expect(css, `${def.id} must declare color-scheme: ${def.mode}`).toMatch(
+        new RegExp(`color-scheme\\s*:\\s*${def.mode}\\s*;`)
+      );
+
+      // Enforce surface separation & non-colliding selection vs badge fills
+      const bgCardDist = rgbDistance(
+        tokens.get("--background") ?? "",
+        tokens.get("--card") ?? ""
+      );
+      expect(
+        bgCardDist,
+        `${def.id}: --background vs --card separation (${bgCardDist.toFixed(1)})`
+      ).toBeGreaterThanOrEqual(10);
+
+      const selBadgeDist = rgbDistance(
+        tokens.get("--surface-selected") ?? "",
+        tokens.get("--brand-subtle") ?? ""
+      );
+      expect(
+        selBadgeDist,
+        `${def.id}: --surface-selected vs --brand-subtle collision (${selBadgeDist.toFixed(1)})`
+      ).toBeGreaterThanOrEqual(14);
+
+      const cardTintDist = rgbDistance(
+        tokens.get("--card") ?? "",
+        tokens.get("--surface-tinted") ?? ""
+      );
+      expect(
+        cardTintDist,
+        `${def.id}: --card vs --surface-tinted separation (${cardTintDist.toFixed(1)})`
+      ).toBeGreaterThanOrEqual(6);
 
       if (def.mode === "light") {
         const canvas = def.preview.background;

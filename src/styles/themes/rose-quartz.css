@@ -1,8 +1,10 @@
 /* Theme 09: Rose Quartz
  * Category: Expressive | Mode: Light | Density: Comfortable | Radius: 12px
  */
+:root[data-theme="rose-quartz"],
 [data-theme="rose-quartz"] {
-    --background: #F6F2F6;
+    color-scheme: light;
+    --background: #F6F4F5;
     --foreground: #541734;
     --card: #FFFFFF;
     --card-foreground: #541734;
@@ -23,20 +25,21 @@
     --input: #A27289;
     --ring: #BE185D;
 
-    --surface: #FBF0F4;
+    --surface: #F7F5F6;
     --surface-raised: #FFFFFF;
-    --surface-sunken: #ECE7ED;
+    --surface-sunken: #EDEAEC;
     --surface-tinted: #F5F0F4;
     --surface-brand: #6B2445;
     --surface-brand-foreground: #FCE7F3;
     --surface-hover: #EDE4EE;
-    --surface-selected: #EDD2E3;
+    --surface-selected: #EBC9DE;
     --surface-selected-foreground: #400F27;
     --surface-overlay: rgba(47, 27, 46, 0.32);
 
     --brand: #BE185D;
     --brand-foreground: #FFFFFF;
-    --brand-subtle: #F4E1ED;
+    --brand-text: #9E104A;
+    --brand-subtle: #F8EBF3;
     --brand-subtle-foreground: #831140;
     --brand-emphasis: #831140;
     --brand-emphasis-foreground: #FFFFFF;

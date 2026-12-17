@@ -181,7 +181,7 @@ export const WifiTransferDialog: React.FC = () => {
         {/* Dialog Header */}
         <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand-text">
               <Wifi className="size-5" />
             </div>
             <div>
@@ -195,7 +195,7 @@ export const WifiTransferDialog: React.FC = () => {
           <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Cpu className="size-4 text-primary" />
+                <Cpu className="size-4 text-brand-text" />
                 <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Bus Wi-Fi Hotspot Address
                 </span>
@@ -314,7 +314,7 @@ export const WifiTransferDialog: React.FC = () => {
                     className={cn(
                       "size-4 shrink-0",
                       isUploading
-                        ? "animate-bounce text-primary"
+                        ? "animate-bounce text-brand-text"
                         : uploadSuccess
                           ? "text-success"
                           : "text-muted-foreground"
@@ -510,7 +510,7 @@ export const WifiTransferDialog: React.FC = () => {
 
           {isExtracting && (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-6 text-xs text-muted-foreground">
-              <Spinner className="text-primary" />
+              <Spinner className="text-brand-text" />
               <span>Extracting ZIP archive in browser and preparing chunk streams...</span>
             </div>
           )}
@@ -642,7 +642,7 @@ const FileCard: React.FC<FileCardProps> = ({
                 : file.status === "failed"
                   ? "bg-destructive/10 text-destructive"
                   : file.status === "transferring"
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/10 text-brand-text"
                     : "bg-muted text-muted-foreground"
             )}
           >
@@ -751,7 +751,7 @@ const FileCard: React.FC<FileCardProps> = ({
             <CheckCircle2 className="size-3.5" /> Confirmed on STM32 FatFs SD card
           </span>
         ) : file.status === "transferring" ? (
-          <span className="text-primary italic">Streaming chunk to STM32 UART...</span>
+          <span className="text-brand-text italic">Streaming chunk to STM32 UART...</span>
         ) : (
           <span>Waiting in queue...</span>
         )}

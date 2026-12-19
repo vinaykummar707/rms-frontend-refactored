@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { useOrganizationStore } from "@/features/stores/useOrganizationStore";
 import { useRegionStore } from "@/features/stores/useRegionStore";
@@ -13,6 +14,7 @@ import { useBuses } from "@/features/buses/hooks/useBuses";
 import { notify } from "@/core/notifications/notificationService";
 import { formatDate } from "@/shared/utils/dateUtils";
 import {
+  fetchBusWithCamerasById,
   formatPacketAge,
   getBusTelemetryStatus,
   type BusTelemetryStatus,
@@ -28,6 +30,7 @@ import type {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
   SelectTrigger,
@@ -52,13 +55,25 @@ import {
 import { BusFormPanel } from "./components/BusFormPanel";
 import { DeleteBusDialog } from "./components/DeleteBusDialog";
 import { BusLiveTelemetryMap } from "./components/BusLiveTelemetryMap";
+import { GoogleMapView } from "@/components/maps/GoogleMapView";
+import { MapMarker } from "@/components/maps/MapOverlays";
+import { BusMapMarker } from "@/components/common/BusMapMarker";
+import {
+  BusTelemetrySections,
+  type TelemetryViewTab,
+} from "./components/BusTelemetrySections";
+import { BusTelemetryReportsSection } from "./components/BusTelemetryReportsSection";
 import { ExcelImportDialog } from "@/components/common/ExcelImportDialog";
-import { useDepotBusLiveTelemetry } from "@/features/buses/hooks/useBusLiveTelemetry";
+import {
+  useBusPacketStream,
+  useDepotBusLiveTelemetry,
+} from "@/features/buses/hooks/useBusLiveTelemetry";
 import { validateBusImportRows } from "@/shared/utils/excelImport";
 import { downloadCsvFile } from "@/shared/utils/csvExport";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Activity,
+  BarChart3,
   Box,
   Building2,
   Bus,
@@ -69,15 +84,19 @@ import {
   Download,
   FileSpreadsheet,
   Gauge,
+  LayoutDashboard,
   Map as MapIcon,
   Pencil,
   Plus,
   RefreshCw,
+  Terminal,
   Trash2,
   Video,
   Warehouse,
   Wifi,
 } from "lucide-react";
+
+type BusDetailTab = "overview" | "reports" | TelemetryViewTab;
 
 const TELEMETRY_BADGE_MAP: Record<
   BusTelemetryStatus,
@@ -96,7 +115,18 @@ const TELEMETRY_BADGE_MAP: Record<
 const LIST_PAGE_SIZE = 20;
 
 export function BusRegistryPage() {
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkBusId = searchParams.get("busId");
+  const deepLinkTabParam = searchParams.get("tab");
+  const initialTab: BusDetailTab =
+    deepLinkTabParam === "powertrain" ||
+    deepLinkTabParam === "map" ||
+    deepLinkTabParam === "cameras" ||
+    deepLinkTabParam === "reports" ||
+    deepLinkTabParam === "inspector"
+      ? deepLinkTabParam
+      : "overview";
+
   const {
     user,
     can,
@@ -137,10 +167,18 @@ export function BusRegistryPage() {
   const [deletingBus, setDeletingBus] = useState<IBusWithCameras | null>(null);
   const [showFleetMap, setShowFleetMap] = useState(false);
   const [fleetScope, setFleetScope] = useState<"depot" | "org">("depot");
+  const [detailTab, setDetailTab] = useState<BusDetailTab>(initialTab);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const { data: deepLinkedBus } = useQuery({
+    queryKey: ["bus-detail-with-cameras", deepLinkBusId ?? ""],
+    enabled: Boolean(deepLinkBusId),
+    staleTime: 30_000,
+    queryFn: () => fetchBusWithCamerasById(deepLinkBusId!),
+  });
 
   useEffect(() => {
     if (!canUseTelemetry) return;
@@ -363,25 +401,6 @@ export function BusRegistryPage() {
           : Boolean(selectedDepot?.id)),
   });
 
-  const handleRefresh = async () => {
-    try {
-      setIsRefreshing(true);
-      await Promise.all([
-        ...(!isPersonalScope && activeOrgId ? [refetchRegions(), refetchDepots()] : []),
-        refetchBuses(),
-        ...(isOrgFleetMap ? [refetchOrgBuses()] : []),
-        ...(canUseTelemetry && (isPersonalScope || isOrgFleetMap || selectedDepot?.id)
-          ? [refetchTelemetry()]
-          : []),
-      ]);
-      notify.success("Bus registry refreshed");
-    } catch {
-      notify.error("Failed to refresh bus registry");
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
-
   const handleSaveBus = async (
     payload: IBusCreate | IBusUpdate,
     cameras: IBusCameraInput[],
@@ -446,6 +465,73 @@ export function BusRegistryPage() {
   });
 
   const selectedBus = workspace.selectedItem;
+
+  const {
+    packets: selectedBusPackets,
+    isLoading: isSelectedPacketsLoading,
+    refetch: refetchSelectedPackets,
+  } = useBusPacketStream(
+    selectedBus?.id,
+    canUseTelemetry &&
+      !showFleetMap &&
+      workspace.mode === "view" &&
+      Boolean(selectedBus?.id)
+  );
+
+  // Sync deep-link query params (?busId=...&tab=...) once the bus list loads
+  useEffect(() => {
+    if (!deepLinkBusId) return;
+    if (deepLinkedBus?.region_id && regions.length > 0) {
+      const targetRegion = regions.find((r) => r.id === deepLinkedBus.region_id);
+      if (targetRegion && selectedRegion?.id !== targetRegion.id) {
+        setSelectedRegionInStore(targetRegion);
+        return;
+      }
+    }
+    if (deepLinkedBus?.depot_id && depots.length > 0) {
+      const targetDepot = depots.find((d) => d.id === deepLinkedBus.depot_id);
+      if (targetDepot && selectedDepot?.id !== targetDepot.id) {
+        setSelectedDepot(targetDepot);
+        return;
+      }
+    }
+    if (filteredBuses.some((b) => b.id === deepLinkBusId)) {
+      workspace.selectItem(deepLinkBusId);
+      setSearchParams({}, { replace: true });
+    }
+  }, [
+    deepLinkBusId,
+    deepLinkedBus,
+    regions,
+    depots,
+    selectedRegion?.id,
+    selectedDepot?.id,
+    setSelectedRegionInStore,
+    setSelectedDepot,
+    filteredBuses,
+    workspace,
+    setSearchParams,
+  ]);
+
+  const handleRefresh = async () => {
+    try {
+      setIsRefreshing(true);
+      await Promise.all([
+        ...(!isPersonalScope && activeOrgId ? [refetchRegions(), refetchDepots()] : []),
+        refetchBuses(),
+        ...(isOrgFleetMap ? [refetchOrgBuses()] : []),
+        ...(canUseTelemetry && (isPersonalScope || isOrgFleetMap || selectedDepot?.id)
+          ? [refetchTelemetry()]
+          : []),
+        ...(canUseTelemetry && selectedBus?.id ? [refetchSelectedPackets()] : []),
+      ]);
+      notify.success("Bus registry & live telemetry refreshed");
+    } catch {
+      notify.error("Failed to refresh bus registry");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredBuses.length / LIST_PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -798,7 +884,11 @@ export function BusRegistryPage() {
             (isOrgFleetMap ? isOrgBusesLoading : isBusesLoading) ||
             isTelemetryLoading
           }
-          onOpenTelemetry={(bus) => navigate(`/home/buses/${bus.id}/telemetry`)}
+          onOpenTelemetry={(bus) => {
+            setShowFleetMap(false);
+            workspace.selectItem(bus.id);
+            setDetailTab("powertrain");
+          }}
           fleetScope={isDepotAdmin || isPersonalScope ? "depot" : fleetScope}
           onFleetScopeChange={setFleetScope}
           canToggleScope={!isDepotAdmin && !isPersonalScope}
@@ -863,14 +953,19 @@ export function BusRegistryPage() {
         actions={
           selectedBus && (
             <>
-              {canUseTelemetry && (
+              {canUseTelemetry && detailTab !== "overview" && (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
-                  onClick={() => navigate(`/home/buses/${selectedBus.id}/telemetry`)}
+                  className="border-border bg-card text-foreground shadow-2xs hover:border-brand-border hover:bg-accent"
+                  onClick={() => void handleRefresh()}
+                  disabled={isRefreshing}
                 >
-                  <Activity data-icon="inline-start" />
-                  Live Telemetry
+                  <RefreshCw
+                    data-icon="inline-start"
+                    className={isRefreshing ? "animate-spin" : ""}
+                  />
+                  Refresh Stream
                 </Button>
               )}
               {canManage && (
@@ -899,6 +994,90 @@ export function BusRegistryPage() {
       >
         {selectedBus && (
           <>
+            {canUseTelemetry && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={[detailTab]}
+                  onValueChange={(vals) => {
+                    const next = vals[0];
+                    if (
+                      next === "overview" ||
+                      next === "powertrain" ||
+                      next === "map" ||
+                      next === "cameras" ||
+                      next === "reports" ||
+                      next === "inspector"
+                    ) {
+                      setDetailTab(next);
+                    }
+                  }}
+                  aria-label="Bus workspace section"
+                  className="w-full sm:w-auto"
+                >
+                  <ToggleGroupItem
+                    value="overview"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none"
+                  >
+                    <LayoutDashboard className="size-3.5" />
+                    <span>Overview</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="powertrain"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none"
+                  >
+                    <Gauge className="size-3.5" />
+                    <span>Powertrain &amp; CAN</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="map"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none"
+                  >
+                    <MapIcon className="size-3.5" />
+                    <span>GPS Map</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="cameras"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none tabular-nums"
+                  >
+                    <Video className="size-3.5" />
+                    <span>Cameras ({(selectedBus.bus_cameras || []).length})</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="reports"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none"
+                  >
+                    <BarChart3 className="size-3.5" />
+                    <span>Reports &amp; Alerts</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="inspector"
+                    className="flex-1 gap-1.5 px-3 text-xs sm:flex-none tabular-nums"
+                  >
+                    <Terminal className="size-3.5" />
+                    <span>Packets ({selectedBusPackets.length})</span>
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
+
+            {canUseTelemetry && detailTab !== "overview" ? (
+              detailTab === "reports" ? (
+                <BusTelemetryReportsSection bus={selectedBus} />
+              ) : (
+                <BusTelemetrySections
+                  bus={selectedBus}
+                  latestTelemetry={selectedTelemetry ?? null}
+                  packets={selectedBusPackets}
+                  isPacketsLoading={isSelectedPacketsLoading}
+                  nowMs={nowMs}
+                  activeView={detailTab}
+                />
+              )
+            ) : (
+              <>
             <DetailMetricGrid
               items={[
                 {
@@ -1030,9 +1209,7 @@ export function BusRegistryPage() {
                   <Button
                     variant="secondary"
                     size="xs"
-                    onClick={() =>
-                      navigate(`/home/buses/${selectedBus.id}/telemetry`)
-                    }
+                    onClick={() => setDetailTab("powertrain")}
                   >
                     <Activity data-icon="inline-start" />
                     Open Console
@@ -1040,40 +1217,89 @@ export function BusRegistryPage() {
                 }
               >
                 {selectedTelemetry ? (
-                  <DetailFieldGrid columns={3}>
-                    <DetailFieldRow
-                      label="Status"
-                      icon={<Activity />}
-                      tone={
-                        selectedTelemetryStatus === "moving"
-                          ? "success"
-                          : selectedTelemetryStatus === "fault"
-                            ? "destructive"
-                            : "info"
-                      }
-                      value={
-                        <Badge
-                          variant={
-                            TELEMETRY_BADGE_MAP[selectedTelemetryStatus].variant
-                          }
-                        >
-                          {TELEMETRY_BADGE_MAP[selectedTelemetryStatus].label}
-                        </Badge>
-                      }
-                    />
-                    <DetailFieldRow
-                      label="Speed"
-                      icon={<Gauge />}
-                      tone="brand"
-                      value={`${Math.round(selectedTelemetry.speed_kmh ?? 0)} km/h`}
-                      mono
-                    />
-                    <DetailFieldRow
-                      label="Last Packet"
-                      icon={<Calendar />}
-                      value={formatPacketAge(selectedTelemetry.recorded_at, nowMs)}
-                    />
-                  </DetailFieldGrid>
+                  <div className="space-y-4">
+                    <DetailFieldGrid columns={3}>
+                      <DetailFieldRow
+                        label="Status"
+                        icon={<Activity />}
+                        tone={
+                          selectedTelemetryStatus === "moving"
+                            ? "success"
+                            : selectedTelemetryStatus === "fault"
+                              ? "destructive"
+                              : "info"
+                        }
+                        value={
+                          <Badge
+                            variant={
+                              TELEMETRY_BADGE_MAP[selectedTelemetryStatus].variant
+                            }
+                          >
+                            {TELEMETRY_BADGE_MAP[selectedTelemetryStatus].label}
+                          </Badge>
+                        }
+                      />
+                      <DetailFieldRow
+                        label="Speed"
+                        icon={<Gauge />}
+                        tone="brand"
+                        value={`${Math.round(selectedTelemetry.speed_kmh ?? 0)} km/h`}
+                        mono
+                      />
+                      <DetailFieldRow
+                        label="Last Packet"
+                        icon={<Calendar />}
+                        value={formatPacketAge(selectedTelemetry.recorded_at, nowMs)}
+                      />
+                    </DetailFieldGrid>
+
+                    {selectedTelemetry.latitude != null &&
+                      selectedTelemetry.longitude != null &&
+                      Number.isFinite(selectedTelemetry.latitude) &&
+                      Number.isFinite(selectedTelemetry.longitude) && (
+                        <div className="relative h-[220px] w-full overflow-hidden rounded-xl border border-border/80 bg-surface-sunken">
+                          <GoogleMapView
+                            key={`${selectedBus.id}-${selectedTelemetry.latitude}-${selectedTelemetry.longitude}`}
+                            defaultCenter={{
+                              lat: selectedTelemetry.latitude,
+                              lng: selectedTelemetry.longitude,
+                            }}
+                            defaultZoom={15}
+                            showLayerControls={false}
+                            zoomControl={false}
+                          >
+                            <MapMarker
+                              position={{
+                                lat: selectedTelemetry.latitude,
+                                lng: selectedTelemetry.longitude,
+                              }}
+                              anchor="center"
+                              zIndex={10}
+                            >
+                              <BusMapMarker
+                                label={selectedBus.registration_number}
+                                bearing={selectedTelemetry.heading_deg}
+                                hasFault={(selectedTelemetry.dtc_codes?.length ?? 0) > 0}
+                                activePulse={selectedTelemetryStatus === "moving"}
+                                size="md"
+                                ariaLabel={`Last known location of ${selectedBus.registration_number}`}
+                              />
+                            </MapMarker>
+                          </GoogleMapView>
+                          <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20">
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="primary"
+                              onClick={() => setDetailTab("map")}
+                            >
+                              <MapIcon className="size-3" data-icon="inline-start" />
+                              Full GPS Map &amp; Replay
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                  </div>
                 ) : (
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-surface-sunken/50 p-4">
                     <p className="text-xs text-muted-foreground">
@@ -1109,11 +1335,11 @@ export function BusRegistryPage() {
                   {(selectedBus.bus_cameras || []).map((cam, idx) => (
                     <div
                       key={cam.id || idx}
-                      className="flex flex-col overflow-hidden rounded-xl border border-info/30 bg-surface-sunken/45 transition-colors hover:border-info/60"
+                      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-brand-border"
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-border/75 bg-linear-to-r from-info-subtle/55 via-card to-card px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-card px-3.5 py-2.5">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-info/35 bg-info-subtle text-info-subtle-foreground">
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground">
                             <Camera className="size-3.5" />
                           </span>
                           <span className="truncate text-sm font-semibold text-foreground">
@@ -1180,6 +1406,8 @@ export function BusRegistryPage() {
                 </div>
               )}
             </DetailSection>
+              </>
+            )}
           </>
         )}
       </DetailWorkspacePanel>

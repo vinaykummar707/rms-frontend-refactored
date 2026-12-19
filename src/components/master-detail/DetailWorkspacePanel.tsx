@@ -70,7 +70,7 @@ export function DetailWorkspacePanel({
       )}
     >
       {/* Sticky Detail Header */}
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/90 bg-linear-to-r from-surface-tinted/80 via-card to-card px-6 py-4">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/90 bg-card px-6 py-4">
         <div className="flex min-w-0 items-center gap-3.5">
           {icon && (
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground shadow-surface [&_svg]:size-5">

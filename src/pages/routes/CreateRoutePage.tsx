@@ -84,6 +84,7 @@ export const CreateRoutePage: React.FC = () => {
               front: parseConfig(data.front),
               rear: parseConfig(data.rear),
               side: parseConfig(data.side),
+              side_b: parseConfig(data.side_b),
               internal: parseConfig(data.internal),
               stops: cleanStops,
               announcement_distances: hasValidPasAnnouncementDistances(data.announcement_distances)

@@ -99,7 +99,7 @@ export function FontConfigDetailsDialog({
                 key={zoneKey}
                 className="gap-0 border-border/85 bg-card py-0 shadow-2xs"
               >
-                <CardHeader className="border-b border-border/70 bg-surface-tinted/50 px-4 py-3">
+                <CardHeader className="border-b border-border/80 bg-card px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border/60 bg-brand-subtle text-brand-subtle-foreground">

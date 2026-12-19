@@ -153,7 +153,7 @@ export function SimulationMapHud({
     <>
       <VerticalHudToolbar
         label="Map view controls"
-        className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card/95 p-1 shadow-md backdrop-blur-sm"
+        className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-elevated"
       >
         <div role="group" aria-label="View options" className="flex flex-col items-center gap-0.5">
           <HudIconButton
@@ -200,7 +200,7 @@ export function SimulationMapHud({
         <div
           role="group"
           aria-label="Camera controls"
-          className="flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card/95 p-1 shadow-md backdrop-blur-sm"
+          className="flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-elevated"
         >
           <HudIconButton
             label="Follow bus"
@@ -223,7 +223,7 @@ export function SimulationMapHud({
         <div
           role="group"
           aria-label="Zoom controls"
-          className="flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card/95 p-1 shadow-md backdrop-blur-sm"
+          className="flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-elevated"
         >
           <HudIconButton label="Zoom in" tooltip="Zoom in" onClick={onZoomIn}>
             <Plus aria-hidden="true" />

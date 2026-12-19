@@ -185,12 +185,21 @@ export function SloganAudioStudioPanel({
   };
 
   return (
-    <div className="space-y-3 pt-2.5 border-t border-border/60">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-          <Volume2 className="size-3.5 text-brand-text" />
-          <span>Slide Announcement Audio</span>
-        </span>
+    <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+      <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-card px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground">
+            <Volume2 className="size-3.5" />
+          </span>
+          <div className="min-w-0">
+            <span className="block truncate text-xs font-semibold text-foreground">
+              Slide Announcement Audio
+            </span>
+            <span className="block truncate text-[11px] text-muted-foreground">
+              {audioFileUrl ? "Audio clip attached" : "Attach premade or synthesize via TTS"}
+            </span>
+          </div>
+        </div>
         {canPickPremade && onOpenPremadePicker && (
           <Button
             type="button"
@@ -199,187 +208,196 @@ export function SloganAudioStudioPanel({
             onClick={onOpenPremadePicker}
             disabled={isSynthesizing || isDeleting}
           >
-            <FileAudio className="size-3" data-icon="inline-start" />
+            <FileAudio data-icon="inline-start" />
             Pick Premade
           </Button>
         )}
       </div>
 
-      {/* Attached Audio Playback & Delete Strip */}
-      {audioFileUrl && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-          <span
-            className="text-xs font-mono text-warning truncate min-w-0"
-            title={audioFileName || "slogan-audio.mp3"}
-          >
-            {audioFileName || "slogan-audio.mp3"}
-          </span>
+      <div className="flex flex-col gap-3 p-3.5">
+        {/* Attached Audio Playback & Delete Strip */}
+        {audioFileUrl && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-success/35 bg-success-subtle text-success-subtle-foreground">
+                <FileAudio className="size-3.5" />
+              </span>
+              <span
+                className="truncate font-mono text-xs font-semibold text-foreground"
+                title={audioFileName || "slogan-audio.mp3"}
+              >
+                {audioFileName || "slogan-audio.mp3"}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <Button
-              type="button"
-              size="xs"
-              variant={isPlayingAudio ? "primary" : "neutral"}
-              onClick={() => onTogglePlay(audioFileUrl)}
-              disabled={isDeleting}
-            >
-              {isPlayingAudio ? (
-                <>
-                  <Square className="size-3 fill-current" data-icon="inline-start" />
-                  <span>Stop</span>
-                </>
-              ) : (
-                <>
-                  <Play className="size-3 fill-current" data-icon="inline-start" />
-                  <span>Play</span>
-                </>
-              )}
-            </Button>
-
-            <ActionTooltip
-              label={
-                isOnDemandOwned
-                  ? "Delete generated audio from Supabase Storage"
-                  : "Remove attached audio from slide"
-              }
-            >
+            <div className="flex items-center gap-1 shrink-0">
               <Button
                 type="button"
-                size="icon-xs"
-                variant="destructive"
-                onClick={handleDeleteAudio}
-                disabled={isDeleting || isSynthesizing}
-                aria-label={
+                size="xs"
+                variant={isPlayingAudio ? "primary" : "secondary"}
+                onClick={() => onTogglePlay(audioFileUrl)}
+                disabled={isDeleting}
+              >
+                {isPlayingAudio ? (
+                  <>
+                    <Square className="fill-current" data-icon="inline-start" />
+                    <span>Stop</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="fill-current" data-icon="inline-start" />
+                    <span>Play</span>
+                  </>
+                )}
+              </Button>
+
+              <ActionTooltip
+                label={
                   isOnDemandOwned
                     ? "Delete generated audio from Supabase Storage"
                     : "Remove attached audio from slide"
                 }
               >
-                {isDeleting ? <Spinner /> : <Trash2 className="size-3.5" />}
-              </Button>
-            </ActionTooltip>
-          </div>
-        </div>
-      )}
-
-      {/* Compact On-Demand Edge-TTS Generator Card (gated by tts_studio toggle) */}
-      {canUseTTS && (
-        <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-warning shrink-0" />
-              <span className="text-xs font-semibold text-foreground">
-                On-Demand Audio Generation
-              </span>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="destructive"
+                  onClick={handleDeleteAudio}
+                  disabled={isDeleting || isSynthesizing}
+                  aria-label={
+                    isOnDemandOwned
+                      ? "Delete generated audio from Supabase Storage"
+                      : "Remove attached audio from slide"
+                  }
+                >
+                  {isDeleting ? <Spinner /> : <Trash2 className="size-3.5" />}
+                </Button>
+              </ActionTooltip>
             </div>
-            <span className="text-xs text-muted-foreground">Uses typed text</span>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Voice Language */}
-            <Field>
-              <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
-                <Languages className="size-3" />
-                Voice Language
-              </FieldLabel>
-              <Select
-                value={ttsLanguage}
-                onValueChange={(val) => {
-                  if (val) setTtsLanguage(val);
+        {/* Compact On-Demand Edge-TTS Generator Card (gated by tts_studio toggle) */}
+        {canUseTTS && (
+          <div className="flex flex-col gap-3 rounded-xl border border-brand-border/65 bg-surface-tinted/40 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground">
+                  <Sparkles className="size-3.5" />
+                </span>
+                <span className="text-xs font-semibold text-foreground">
+                  On-Demand Edge-TTS
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground">Uses typed text</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {/* Voice Language */}
+              <Field>
+                <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Languages className="size-3" />
+                  Voice Language
+                </FieldLabel>
+                <Select
+                  value={ttsLanguage}
+                  onValueChange={(val) => {
+                    if (val) setTtsLanguage(val);
+                  }}
+                  items={EDGE_TTS_LANGUAGE_OPTIONS}
+                >
+                  <SelectTrigger className="w-full bg-card" aria-label="Voice Language">
+                    <SelectValue placeholder="Language" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56">
+                    <SelectGroup>
+                      {INDIAN_LANGUAGES.map((lang) => (
+                        <SelectItem key={lang.code} value={lang.code}>
+                          {lang.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              {/* Speed */}
+              <Field>
+                <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Gauge className="size-3" />
+                  Speed
+                </FieldLabel>
+                <Select
+                  value={ttsRate}
+                  onValueChange={(val) => {
+                    if (val) setTtsRate(val);
+                  }}
+                  items={EDGE_TTS_SPEED_OPTIONS as unknown as { value: string; label: string }[]}
+                >
+                  <SelectTrigger className="w-full bg-card" aria-label="Speech Speed">
+                    <SelectValue placeholder="Speed" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {EDGE_TTS_SPEED_OPTIONS.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              {/* Gender Toggle */}
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                value={[ttsGender]}
+                onValueChange={(vals) => {
+                  const next = vals[0];
+                  if (next === "female" || next === "male") {
+                    setTtsGender(next);
+                  }
                 }}
-                items={EDGE_TTS_LANGUAGE_OPTIONS}
+                aria-label="Voice gender"
               >
-                <SelectTrigger className="w-full bg-background" aria-label="Voice Language">
-                  <SelectValue placeholder="Language" />
-                </SelectTrigger>
-                <SelectContent className="max-h-56">
-                  <SelectGroup>
-                    {INDIAN_LANGUAGES.map((lang) => (
-                      <SelectItem key={lang.code} value={lang.code}>
-                        {lang.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
+                <ToggleGroupItem value="female">Female</ToggleGroupItem>
+                <ToggleGroupItem value="male">Male</ToggleGroupItem>
+              </ToggleGroup>
 
-            {/* Speed */}
-            <Field>
-              <FieldLabel className="text-xs text-muted-foreground flex items-center gap-1">
-                <Gauge className="size-3" />
-                Speed
-              </FieldLabel>
-              <Select
-                value={ttsRate}
-                onValueChange={(val) => {
-                  if (val) setTtsRate(val);
-                }}
-                items={EDGE_TTS_SPEED_OPTIONS as unknown as { value: string; label: string }[]}
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleGenerate}
+                disabled={isSynthesizing || isDeleting || !trimmedSlideText}
+                className="flex-1"
               >
-                <SelectTrigger className="w-full bg-background" aria-label="Speech Speed">
-                  <SelectValue placeholder="Speed" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {EDGE_TTS_SPEED_OPTIONS.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>
-                        {s.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
+                {isSynthesizing ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    <span>Generating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles data-icon="inline-start" />
+                    <span>{audioFileUrl ? "Regenerate Audio" : "Generate Audio"}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {errorMsg && (
+              <FieldError className="flex items-center gap-1.5 text-xs">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>{errorMsg}</span>
+              </FieldError>
+            )}
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            {/* Gender Toggle */}
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              value={[ttsGender]}
-              onValueChange={(vals) => {
-                const next = vals[0];
-                if (next === "female" || next === "male") {
-                  setTtsGender(next);
-                }
-              }}
-              aria-label="Voice gender"
-            >
-              <ToggleGroupItem value="female">Female</ToggleGroupItem>
-              <ToggleGroupItem value="male">Male</ToggleGroupItem>
-            </ToggleGroup>
-
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleGenerate}
-              disabled={isSynthesizing || isDeleting || !trimmedSlideText}
-              className="flex-1"
-            >
-              {isSynthesizing ? (
-                <>
-                  <Spinner data-icon="inline-start" />
-                  <span>Generating...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="size-3.5" data-icon="inline-start" />
-                  <span>{audioFileUrl ? "Regenerate Audio" : "Generate Audio"}</span>
-                </>
-              )}
-            </Button>
-          </div>
-
-          {errorMsg && (
-            <FieldError className="flex items-center gap-1.5 text-xs">
-              <AlertCircle className="size-3.5 shrink-0" />
-              <span>{errorMsg}</span>
-            </FieldError>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

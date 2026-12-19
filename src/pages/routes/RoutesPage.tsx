@@ -1074,12 +1074,15 @@ export function RoutesPage() {
               front_format: "two",
               front_height: "32",
               front_width: "192",
-              side_format: "two",
-              side_height: "16",
-              side_width: "160",
               rear_format: "single",
               rear_height: "16",
               rear_width: "96",
+              side_format: "two",
+              side_height: "16",
+              side_width: "160",
+              side_b_format: "two",
+              side_b_height: "16",
+              side_b_width: "160",
               internal_format: "single",
               internal_height: "16",
               internal_width: "160",
@@ -1097,8 +1100,9 @@ export function RoutesPage() {
             })
           }
           onImportBatch={async (items) => {
-            const [stageColRes, stopsRes, stageAudiosRes] = await Promise.all([
+            const [stageColRes, sideBColRes, stopsRes, stageAudiosRes] = await Promise.all([
               supabase.from("routes").select("stage_audios").limit(1),
+              supabase.from("routes").select("side_b").limit(1),
               canUsePAS
                 ? supabase
                     .from("stops")
@@ -1111,6 +1115,7 @@ export function RoutesPage() {
             ]);
 
             const includeStageAudiosColumn = !stageColRes.error;
+            const includeSideBColumn = !sideBColRes.error;
             const { payloads, failedBitmaps } = await buildV2RoutesBatchPayloads({
               items,
               organizationId: activeOrgId,
@@ -1118,6 +1123,7 @@ export function RoutesPage() {
               createdBy: user?.id || "",
               canUsePAS,
               includeStageAudiosColumn,
+              includeSideBColumn,
               depotStops: (stopsRes as any)?.data || [],
               stageAudios: (stageAudiosRes as any)?.data || [],
               getFontFamily: getFontFileByLanguage,

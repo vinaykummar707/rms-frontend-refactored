@@ -16,7 +16,11 @@ import {
 import { env } from "@/config/env";
 import axios from "axios";
 import type { IRoute, IRouteCreate } from "@/shared/types/route";
-import type { IRouteStopRecord, Simulation } from "@/shared/types/routeConfigV2";
+import {
+  BOARD_KEYS,
+  type IRouteStopRecord,
+  type Simulation,
+} from "@/shared/types/routeConfigV2";
 import {
   hasValidPasAnnouncementDistances,
   normalizePasAnnouncementDistances,
@@ -132,7 +136,7 @@ export async function createReturnRoute(
   const newSource = originalRoute.destination || originalRoute.source;
   const newDestination = originalRoute.source || originalRoute.destination;
 
-  // 3. Reverse V2 signboard slides across front, side, rear, and internal and regenerate bitmaps
+  // 3. Reverse V2 signboard slides across front, rear, side (Side A), side_b (Side B), and internal and regenerate bitmaps
   const prevFields: RouteFieldValues = {
     routeNumber: originalRoute.route_number || "",
     routeNumber1: originalRoute.route_number_1 || "",
@@ -150,13 +154,12 @@ export async function createReturnRoute(
     via: reversedVia,
   };
 
-  const boardKeys = ["front", "side", "rear", "internal"] as const;
   const getFontFamily =
     options?.getFontFamily ?? ((lang: string) => getFallbackFontFamily(lang));
   const isSplitRoute = Boolean(originalRoute.is_split_route);
 
   const boardResults = await Promise.all(
-    boardKeys.map(async (board) => {
+    BOARD_KEYS.map(async (board) => {
       const rawBoard = originalRoute[board];
       const parsedBoard = parseRouteSignboardField(rawBoard);
       if (!Array.isArray(parsedBoard)) {
@@ -236,8 +239,9 @@ export async function createReturnRoute(
     via: reversedVia,
     stops: reversedStops,
     front: updatedBoards.front,
-    side: updatedBoards.side,
     rear: updatedBoards.rear,
+    side: updatedBoards.side,
+    ...("side_b" in originalRoute ? { side_b: updatedBoards.side_b } : {}),
     internal: updatedBoards.internal,
     config: swappedConfig,
     route_number: newRouteNumber,
@@ -448,8 +452,9 @@ export async function exportRoutes(
     return {
       ...r,
       front: parseRouteSignboardField(r.front),
-      side: parseRouteSignboardField(r.side),
       rear: parseRouteSignboardField(r.rear),
+      side: parseRouteSignboardField(r.side),
+      side_b: parseRouteSignboardField(r.side_b) ?? [],
       internal: parseRouteSignboardField(r.internal),
       stops: parseRouteSignboardField(r.stops),
       stage_audios: parseRouteSignboardField((r as any).stage_audios),

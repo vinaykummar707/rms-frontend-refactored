@@ -1,4 +1,5 @@
 import { Suspense, useMemo } from "react";
+import { MapPin, Navigation } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
@@ -52,15 +53,20 @@ export function JourneyFlow({
             </span>
             <span aria-hidden="true" className="w-0.5 flex-1 bg-border" />
           </div>
-          <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-3 py-2 shadow-2xs hover:border-brand-border/60 hover:bg-surface-hover/50 transition-colors">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">
-                {source || <span className="italic font-normal text-muted-foreground">Origin</span>}
-              </p>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Badge variant="success" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
-                  Source
-                </Badge>
+          <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs transition-colors hover:border-brand-border">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-success/35 bg-success-subtle text-success-subtle-foreground">
+                <Navigation className="size-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {source || <span className="italic font-normal text-muted-foreground">Origin</span>}
+                </p>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <Badge variant="success" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
+                    Source
+                  </Badge>
+                </div>
               </div>
             </div>
           </div>
@@ -76,13 +82,18 @@ export function JourneyFlow({
                 </span>
                 <span aria-hidden="true" className="w-0.5 flex-1 bg-border" />
               </div>
-              <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-3 py-2 shadow-2xs hover:border-brand-border/60 hover:bg-surface-hover/50 transition-colors">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-foreground">{via.name}</p>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
-                      Via #{index + 1}
-                    </Badge>
+              <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs transition-colors hover:border-brand-border">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground">
+                    <MapPin className="size-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-foreground">{via.name}</p>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <Badge variant="brand" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
+                        Via #{index + 1}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -94,7 +105,7 @@ export function JourneyFlow({
               <span aria-hidden="true" className="min-h-6 w-0.5 flex-1 border-l-2 border-dashed border-border/80" />
             </div>
             <div className="my-1 flex min-w-0 flex-1 items-center px-1">
-              <span className="rounded-md border border-dashed border-border bg-card px-2.5 py-1 text-[11px] italic text-muted-foreground">
+              <span className="rounded-lg border border-dashed border-border bg-card px-2.5 py-1 text-[11px] italic text-muted-foreground">
                 Non-stop direct trip
               </span>
             </div>
@@ -109,15 +120,20 @@ export function JourneyFlow({
             </span>
             <span aria-hidden="true" className="w-0.5 flex-1 bg-transparent" />
           </div>
-          <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-3 py-2 shadow-2xs hover:border-brand-border/60 hover:bg-surface-hover/50 transition-colors">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">
-                {destination || <span className="italic font-normal text-muted-foreground">Terminus</span>}
-              </p>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
-                  Destination
-                </Badge>
+          <div className="my-1 flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs transition-colors hover:border-brand-border">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-destructive/35 bg-destructive-subtle text-destructive-subtle-foreground">
+                <MapPin className="size-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {destination || <span className="italic font-normal text-muted-foreground">Terminus</span>}
+                </p>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
+                    Destination
+                  </Badge>
+                </div>
               </div>
             </div>
           </div>

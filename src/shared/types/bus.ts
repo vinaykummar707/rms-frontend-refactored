@@ -114,3 +114,62 @@ export interface IBusTelemetryLatest {
   dtc_codes?: string[];
   can_payload?: Record<string, unknown>;
 }
+
+export type BusAlertSeverity = "critical" | "warning" | "info";
+
+export type BusAlertType =
+  | "overspeed"
+  | "door_open_moving"
+  | "overheating"
+  | "low_battery"
+  | "high_battery"
+  | "dtc_fault"
+  | "harsh_braking"
+  | "fuel_drop";
+
+export interface IBusTelemetryAlert {
+  id: string;
+  bus_id: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
+  packet_id?: string | null;
+  alert_type: BusAlertType;
+  severity: BusAlertSeverity;
+  title: string;
+  description?: string | null;
+  metric_value?: number | null;
+  threshold_value?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  recorded_at: string;
+  acknowledged_at?: string | null;
+  acknowledged_by?: string | null;
+  resolved_at?: string | null;
+  created_at: string;
+}
+
+export interface IBusDailySummary {
+  bus_id: string;
+  summary_date: string;
+  organization_id: string | null;
+  region_id: string | null;
+  depot_id: string | null;
+  packet_count: number;
+  min_odometer_km?: number | null;
+  max_odometer_km?: number | null;
+  distance_km: number;
+  driving_packets: number;
+  idle_packets: number;
+  max_speed_kmh?: number | null;
+  avg_speed_kmh?: number | null;
+  max_rpm?: number | null;
+  max_coolant_c?: number | null;
+  min_battery_v?: number | null;
+  fuel_start_pct?: number | null;
+  fuel_end_pct?: number | null;
+  overspeed_count: number;
+  door_moving_count: number;
+  dtc_event_count: number;
+  updated_at: string;
+}

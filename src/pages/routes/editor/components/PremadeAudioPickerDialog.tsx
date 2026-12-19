@@ -189,13 +189,13 @@ export function PremadeAudioPickerDialog({
 
         <ScrollArea className="h-[360px] pr-2">
           {isLoading ? (
-            <div className="space-y-2.5">
+            <div className="flex flex-col gap-2.5">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="rounded-xl border border-border p-3 flex items-center justify-between gap-3"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-sunken/45 p-3"
                 >
-                  <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-1 flex-col gap-1.5">
                     <Skeleton className="h-4 w-44" />
                     <Skeleton className="h-3 w-3/4" />
                   </div>
@@ -219,7 +219,7 @@ export function PremadeAudioPickerDialog({
               className="border-0 py-10"
             />
           ) : (
-            <div className="space-y-2.5 pr-1">
+            <div className="flex flex-col gap-2.5 pr-1">
               {filteredAudios.map((audio) => {
                 const isPlaying = playingId === audio.id;
                 const isAdding = addingId === audio.id;
@@ -234,18 +234,18 @@ export function PremadeAudioPickerDialog({
                   <div
                     key={audio.id}
                     className={cn(
-                      "rounded-xl border p-3 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3",
+                      "flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-center",
                       isAlreadyAdded
-                        ? "border-primary/40 bg-primary/5"
-                        : "border-border bg-card hover:bg-muted/30"
+                        ? "border-brand-border bg-brand-subtle/40"
+                        : "border-border/80 bg-surface-sunken/45 hover:border-brand-border/60 hover:bg-surface-tinted/35"
                     )}
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium text-foreground truncate">
+                        <span className="truncate text-sm font-semibold text-foreground">
                           {audio.reference_text}
                         </span>
-                        <Badge variant={audio.organization_id ? "secondary" : "brand"} className="gap-1">
+                        <Badge variant={audio.organization_id ? "info" : "brand"} className="gap-1">
                           {audio.organization_id ? (
                             <>
                               <Building2 className="size-3" />
@@ -270,7 +270,7 @@ export function PremadeAudioPickerDialog({
                       </div>
 
                       <p
-                        className="text-xs text-muted-foreground line-clamp-2"
+                        className="line-clamp-2 text-xs text-muted-foreground"
                         title={slideText}
                       >
                         {slideText || "—"}
@@ -280,7 +280,7 @@ export function PremadeAudioPickerDialog({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
                         type="button"
-                        variant={isPlaying ? "primary" : "neutral"}
+                        variant={isPlaying ? "primary" : "secondary"}
                         size="sm"
                         onClick={() => handleTogglePlay(audio)}
                         disabled={!audio.url}
@@ -288,12 +288,12 @@ export function PremadeAudioPickerDialog({
                       >
                         {isPlaying ? (
                           <>
-                            <Square className="size-3 fill-current" data-icon="inline-start" />
+                            <Square className="fill-current" data-icon="inline-start" />
                             <span>Stop</span>
                           </>
                         ) : (
                           <>
-                            <Play className="size-3 fill-current" data-icon="inline-start" />
+                            <Play className="fill-current" data-icon="inline-start" />
                             <span>Play</span>
                           </>
                         )}

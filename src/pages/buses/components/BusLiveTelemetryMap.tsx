@@ -469,7 +469,7 @@ export function BusLiveTelemetryMap({
 
         {/* Fleet Roster Panel showing all mapped & unmapped buses */}
         <div className="flex h-[540px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-surface lg:col-span-4">
-          <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-3.5 py-2.5">
+          <div className="flex items-center justify-between border-b border-border/80 bg-card px-3.5 py-2.5">
             <div>
               <p className="text-xs font-semibold text-foreground">Fleet Vehicles</p>
               <p className="text-[11px] text-muted-foreground">

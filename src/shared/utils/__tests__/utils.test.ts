@@ -27,8 +27,9 @@ describe("Shared Utility Functions", () => {
 
   it("resolves board column width based on signboard type", () => {
     expect(getColumnsByBoard("front", "single", 112)).toBe(112);
-    expect(getColumnsByBoard("side", "two")).toBe(96);
     expect(getColumnsByBoard("rear", "single")).toBe(96);
+    expect(getColumnsByBoard("side", "two")).toBe(96);
+    expect(getColumnsByBoard("side_b", "two")).toBe(96);
   });
 
   it("ensures valid numeric values with fallbacks", () => {

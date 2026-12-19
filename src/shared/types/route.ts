@@ -11,8 +11,9 @@ export interface IRoute {
   route_number_2: string;
   is_split_route: boolean;
   front: string | any[];
-  side: string | any[];
   rear: string | any[];
+  side: string | any[];
+  side_b?: string | any[];
   internal: string | any[];
   stops: string | any[];
   stage_audios?: string | any[];

@@ -20,17 +20,19 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "cn";
 import { AppearanceSettingsDialog } from "./theme-selector";
 
 export interface ThemeSwitcherProps {
   compact?: boolean;
+  triggerClassName?: string;
 }
 
 /**
  * Compact quick theme switcher dropdown organized by theme collection, paired
  * with the full searchable Appearance & Theme Studio dialog.
  */
-export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
+export function ThemeSwitcher({ compact = false, triggerClassName }: ThemeSwitcherProps) {
   const { theme, setTheme, themes, activeTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -57,7 +59,7 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
                     type="button"
                     variant="neutral"
                     size={compact ? "icon" : "sm"}
-                    className={compact ? "rounded-full" : "gap-1.5"}
+                    className={cn(compact ? "rounded-full" : "gap-1.5", triggerClassName)}
                     aria-label="Switch application theme"
                   >
                     <Palette className="size-4" />

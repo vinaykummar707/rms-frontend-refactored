@@ -45,6 +45,10 @@ import {
   useMasterDetailState,
 } from "@/components/master-detail";
 import { StopCoordinatePreview } from "./components/StopCoordinatePreview";
+import {
+  DepotStopsReadinessMap,
+  StopTriggerZoneMap,
+} from "./components/DepotStopsReadinessMap";
 import { StopFormPanel } from "./components/StopFormPanel";
 import { DeleteSelectedStopsDialog } from "./components/DeleteSelectedStopsDialog";
 import { DeleteStopDialog } from "./components/DeleteStopDialog";
@@ -56,6 +60,7 @@ import {
   type IExportAudioItem,
 } from "@/shared/utils/audioExport";
 import {
+  Map as MapIcon,
   MapPin,
   Plus,
   RefreshCw,
@@ -120,6 +125,7 @@ export function StopsPage() {
   const [isExportingAudios, setIsExportingAudios] = useState(false);
   const [exportAudiosProgress, setExportAudiosProgress] = useState("");
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [showDepotMap, setShowDepotMap] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   // ─── Data Fetching ──────────────────────────────────────────────────────────
@@ -613,6 +619,16 @@ export function StopsPage() {
       }
       headerActions={
         <>
+          <Button
+            variant={showDepotMap ? "primary" : "secondary"}
+            size="icon-sm"
+            onClick={() => setShowDepotMap((prev) => !prev)}
+            disabled={filteredStops.length === 0}
+            aria-label={showDepotMap ? "Hide depot stops map" : "Show depot stops map"}
+            title="Depot Stops Readiness Map"
+          >
+            <MapIcon />
+          </Button>
           {canExcelImport && (
             <Button
               variant="secondary"
@@ -686,8 +702,15 @@ export function StopsPage() {
         return (
           <MasterListItem
             key={stop.id}
-            selected={workspace.mode !== "create" && workspace.selectedId === stop.id}
-            onSelect={() => workspace.selectItem(stop.id)}
+            selected={
+              !showDepotMap &&
+              workspace.mode !== "create" &&
+              workspace.selectedId === stop.id
+            }
+            onSelect={() => {
+              setShowDepotMap(false);
+              workspace.selectItem(stop.id);
+            }}
             checked={selectedStopIds.includes(stop.id)}
             onCheckedChange={(checked) => handleSelectedChange(stop.id, checked)}
             checkboxAriaLabel={`Select stop ${stop.name}`}
@@ -734,7 +757,33 @@ export function StopsPage() {
   );
 
   const detailPanel =
-    workspace.mode === "create" || workspace.mode === "edit" ? (
+    showDepotMap ? (
+      <DetailWorkspacePanel
+        mode="view"
+        icon={<MapIcon />}
+        title="Depot Stops Readiness Map"
+        subtitle={`${selectedDepot?.name || "Personal Stops"} · ${filteredStops.length} stop(s) in view`}
+        actions={
+          <Button
+            variant="neutral"
+            size="sm"
+            onClick={() => setShowDepotMap(false)}
+          >
+            Back to Stop Details
+          </Button>
+        }
+      >
+        <DepotStopsReadinessMap
+          stops={filteredStops}
+          playingAudioUrl={playingAudioUrl}
+          onPlayAudio={playAudio}
+          onSelectStop={(stopId) => {
+            setShowDepotMap(false);
+            workspace.selectItem(stopId);
+          }}
+        />
+      </DetailWorkspacePanel>
+    ) : workspace.mode === "create" || workspace.mode === "edit" ? (
       <StopFormPanel
         stop={workspace.mode === "edit" ? selectedStop : null}
         depotId={isPersonalScope ? null : selectedDepot?.id}
@@ -915,6 +964,8 @@ export function StopsPage() {
                   />
                 </DetailFieldGrid>
 
+                <StopTriggerZoneMap stop={selectedStop} />
+
                 <div className="grid grid-cols-1 gap-3.5 border-t border-border/80 pt-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-2.5 rounded-xl border border-brand-border/60 bg-surface-sunken/50 p-3">
                     <div className="flex items-center justify-between gap-2">
@@ -976,7 +1027,7 @@ export function StopsPage() {
                 }
               >
                 {selectedStopAudio?.url ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/35 bg-linear-to-r from-success-subtle/50 via-card to-card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
                     <div className="flex min-w-0 items-center gap-3">
                       <Button
                         type="button"
@@ -1030,7 +1081,7 @@ export function StopsPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-warning/40 bg-warning-subtle/25 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-background p-4">
                     <p className="text-xs text-muted-foreground">
                       No audio announcement attached yet. Click &ldquo;Configure Audio&rdquo; to generate one with Edge-TTS or upload an MP3/WAV file.
                     </p>

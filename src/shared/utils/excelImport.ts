@@ -13,9 +13,11 @@ import {
   getDefaultThreeSimulation,
 } from "@/config/constants/defaultRouteValues";
 import {
+  BOARD_KEYS,
   DEFAULT_SIMULATION_HEIGHTS,
   DEFAULT_SIMULATION_WIDTHS,
   SIMULATION_FORMATS,
+  type BoardKey,
   type Simulation,
   type SimulationFormat,
   type SimulationHeight,
@@ -99,12 +101,15 @@ export const EXCEL_HEADER_SPECS: Record<ImportEntityType, ExcelHeaderSpec> = {
       "front_format",
       "front_height",
       "front_width",
-      "side_format",
-      "side_height",
-      "side_width",
       "rear_format",
       "rear_height",
       "rear_width",
+      "side_format",
+      "side_height",
+      "side_width",
+      "side_b_format",
+      "side_b_height",
+      "side_b_width",
       "internal_format",
       "internal_height",
       "internal_width",
@@ -817,7 +822,7 @@ export function downloadExcelTemplate(
   XLSX.writeFile(workbook, `${entity}_import_template.xlsx`);
 }
 
-export type BoardKey = "front" | "side" | "rear" | "internal";
+export type { BoardKey };
 
 export interface BoardLayoutSpec {
   format: SimulationFormat;
@@ -921,9 +926,8 @@ export function validateV2RouteImportRows(params: {
       );
     }
 
-    const boardKeys: BoardKey[] = ["front", "side", "rear", "internal"];
     const boards = {} as Record<BoardKey, BoardLayoutSpec>;
-    for (const bk of boardKeys) {
+    for (const bk of BOARD_KEYS) {
       const bFmtRaw = toCellString(rawRow[`${bk}_format`]) || formatRaw;
       const bHeightRaw = toCellString(rawRow[`${bk}_height`]);
       const bWidthRaw = toCellString(rawRow[`${bk}_width`]);
@@ -1170,6 +1174,7 @@ export async function buildV2RoutesBatchPayloads(params: {
   createdBy: string;
   canUsePAS: boolean;
   includeStageAudiosColumn: boolean;
+  includeSideBColumn?: boolean;
   depotStops?: Array<{
     id?: string;
     name?: string;
@@ -1198,24 +1203,24 @@ export async function buildV2RoutesBatchPayloads(params: {
       localizedTexts.push({ lang, texts });
     }
 
-    const boardKeys: BoardKey[] = ["front", "side", "rear", "internal"];
-    const boardSlides = boardKeys.map((bk) =>
-      localizedTexts.map(({ lang, texts }) =>
-        buildBoardSlideForLanguage(item, item.boards[bk], lang, texts)
-      )
-    );
-
-    const [frontRes, sideRes, rearRes, internalRes] = await Promise.all(
-      boardSlides.map((slidesForBoard) =>
-        fillMissingSlideBitmaps(slidesForBoard, {
+    const boardResults = await Promise.all(
+      BOARD_KEYS.map(async (bk) => {
+        const slidesForBoard = localizedTexts.map(({ lang, texts }) =>
+          buildBoardSlideForLanguage(item, item.boards[bk], lang, texts)
+        );
+        const res = await fillMissingSlideBitmaps(slidesForBoard, {
           isSplitRoute: item.is_split_route,
           getFontFamily: params.getFontFamily,
-        })
-      )
+        });
+        return { board: bk, ...res };
+      })
     );
 
-    failedBitmaps +=
-      frontRes.failed + sideRes.failed + rearRes.failed + internalRes.failed;
+    const slidesByBoard = {} as Record<BoardKey, Simulation[]>;
+    for (const res of boardResults) {
+      slidesByBoard[res.board] = res.slides;
+      failedBitmaps += res.failed;
+    }
 
     let stopsPayload: IRouteStopRecord[] = [];
     let stageAudiosPayload: IRouteStageAudioRecord[] = [];
@@ -1277,10 +1282,11 @@ export async function buildV2RoutesBatchPayloads(params: {
       organization_id: params.organizationId,
       depot_id: params.depotId,
       created_by: params.createdBy,
-      front: frontRes.slides,
-      side: sideRes.slides,
-      rear: rearRes.slides,
-      internal: internalRes.slides,
+      front: slidesByBoard.front,
+      rear: slidesByBoard.rear,
+      side: slidesByBoard.side,
+      ...(params.includeSideBColumn !== false ? { side_b: slidesByBoard.side_b } : {}),
+      internal: slidesByBoard.internal,
       stops: stopsPayload,
     };
 

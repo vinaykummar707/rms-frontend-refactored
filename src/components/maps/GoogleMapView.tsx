@@ -2,6 +2,7 @@ import {
   Component,
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type CSSProperties,
   type ErrorInfo,
@@ -18,9 +19,10 @@ import {
   type MapEvent,
   type MapMouseEvent,
 } from "@vis.gl/react-google-maps";
-import { MapPinOff } from "lucide-react";
+import { Layers, MapPinOff, TrafficCone } from "lucide-react";
 import { cn } from "cn";
 import { EmptyState } from "@/components/common/StateFeedback";
+import { MapTrafficLayer } from "@/components/maps/MapOverlays";
 import { useTheme } from "@/hooks/use-theme";
 import { env } from "@/config/env";
 import { googleMapsApiKey, googleMapsConfigured, googleMapsMapId } from "@/lib/maps/googleMapsConfig";
@@ -52,6 +54,10 @@ export interface GoogleMapViewProps {
   gestureHandling?: "cooperative" | "greedy" | "none" | "auto";
   clickableIcons?: boolean;
   renderingType?: "RASTER" | "VECTOR";
+  /** Renders compact Satellite & Live Traffic toggles in the top-right corner. */
+  showLayerControls?: boolean;
+  defaultMapType?: "roadmap" | "hybrid";
+  defaultShowTraffic?: boolean;
   children?: ReactNode;
 }
 
@@ -153,6 +159,15 @@ function MapBridge({
   return null;
 }
 
+function MapLayerSync({ mapType }: { mapType: "roadmap" | "hybrid" }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map) return;
+    map.setMapTypeId(mapType);
+  }, [map, mapType]);
+  return null;
+}
+
 export function MapUnavailable({ className, description }: { className?: string; description?: string }) {
   return (
     <div className={cn("grid size-full place-items-center bg-surface-sunken p-4", className)}>
@@ -185,9 +200,14 @@ export function GoogleMapView({
   gestureHandling = "cooperative",
   clickableIcons = false,
   renderingType,
+  showLayerControls = true,
+  defaultMapType = "roadmap",
+  defaultShowTraffic = false,
   children,
 }: GoogleMapViewProps) {
   const { activeTheme } = useTheme();
+  const [mapType, setMapType] = useState<"roadmap" | "hybrid">(defaultMapType);
+  const [showTraffic, setShowTraffic] = useState<boolean>(defaultShowTraffic);
   const loadError = useSyncExternalStore(subscribeToMapError, getGlobalMapErrorSnapshot);
   const fallbackCenter = useMemo(
     () => ({ lat: env.VITE_MAP_DEFAULT_LATITUDE, lng: env.VITE_MAP_DEFAULT_LONGITUDE }),
@@ -246,8 +266,51 @@ export function GoogleMapView({
             style={{ width: "100%", height: "100%" }}
           >
             <MapBridge mapRef={mapRef} onMapReady={onMapReady} onMapError={onMapError} />
+            <MapLayerSync mapType={mapType} />
+            <MapTrafficLayer enabled={showTraffic} />
             {children}
           </Map>
+
+          {showLayerControls && (
+            <div
+              role="group"
+              aria-label="Map layer controls"
+              className="pointer-events-auto absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/95 p-0.5 shadow-elevated backdrop-blur-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={mapType === "hybrid"}
+                onClick={() =>
+                  setMapType((prev) => (prev === "roadmap" ? "hybrid" : "roadmap"))
+                }
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                  mapType === "hybrid"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                )}
+                title={mapType === "hybrid" ? "Switch to Road Map" : "Switch to Satellite View"}
+              >
+                <Layers className="size-3" />
+                <span>Satellite</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showTraffic}
+                onClick={() => setShowTraffic((prev) => !prev)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                  showTraffic
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                )}
+                title={showTraffic ? "Hide Live Traffic" : "Show Live Google Traffic"}
+              >
+                <TrafficCone className="size-3" />
+                <span>Traffic</span>
+              </button>
+            </div>
+          )}
         </div>
       </APIProvider>
     </MapRenderErrorBoundary>

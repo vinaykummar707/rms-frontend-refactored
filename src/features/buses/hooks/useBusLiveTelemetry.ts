@@ -2,11 +2,19 @@ import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { subscribeToTableChanges } from "@/integrations/supabase/realtime";
 import {
+  fetchBusDailySummaries,
   fetchBusPacketHistory,
+  fetchBusPacketsByRange,
+  fetchBusTelemetryAlerts,
   fetchDepotBusTelemetryLatest,
   normalizeTelemetryRow,
 } from "../services/busTelemetryService";
-import type { IBusTelemetryLatest, IBusTelemetryPacket } from "@/shared/types/bus";
+import type {
+  IBusDailySummary,
+  IBusTelemetryAlert,
+  IBusTelemetryLatest,
+  IBusTelemetryPacket,
+} from "@/shared/types/bus";
 
 export function useDepotBusLiveTelemetry(params: {
   depotId?: string | null;
@@ -141,5 +149,82 @@ export function useBusPacketStream(busId?: string | null, enabled = true) {
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
+  };
+}
+
+export function useBusTelemetryReportData(
+  busId: string | null | undefined,
+  days: number,
+  enabled = true
+) {
+  const queryClient = useQueryClient();
+  const packetsQueryKey = useMemo(
+    () => ["bus-telemetry-report-packets", busId ?? "", days] as const,
+    [busId, days]
+  );
+  const alertsQueryKey = useMemo(
+    () => ["bus-telemetry-alerts", busId ?? "", days] as const,
+    [busId, days]
+  );
+  const summariesQueryKey = useMemo(
+    () => ["bus-daily-summaries", busId ?? "", days] as const,
+    [busId, days]
+  );
+
+  const packetsQuery = useQuery<IBusTelemetryPacket[]>({
+    queryKey: packetsQueryKey,
+    enabled: Boolean(enabled && busId),
+    staleTime: 30_000,
+    queryFn: () => fetchBusPacketsByRange(busId!, days),
+  });
+
+  const alertsQuery = useQuery<IBusTelemetryAlert[]>({
+    queryKey: alertsQueryKey,
+    enabled: Boolean(enabled && busId),
+    staleTime: 15_000,
+    queryFn: () => fetchBusTelemetryAlerts(busId!, days),
+  });
+
+  const summariesQuery = useQuery<IBusDailySummary[]>({
+    queryKey: summariesQueryKey,
+    enabled: Boolean(enabled && busId),
+    staleTime: 30_000,
+    queryFn: () => fetchBusDailySummaries(busId!, days),
+  });
+
+  useEffect(() => {
+    if (!enabled || !busId) return;
+    const unsubscribe = subscribeToTableChanges<
+      IBusTelemetryAlert & Record<string, unknown>
+    >(
+      {
+        table: "bus_telemetry_alerts",
+        event: "*",
+        filter: `bus_id=eq.${busId}`,
+      },
+      () => {
+        void queryClient.invalidateQueries({ queryKey: alertsQueryKey });
+      }
+    );
+    return unsubscribe;
+  }, [alertsQueryKey, busId, enabled, queryClient]);
+
+  const refetchAll = async () => {
+    await Promise.all([
+      packetsQuery.refetch(),
+      alertsQuery.refetch(),
+      summariesQuery.refetch(),
+    ]);
+  };
+
+  return {
+    packets: packetsQuery.data ?? [],
+    alerts: alertsQuery.data ?? [],
+    dailySummaries: summariesQuery.data ?? [],
+    isLoading:
+      packetsQuery.isLoading ||
+      alertsQuery.isLoading ||
+      summariesQuery.isLoading,
+    refetchAll,
   };
 }

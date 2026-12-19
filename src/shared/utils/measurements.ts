@@ -28,16 +28,17 @@ function getFormatByScreen(cols: number, _format: string): number {
  * Returns the number of columns for each signboard type and format
  */
 export function getColumnsByBoard(
-  boardType: "front" | "side" | "rear" | string,
+  boardType: "front" | "rear" | "side" | "side_b" | string,
   format: string,
   frontBoardCols: number = 112
 ): number {
   switch (boardType) {
     case "front":
       return getFormatByScreen(frontBoardCols, format);
-    case "side":
-      return getFormatByScreen(96, format);
     case "rear":
+      return getFormatByScreen(96, format);
+    case "side":
+    case "side_b":
       return getFormatByScreen(96, format);
     default:
       return getFormatByScreen(112, format);

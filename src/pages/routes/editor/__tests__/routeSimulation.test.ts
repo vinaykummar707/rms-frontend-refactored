@@ -275,7 +275,7 @@ describe("simulation media resolution", () => {
       ],
       canUsePAS: true,
       splitRoute: false,
-      boards: { front: [], side: [], rear: [], internal: [] },
+      boards: { front: [], rear: [], side: [], side_b: [], internal: [] },
       pathScope: "scope",
       pathEdits: {},
       language: "en",

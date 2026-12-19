@@ -10,7 +10,7 @@ export function RouteLedBezel({ children, framed = true }: { children: ReactNode
   if (!framed) return bezel;
 
   return (
-    <div className="flex w-fit max-w-full flex-col items-center rounded-2xl border border-border bg-card p-3 shadow-sm ring-1 ring-border/50">
+    <div className="flex w-fit max-w-full flex-col items-center rounded-2xl border border-brand-border/60 bg-card p-3 shadow-elevated ring-1 ring-border/50">
       {bezel}
     </div>
   );

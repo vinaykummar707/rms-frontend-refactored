@@ -1,4 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { cn } from "cn";
 import { GoogleMapView } from "@/components/maps/GoogleMapView";
 import { MapMarker, MapPolyline } from "@/components/maps/MapOverlays";
@@ -6,6 +15,12 @@ import { EmptyState } from "@/components/common/StateFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import {
   DetailFieldGrid,
   DetailFieldRow,
@@ -30,6 +45,7 @@ import type { IStop } from "@/shared/types/stop";
 import {
   ArrowLeftRight,
   ArrowRight,
+  BarChart3,
   Calendar,
   Compass,
   Copy,
@@ -37,6 +53,7 @@ import {
   Map as MapIcon,
   MapPin,
   Maximize2,
+  Monitor,
   Navigation,
   Pencil,
   Route as RouteIcon,
@@ -47,6 +64,43 @@ import {
 
 const EMPTY_GUIDE_POINTS = new Map();
 const EMPTY_GEOMETRY = buildJourneyGeometry([]);
+
+const BOARD_SLIDES_CHART_CONFIG = {
+  slides: { label: "Slides", color: "var(--primary)" },
+} satisfies ChartConfig;
+
+const LEG_DISTANCE_CHART_CONFIG = {
+  distanceKm: { label: "Leg Distance (km)", color: "var(--primary)" },
+} satisfies ChartConfig;
+
+function countBoardSlides(raw: unknown): number {
+  if (!raw) return 0;
+  if (Array.isArray(raw)) return raw.length;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  }
+  return 0;
+}
+
+function haversineMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 type LineCollection =
   | ReturnType<typeof buildStopsGeoJson>
@@ -216,6 +270,73 @@ export function RouteDetailWorkspace({
         ? primaryData.estimatedKm.toFixed(2)
         : null;
 
+  const boardSlideData = useMemo(() => {
+    if (!route) return [];
+    const boards = [
+      { board: "Front", slides: countBoardSlides(route.front), color: "var(--primary)" },
+      { board: "Rear", slides: countBoardSlides(route.rear), color: "var(--info)" },
+      { board: "Side A", slides: countBoardSlides(route.side), color: "var(--success)" },
+      { board: "Side B", slides: countBoardSlides(route.side_b), color: "var(--chart-2)" },
+      { board: "In Bus", slides: countBoardSlides(route.internal), color: "var(--warning)" },
+    ];
+    return boards.map((b) => ({
+      ...b,
+      fill: b.slides > 0 ? b.color : "var(--muted)",
+    }));
+  }, [route]);
+
+  const totalBoardSlides = useMemo(
+    () => boardSlideData.reduce((sum, item) => sum + item.slides, 0),
+    [boardSlideData]
+  );
+
+  const legDistanceData = useMemo(() => {
+    if (!primaryData || primaryData.stops.length < 2) return [];
+    const legs: Array<{
+      leg: string;
+      corridor: string;
+      distanceKm: number;
+      meters: number;
+      fill: string;
+    }> = [];
+    for (let i = 1; i < primaryData.stops.length; i++) {
+      const prev = primaryData.stops[i - 1];
+      const curr = primaryData.stops[i];
+      const roadMeters = primaryRoad.legs[i];
+      let meters = typeof roadMeters === "number" && roadMeters > 0 ? roadMeters : 0;
+      if (meters === 0 && prev.coordinates && curr.coordinates) {
+        meters = haversineMeters(
+          prev.coordinates.latitude,
+          prev.coordinates.longitude,
+          curr.coordinates.latitude,
+          curr.coordinates.longitude
+        );
+      }
+      if (meters > 0) {
+        const km = Number((meters / 1000).toFixed(2));
+        legs.push({
+          leg: `L${i}`,
+          corridor: `${prev.name} → ${curr.name}`,
+          distanceKm: km,
+          meters: Math.round(meters),
+          fill:
+            meters <= 500
+              ? "var(--info)"
+              : meters <= 2000
+                ? "var(--primary)"
+                : "var(--warning)",
+        });
+      }
+    }
+    return legs;
+  }, [primaryData, primaryRoad.legs]);
+
+  const avgLegKm = useMemo(() => {
+    if (legDistanceData.length === 0) return 0;
+    const sum = legDistanceData.reduce((acc, item) => acc + item.distanceKm, 0);
+    return Number((sum / legDistanceData.length).toFixed(2));
+  }, [legDistanceData]);
+
   return (
     <DetailWorkspacePanel
       mode="view"
@@ -300,7 +421,7 @@ export function RouteDetailWorkspace({
       {route && (
         <>
           {/* Transit Corridor Visual Banner */}
-          <div className="overflow-hidden rounded-xl border border-brand-border/75 bg-linear-to-r from-brand-subtle/60 via-surface-tinted/40 to-card p-4 shadow-surface">
+          <div className="overflow-hidden rounded-xl border border-brand-border/75 bg-surface-tinted p-4 shadow-surface">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -443,6 +564,121 @@ export function RouteDetailWorkspace({
               />
             </DetailFieldGrid>
           </DetailSection>
+
+          {/* Route Analytics: 5-Board Slide Coverage + Inter-Stop Leg Distance Profile */}
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-5",
+              canUsePAS && legDistanceData.length > 0 && "lg:grid-cols-2"
+            )}
+          >
+            <DetailSection
+              title="5-Board LED Slide Coverage"
+              description="Configured slide count per signboard display (Front, Rear, Side A, Side B, In Bus)."
+              icon={<Monitor />}
+              tone="brand"
+              actions={
+                <Badge variant="brand" className="font-mono text-[10px] tabular-nums">
+                  {totalBoardSlides} slides
+                </Badge>
+              }
+            >
+              <ChartContainer
+                config={BOARD_SLIDES_CHART_CONFIG}
+                className="h-[200px] w-full aspect-auto"
+              >
+                <BarChart
+                  data={boardSlideData}
+                  margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                >
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="board"
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={11}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                    fontSize={11}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="slides" radius={[6, 6, 0, 0]} maxBarSize={42}>
+                    {boardSlideData.map((entry) => (
+                      <Cell key={entry.board} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ChartContainer>
+            </DetailSection>
+
+            {canUsePAS && legDistanceData.length > 0 && (
+              <DetailSection
+                title="Inter-Stop Leg Distance Profile"
+                description="Distance per leg (≤0.5 km short, 0.5–2 km standard, >2 km long corridor)."
+                icon={<BarChart3 />}
+                tone="info"
+                actions={
+                  <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                    Avg {avgLegKm} km/leg
+                  </Badge>
+                }
+              >
+                <ChartContainer
+                  config={LEG_DISTANCE_CHART_CONFIG}
+                  className="h-[200px] w-full aspect-auto"
+                >
+                  <BarChart
+                    data={legDistanceData}
+                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                  >
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="leg"
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={11}
+                    />
+                    <YAxis tickLine={false} axisLine={false} fontSize={11} />
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent
+                          labelFormatter={(_, payload) =>
+                            String(
+                              (
+                                payload?.[0]?.payload as
+                                  | { corridor?: string }
+                                  | undefined
+                              )?.corridor ?? ""
+                            )
+                          }
+                        />
+                      }
+                    />
+                    {avgLegKm > 0 && (
+                      <ReferenceLine
+                        y={avgLegKm}
+                        stroke="var(--muted-foreground)"
+                        strokeDasharray="4 4"
+                        strokeOpacity={0.75}
+                      />
+                    )}
+                    <Bar
+                      dataKey="distanceKm"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
+                    >
+                      {legDistanceData.map((entry) => (
+                        <Cell key={entry.leg} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
+              </DetailSection>
+            )}
+          </div>
 
           {canUsePAS && primaryData && (
             <DetailSection
@@ -621,7 +857,7 @@ export function RouteDetailWorkspace({
 
                 {/* Ordered Stop Sequence */}
                 <div className="flex h-[380px] flex-col overflow-hidden bg-card">
-                  <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-2 text-xs font-semibold text-foreground">
+                  <div className="shrink-0 border-b border-border/80 bg-card px-3 py-2 text-xs font-semibold text-foreground">
                     Stop Sequence ({primaryData.stops.length})
                   </div>
                   <div className="flex-1 overflow-y-auto p-2">

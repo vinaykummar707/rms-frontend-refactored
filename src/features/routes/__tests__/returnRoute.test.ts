@@ -308,7 +308,7 @@ describe("createReturnRoute", () => {
     vi.clearAllMocks();
   });
 
-  it("updates all four V2 boards and regenerates bitmaps only for modified route zones", async () => {
+  it("updates all five V2 boards and regenerates bitmaps only for modified route zones", async () => {
     const originalRoute = {
       id: "route-1",
       route_number: "66778",
@@ -338,7 +338,7 @@ describe("createReturnRoute", () => {
           },
         },
       ],
-      side: [
+      rear: [
         {
           format: "single",
           height: 16,
@@ -349,11 +349,22 @@ describe("createReturnRoute", () => {
           },
         },
       ],
-      rear: [
+      side: [
         {
           format: "single",
           height: 16,
-          width: 192,
+          width: 160,
+          type: "route",
+          texts: {
+            text: makeZone("66778 - KUSHAIGUDA - UPPAL - MEDIPALLI - CHARLAPALLI"),
+          },
+        },
+      ],
+      side_b: [
+        {
+          format: "single",
+          height: 32,
+          width: 128,
           type: "route",
           texts: {
             text: makeZone("66778 - KUSHAIGUDA - UPPAL - MEDIPALLI - CHARLAPALLI"),
@@ -402,8 +413,8 @@ describe("createReturnRoute", () => {
       getFontFamily: () => "Arial",
     });
 
-    // 4 updated zones across front (2), side (1), rear (1); internal slogan skipped!
-    expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(4);
+    // 5 updated zones across front (2), rear (1), side (1), side_b (1); internal slogan skipped!
+    expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(5);
 
     const insertedPayload = insertMock.mock.calls[0][0];
     expect(insertedPayload.route_number).toBe("66778R");
@@ -423,6 +434,14 @@ describe("createReturnRoute", () => {
     expect(insertedPayload.side[0].texts.text.text).toBe(
       "66778R - UPPAL - KUSHAIGUDA - VIA CHARLAPALLI - MEDIPALLI"
     );
+    expect(insertedPayload.side[0].height).toBe(16);
+    expect(insertedPayload.side[0].width).toBe(160);
+    expect(insertedPayload.side_b[0].texts.text.text).toBe(
+      "66778R - UPPAL - KUSHAIGUDA - VIA CHARLAPALLI - MEDIPALLI"
+    );
+    expect(insertedPayload.side_b[0].texts.text.bitmap).toBe("###..\n###..");
+    expect(insertedPayload.side_b[0].height).toBe(32);
+    expect(insertedPayload.side_b[0].width).toBe(128);
     expect(insertedPayload.rear[0].texts.text.bitmap).toBe("###..\n###..");
 
     // Slogan on internal preserved untouched

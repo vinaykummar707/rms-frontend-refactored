@@ -1,5 +1,11 @@
 import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pasAnnouncementDistances";
 
+export const EXTERIOR_BOARD_KEYS = ["front", "rear", "side", "side_b"] as const;
+export type ExteriorBoardKey = (typeof EXTERIOR_BOARD_KEYS)[number];
+
+export const BOARD_KEYS = [...EXTERIOR_BOARD_KEYS, "internal"] as const;
+export type BoardKey = (typeof BOARD_KEYS)[number];
+
 export const stopStates = ["current", "next", "coming"] as const;
 export type StopState = (typeof stopStates)[number];
 
@@ -167,8 +173,9 @@ export interface DisplayConfigPostRequest {
   separation: string;
   is_split_route: boolean;
   front: Simulation[];
-  side: Simulation[];
   rear: Simulation[];
+  side: Simulation[];
+  side_b: Simulation[];
   internal: Simulation[];
   stops?: Simulation[] | IRouteStopRecord[];
   stage_audios?: IRouteStageAudioRecord[];

@@ -5,6 +5,7 @@ import { computeSyncAnnouncementText } from "@/features/routes/utils/routeAnnoun
 import type { JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 import type { PasAnnouncementDistancesConfig } from "@/features/routes/utils/pasAnnouncementDistances";
 import type {
+  BoardKey,
   IRouteStageAudioRecord,
   IRouteStopRecord,
   Position,
@@ -35,7 +36,7 @@ export interface RouteSimulationSnapshot extends JourneyStopsInput {
   catalog: IStopWithAudio[];
   canUsePAS: boolean;
   splitRoute: boolean;
-  boards: Record<"front" | "side" | "rear" | "internal", Simulation[]>;
+  boards: Record<BoardKey, Simulation[]>;
   pathScope: string;
   pathEdits: JourneyPathEdits;
   language: string;

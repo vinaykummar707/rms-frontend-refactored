@@ -105,13 +105,18 @@ export function InternalStopsTimeline({
                 {/* Right stop card */}
                 <div
                   className={cn(
-                    "my-1 flex min-w-0 flex-1 flex-col gap-2.5 rounded-lg border px-3 py-2.5 shadow-2xs transition-colors",
+                    "my-1 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-2xs transition-colors",
                     isActiveStop
-                      ? "border-primary/60 bg-card ring-1 ring-primary/25"
-                      : "border-border/80 bg-card hover:border-brand-border/60 hover:bg-surface-hover/50"
+                      ? "border-brand-border bg-card ring-1 ring-primary/25 shadow-surface"
+                      : "border-border bg-card hover:border-brand-border"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5",
+                      isActiveStop ? "bg-surface-tinted" : "bg-muted"
+                    )}
+                  >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
                         <p className="truncate text-xs font-semibold text-foreground">
@@ -144,7 +149,7 @@ export function InternalStopsTimeline({
                         <Button
                           type="button"
                           size="xs"
-                          variant={isPlayingThisStop ? "primary" : "neutral"}
+                          variant={isPlayingThisStop ? "primary" : "secondary"}
                           aria-label={
                             isPlayingThisStop
                               ? `Stop audio for ${stop.stopName}`
@@ -154,12 +159,12 @@ export function InternalStopsTimeline({
                         >
                           {isPlayingThisStop ? (
                             <>
-                              <Square className="size-3 fill-current" data-icon="inline-start" />
+                              <Square className="fill-current" data-icon="inline-start" />
                               <span>Stop</span>
                             </>
                           ) : (
                             <>
-                              <Play className="size-3 fill-current" data-icon="inline-start" />
+                              <Play className="fill-current" data-icon="inline-start" />
                               <span>Play Audio</span>
                             </>
                           )}
@@ -173,65 +178,67 @@ export function InternalStopsTimeline({
                   </div>
 
                   {/* Language announcement play buttons */}
-                  {stop.languages.length === 0 ? (
-                    <div className="text-xs text-muted-foreground italic">
-                      No language entries generated for this stop.
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
-                      {stop.languages.map((langRec) => {
-                        const langCodeLower = langRec.language.toLowerCase();
-                        const langMeta = AVAILABLE_LANGUAGES.find(
-                          (l) => l.code.toLowerCase() === langCodeLower
-                        );
-                        const langLabel = langMeta?.label || langRec.language.toUpperCase();
-                        const isActiveLang =
-                          isActiveStop &&
-                          activeLanguage?.toLowerCase() === langCodeLower;
-                        const announcementKey = `${stop.stopId}:${langCodeLower}:${simStage}`;
-                        const isPlayingThisLang =
-                          playbackPhase !== "idle" &&
-                          playingStopAnnouncementKey === announcementKey;
-                        const hasBitmap = Boolean(langRec.bitmap);
-                        const bitmapCols = hasBitmap ? getBitmapColumns(langRec.bitmap) : 0;
+                  <div className="bg-surface-sunken/35 px-3.5 py-2.5">
+                    {stop.languages.length === 0 ? (
+                      <div className="text-xs text-muted-foreground italic">
+                        No language entries generated for this stop.
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {stop.languages.map((langRec) => {
+                          const langCodeLower = langRec.language.toLowerCase();
+                          const langMeta = AVAILABLE_LANGUAGES.find(
+                            (l) => l.code.toLowerCase() === langCodeLower
+                          );
+                          const langLabel = langMeta?.label || langRec.language.toUpperCase();
+                          const isActiveLang =
+                            isActiveStop &&
+                            activeLanguage?.toLowerCase() === langCodeLower;
+                          const announcementKey = `${stop.stopId}:${langCodeLower}:${simStage}`;
+                          const isPlayingThisLang =
+                            playbackPhase !== "idle" &&
+                            playingStopAnnouncementKey === announcementKey;
+                          const hasBitmap = Boolean(langRec.bitmap);
+                          const bitmapCols = hasBitmap ? getBitmapColumns(langRec.bitmap) : 0;
 
-                        return (
-                          <Button
-                            key={`${stop.stopId}_${langRec.language}`}
-                            type="button"
-                            size="xs"
-                            variant={isActiveLang ? "primary" : "neutral"}
-                            onClick={() => onPreviewStopLanguage(stop, langRec.language)}
-                            aria-label={
-                              isPlayingThisLang
-                                ? `Stop ${langLabel} announcement for ${stop.stopName}`
-                                : `Play ${langLabel} announcement for ${stop.stopName}`
-                            }
-                            title={
-                              hasBitmap
-                                ? `${langLabel} (${bitmapCols} cols) — ${langRec.translitaratedtext || stop.stopName}`
-                                : `${langLabel} (No bitmap) — ${langRec.translitaratedtext || stop.stopName}`
-                            }
-                            className={cn(
-                              "gap-1.5 font-semibold",
-                              isActiveLang &&
-                                "ring-2 ring-primary/35 ring-offset-1 ring-offset-card"
-                            )}
-                          >
-                            {isPlayingThisLang ? (
-                              <Square className="size-2.5 fill-current shrink-0" />
-                            ) : (
-                              <Play className="size-2.5 fill-current shrink-0" />
-                            )}
-                            <span>{langLabel}</span>
-                            <span className="font-mono text-[10px] uppercase opacity-75">
-                              {langRec.language}
-                            </span>
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
+                          return (
+                            <Button
+                              key={`${stop.stopId}_${langRec.language}`}
+                              type="button"
+                              size="xs"
+                              variant={isActiveLang ? "primary" : "secondary"}
+                              onClick={() => onPreviewStopLanguage(stop, langRec.language)}
+                              aria-label={
+                                isPlayingThisLang
+                                  ? `Stop ${langLabel} announcement for ${stop.stopName}`
+                                  : `Play ${langLabel} announcement for ${stop.stopName}`
+                              }
+                              title={
+                                hasBitmap
+                                  ? `${langLabel} (${bitmapCols} cols) — ${langRec.translitaratedtext || stop.stopName}`
+                                  : `${langLabel} (No bitmap) — ${langRec.translitaratedtext || stop.stopName}`
+                              }
+                              className={cn(
+                                "gap-1.5 font-semibold",
+                                isActiveLang &&
+                                  "ring-2 ring-primary/35 ring-offset-1 ring-offset-card"
+                              )}
+                            >
+                              {isPlayingThisLang ? (
+                                <Square className="fill-current" data-icon="inline-start" />
+                              ) : (
+                                <Play className="fill-current" data-icon="inline-start" />
+                              )}
+                              <span>{langLabel}</span>
+                              <span className="font-mono text-[10px] uppercase opacity-75">
+                                {langRec.language}
+                              </span>
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 

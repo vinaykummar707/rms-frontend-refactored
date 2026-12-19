@@ -117,7 +117,7 @@ function AnnouncementStepPlayer({
       ) : (
         <p className="rounded-lg border bg-surface-tinted px-3 py-2 text-sm font-medium">{step.text || "Chained message"}</p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-border/70 bg-brand-subtle/60 px-2.5 py-1.5 text-xs text-brand-subtle-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-border bg-brand-subtle px-2.5 py-1.5 text-xs text-brand-subtle-foreground">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge variant={stageBadgeVariant} className="h-4 px-1.5 text-[10px] capitalize">
             {stage}
@@ -147,7 +147,7 @@ function AnnouncementStepPlayer({
                   className={cn(
                     "size-1.5 rounded-full transition-colors",
                     idx === chainStepIndex
-                      ? "bg-primary"
+                      ? "bg-brand-text"
                       : idx < chainStepIndex
                         ? "bg-success"
                         : "bg-border",

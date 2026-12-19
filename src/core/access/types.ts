@@ -23,7 +23,8 @@ export type FeatureKey =
   | "excel_import"
   | "bus_kiosk"
   | "pas_announcement_distances"
-  | "itms_live_telemetry";
+  | "itms_live_telemetry"
+  | "dashboard";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 

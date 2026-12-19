@@ -51,25 +51,24 @@ const ZONE_CARD_TONE: Record<
   { header: string; icon: string }
 > = {
   brand: {
-    header: "bg-linear-to-r from-brand-subtle/60 via-surface-tinted/35 to-card",
+    header: "bg-card",
     icon: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
   },
   info: {
-    header: "bg-linear-to-r from-info-subtle/60 via-info-subtle/20 to-card",
-    icon: "border-info/35 bg-info-subtle text-info-subtle-foreground",
+    header: "bg-card",
+    icon: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
   },
   warning: {
-    header: "bg-linear-to-r from-warning-subtle/60 via-warning-subtle/20 to-card",
-    icon: "border-warning/35 bg-warning-subtle text-warning-subtle-foreground",
+    header: "bg-card",
+    icon: "border-border bg-secondary text-secondary-foreground",
   },
   destructive: {
-    header:
-      "bg-linear-to-r from-destructive-subtle/60 via-destructive-subtle/20 to-card",
-    icon: "border-destructive/35 bg-destructive-subtle text-destructive-subtle-foreground",
+    header: "bg-card",
+    icon: "border-border bg-secondary text-secondary-foreground",
   },
   secondary: {
-    header: "bg-linear-to-r from-success-subtle/55 via-success-subtle/15 to-card",
-    icon: "border-success/35 bg-success-subtle text-success-subtle-foreground",
+    header: "bg-card",
+    icon: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
   },
 };
 

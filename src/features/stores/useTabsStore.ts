@@ -3,8 +3,9 @@ import { create } from "zustand";
 export const Tab = {
   ROUTE_INFO: "route_info",
   FRONT: "front",
-  SIDE: "side",
   REAR: "rear",
+  SIDE_A: "side",
+  SIDE_B: "side_b",
   INTERNAL: "internal",
 } as const;
 

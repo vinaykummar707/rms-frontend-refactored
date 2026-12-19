@@ -52,18 +52,18 @@ const STAGE_CARD_STYLE: Record<
   { border: string; header: string; icon: string }
 > = {
   current_stop: {
-    border: "border-info/35",
-    header: "bg-linear-to-r from-info-subtle/60 via-info-subtle/20 to-card",
-    icon: "border-info/35 bg-info-subtle text-info-subtle-foreground",
+    border: "border-border",
+    header: "bg-muted",
+    icon: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
   },
   next_stop: {
-    border: "border-success/35",
-    header: "bg-linear-to-r from-success-subtle/60 via-success-subtle/20 to-card",
+    border: "border-border",
+    header: "bg-muted",
     icon: "border-success/35 bg-success-subtle text-success-subtle-foreground",
   },
   arriving_stop: {
-    border: "border-warning/35",
-    header: "bg-linear-to-r from-warning-subtle/60 via-warning-subtle/20 to-card",
+    border: "border-border",
+    header: "bg-muted",
     icon: "border-warning/35 bg-warning-subtle text-warning-subtle-foreground",
   },
 };
@@ -333,7 +333,7 @@ export function StageAudiosPage() {
             checkboxAriaLabel={`Select ${row.language.name}`}
             leading={
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle font-mono text-xs font-bold uppercase text-brand-subtle-foreground">
-                {row.language.code}
+                {row.language.code.split("-")[0]}
               </span>
             }
             title={row.language.name}

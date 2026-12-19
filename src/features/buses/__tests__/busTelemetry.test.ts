@@ -4,8 +4,9 @@ import {
   getBusTelemetryStatus,
   normalizeTelemetryRow,
 } from "../services/busTelemetryService";
+import { buildBusTelemetryReport } from "../services/telemetryAnalytics";
 import { busCameraSchema, busSchema, isValidStreamUrl } from "@/shared/schemas/bus.schema";
-import type { IBusTelemetryLatest } from "@/shared/types/bus";
+import type { IBusTelemetryLatest, IBusTelemetryPacket } from "@/shared/types/bus";
 
 const NOW = new Date("2026-12-16T10:00:00.000Z").getTime();
 
@@ -138,5 +139,75 @@ describe("bus stream and device_id schema validation", () => {
       cameras: [],
     });
     expect(res.success).toBe(true);
+  });
+});
+
+describe("buildBusTelemetryReport", () => {
+  function makePacket(
+    seq: number,
+    offsetSec: number,
+    overrides: Partial<IBusTelemetryPacket> = {}
+  ): IBusTelemetryPacket {
+    const rec = new Date(NOW + offsetSec * 1000).toISOString();
+    const recv = new Date(NOW + offsetSec * 1000 + 1200).toISOString();
+    return {
+      id: `pkt-${seq}`,
+      bus_id: "bus-1",
+      organization_id: "org-1",
+      region_id: "region-1",
+      depot_id: "depot-1",
+      packet_seq: seq,
+      recorded_at: rec,
+      received_at: recv,
+      latitude: 17.44 + seq * 0.001,
+      longitude: 78.38 + seq * 0.001,
+      speed_kmh: 40,
+      heading_deg: 90,
+      satellites: 10,
+      ignition_on: true,
+      engine_rpm: 1500,
+      coolant_temp_c: 84,
+      fuel_level_pct: 70,
+      battery_voltage: 24.4,
+      odometer_km: 10000 + seq * 0.5,
+      door_open: false,
+      dtc_codes: [],
+      can_payload: {},
+      ...overrides,
+    };
+  }
+
+  it("computes utilization, safety violations, fuel events, DTC recurrence, and packet loss", () => {
+    const packets: IBusTelemetryPacket[] = [
+      makePacket(1, 0, { speed_kmh: 45, fuel_level_pct: 70, odometer_km: 10000 }),
+      makePacket(2, 60, { speed_kmh: 82, engine_rpm: 2950, fuel_level_pct: 68, odometer_km: 10002 }),
+      makePacket(3, 64, { speed_kmh: 25, door_open: true, fuel_level_pct: 67, odometer_km: 10002.4, dtc_codes: ["P0217"] }),
+      makePacket(5, 124, { speed_kmh: 0, engine_rpm: 750, ignition_on: true, fuel_level_pct: 67, odometer_km: 10003 }),
+      makePacket(6, 184, { speed_kmh: 0, engine_rpm: 0, ignition_on: false, fuel_level_pct: 58, odometer_km: 10003 }),
+      makePacket(7, 244, { speed_kmh: 0, engine_rpm: 0, ignition_on: false, fuel_level_pct: 92, odometer_km: 10003 }),
+    ];
+
+    const report = buildBusTelemetryReport(packets);
+
+    expect(report.packetCount).toBe(6);
+    expect(report.totalDistanceKm).toBe(3);
+    expect(report.maxSpeedKmh).toBe(82);
+    expect(report.safetyCounts.overspeed).toBe(1);
+    expect(report.safetyCounts.doorOpenMoving).toBe(1);
+    expect(report.safetyCounts.harshBraking).toBe(1);
+    expect(report.safetyCounts.highRpm).toBe(1);
+    expect(report.safetyScore).toBeLessThan(85);
+    expect(report.packetLossPct).toBeGreaterThan(0);
+    expect(report.avgNetworkLagMs).toBe(1200);
+    expect(report.fuelEvents.map((e) => e.kind).sort()).toEqual([
+      "anomaly_drop",
+      "refuel",
+    ]);
+    expect(report.dtcHistory).toHaveLength(1);
+    expect(report.dtcHistory[0].code).toBe("P0217");
+    expect(report.dtcHistory[0].activeInLatest).toBe(false);
+    expect(report.alerts.some((a) => a.alertType === "fuel_drop")).toBe(true);
+    expect(report.alerts.some((a) => a.alertType === "door_open_moving")).toBe(true);
+    expect(report.daily).toHaveLength(1);
   });
 });

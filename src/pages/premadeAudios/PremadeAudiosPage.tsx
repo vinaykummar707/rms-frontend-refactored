@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
 import {
   DetailFieldGrid,
@@ -315,9 +315,13 @@ export function PremadeAudiosPage() {
       onSearchChange={setSearchTerm}
       searchPlaceholder="Search text, filename, language..."
       filters={
-        <Tabs
-          value={effectiveScopeTab}
-          onValueChange={(val) => {
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[effectiveScopeTab]}
+          onValueChange={(vals) => {
+            const val = vals[0];
             if (
               val === "all" ||
               val === "global" ||
@@ -327,62 +331,62 @@ export function PremadeAudiosPage() {
               setScopeTab(val);
             }
           }}
+          className="w-full"
+          aria-label="Filter premade audios by scope"
         >
-          <TabsList className="w-full">
-            {isSuperAdmin ? (
-              <>
-                <TabsTrigger value="global" className="flex-1 gap-1 text-xs">
-                  <Globe className="size-3.5" />
-                  Global
-                </TabsTrigger>
-                {activeOrgId && (
-                  <TabsTrigger value="org" className="flex-1 gap-1 text-xs">
-                    <Building2 className="size-3.5" />
-                    <span className="truncate">{activeOrgName}</span>
-                  </TabsTrigger>
-                )}
-                <TabsTrigger value="all" className="flex-1 gap-1 text-xs">
-                  <Layers className="size-3.5" />
-                  All
-                </TabsTrigger>
-              </>
-            ) : activeOrgId ? (
-              <>
-                <TabsTrigger value="org" className="flex-1 gap-1 text-xs">
+          {isSuperAdmin ? (
+            <>
+              <ToggleGroupItem value="global" className="flex-1 gap-1 text-xs">
+                <Globe className="size-3.5" />
+                Global
+              </ToggleGroupItem>
+              {activeOrgId && (
+                <ToggleGroupItem value="org" className="flex-1 gap-1 text-xs">
                   <Building2 className="size-3.5" />
                   <span className="truncate">{activeOrgName}</span>
-                </TabsTrigger>
-                <TabsTrigger value="global" className="flex-1 gap-1 text-xs">
-                  <Globe className="size-3.5" />
-                  Global
-                </TabsTrigger>
-                <TabsTrigger value="all" className="flex-1 gap-1 text-xs">
+                </ToggleGroupItem>
+              )}
+              <ToggleGroupItem value="all" className="flex-1 gap-1 text-xs">
+                <Layers className="size-3.5" />
+                All
+              </ToggleGroupItem>
+            </>
+          ) : activeOrgId ? (
+            <>
+              <ToggleGroupItem value="org" className="flex-1 gap-1 text-xs">
+                <Building2 className="size-3.5" />
+                <span className="truncate">{activeOrgName}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="global" className="flex-1 gap-1 text-xs">
+                <Globe className="size-3.5" />
+                Global
+              </ToggleGroupItem>
+              <ToggleGroupItem value="all" className="flex-1 gap-1 text-xs">
+                <Layers className="size-3.5" />
+                All
+              </ToggleGroupItem>
+            </>
+          ) : (
+            <>
+              {canManagePremade && (
+                <ToggleGroupItem value="personal" className="flex-1 gap-1 text-xs">
+                  <UserIcon className="size-3.5" />
+                  Mine
+                </ToggleGroupItem>
+              )}
+              <ToggleGroupItem value="global" className="flex-1 gap-1 text-xs">
+                <Globe className="size-3.5" />
+                Global
+              </ToggleGroupItem>
+              {canManagePremade && (
+                <ToggleGroupItem value="all" className="flex-1 gap-1 text-xs">
                   <Layers className="size-3.5" />
                   All
-                </TabsTrigger>
-              </>
-            ) : (
-              <>
-                {canManagePremade && (
-                  <TabsTrigger value="personal" className="flex-1 gap-1 text-xs">
-                    <UserIcon className="size-3.5" />
-                    Mine
-                  </TabsTrigger>
-                )}
-                <TabsTrigger value="global" className="flex-1 gap-1 text-xs">
-                  <Globe className="size-3.5" />
-                  Global
-                </TabsTrigger>
-                {canManagePremade && (
-                  <TabsTrigger value="all" className="flex-1 gap-1 text-xs">
-                    <Layers className="size-3.5" />
-                    All
-                  </TabsTrigger>
-                )}
-              </>
-            )}
-          </TabsList>
-        </Tabs>
+                </ToggleGroupItem>
+              )}
+            </>
+          )}
+        </ToggleGroup>
       }
       bulkActions={
         filteredAudios.length > 0 ? (
@@ -663,7 +667,7 @@ export function PremadeAudiosPage() {
               icon={<Volume2 />}
               tone="brand"
             >
-              <div className="flex flex-col gap-3.5 overflow-hidden rounded-xl border border-brand-border/70 bg-linear-to-r from-brand-subtle/50 via-surface-tinted/35 to-card p-4">
+              <div className="flex flex-col gap-3.5 overflow-hidden rounded-xl border border-brand-border/70 bg-surface-tinted p-4">
                 <p className="text-base font-medium leading-relaxed text-foreground">
                   &ldquo;
                   {selectedAudio.announcement_text || selectedAudio.reference_text}

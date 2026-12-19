@@ -1,6 +1,8 @@
 import { useLocation, Link } from "react-router-dom";
 import { useAuth } from "@/core/auth/useAuth";
 import { useAuthStore } from "@/core/auth/authStore";
+import { useAccess } from "@/core/access/useAccess";
+import { useAgencyBranding } from "@/components/branding/AgencyBrandingSync";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { getRoleLabel } from "@/config/constants/roles";
 import { PROTECTED_ROUTES_METADATA } from "@/navigation/metadata";
@@ -27,11 +29,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, Shield } from "lucide-react";
+import { BusFront, LogOut, Shield } from "lucide-react";
 
-export function AppHeader() {
+interface AppHeaderProps {
+  showSidebarTrigger?: boolean;
+  showBrand?: boolean;
+}
+
+export function AppHeader({
+  showSidebarTrigger = true,
+  showBrand = false,
+}: AppHeaderProps) {
   const location = useLocation();
   const { signOut } = useAuth();
+  const { isRegularCustomer } = useAccess();
+  const agencyBranding = useAgencyBranding();
   const user = useAuthStore((state) => state.user);
 
   // Find active route title
@@ -47,10 +59,48 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 shadow-2xs transition-[width,height] ease-linear">
-      {/* Left: Sidebar trigger + Breadcrumbs */}
+      {/* Left: Brand (top-nav mode) or Sidebar trigger + Breadcrumbs */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <SidebarTrigger className="-ml-1 hover:bg-brand-subtle hover:text-brand-subtle-foreground" />
-        <Separator orientation="vertical" className="h-4" />
+        {showBrand && (
+          <>
+            <Link
+              to="/home"
+              className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-90"
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-sidebar text-sidebar-primary shadow-2xs">
+                {agencyBranding?.logo_url ? (
+                  <img
+                    src={agencyBranding.logo_url}
+                    alt=""
+                    className="size-8 rounded-lg object-contain"
+                  />
+                ) : (
+                  <BusFront className="size-4.5 stroke-[2.2]" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
+                  {agencyBranding?.display_name || "Navitronix RMS"}
+                </span>
+                <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                  {agencyBranding
+                    ? "Transit Management Portal"
+                    : isRegularCustomer
+                      ? "Enterprise Portal"
+                      : "STU Transit Hub"}
+                </span>
+              </div>
+            </Link>
+            <Separator orientation="vertical" className="mx-1 h-5" />
+          </>
+        )}
+
+        {showSidebarTrigger && (
+          <>
+            <SidebarTrigger className="-ml-1 hover:bg-brand-subtle hover:text-brand-subtle-foreground" />
+            <Separator orientation="vertical" className="h-4" />
+          </>
+        )}
 
         <Breadcrumb className="hidden sm:flex">
           <BreadcrumbList>

@@ -28,6 +28,7 @@ import { UsersPage } from "@/pages/users/UsersPage";
 import { RegularCustomersPage } from "@/pages/regularCustomers/RegularCustomersPage";
 import { StopsPage } from "@/pages/stops";
 import { BusKioskPage } from "@/pages/busKiosk/BusKioskPage";
+import { DashboardPage } from "@/pages/dashboard/DashboardPage";
 import { PremadeAudiosPage } from "@/pages/premadeAudios/PremadeAudiosPage";
 import { StageAudiosPage } from "@/pages/stageAudios/StageAudiosPage";
 import { AccessRegistryPage } from "@/pages/roles/AccessRegistryPage";
@@ -119,6 +120,22 @@ export function AppRouter() {
         <Route
           index
           element={<Navigate to={getDefaultRouteForUser(user, accessProfile)} replace />}
+        />
+
+        {/* Executive Command Center Dashboard */}
+        <Route
+          path="dashboard"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("dashboard")?.permission}
+              roles={getProtectedMeta("dashboard")?.roles || []}
+              features={getProtectedMeta("dashboard")?.features || []}
+            >
+              <MaintenanceGuard pageKey="dashboard">
+                <DashboardPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
         />
 
         {/* Organizations Page - Fully implemented with Cards Grid */}
@@ -378,6 +395,7 @@ export function AppRouter() {
         {/* Other Protected Route Boundaries */}
         {PROTECTED_ROUTES_METADATA.filter(
           (routeMeta) =>
+            routeMeta.path !== "dashboard" &&
             routeMeta.path !== "organizations" &&
             routeMeta.path !== "regions" &&
             routeMeta.path !== "depots" &&

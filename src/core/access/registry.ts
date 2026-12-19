@@ -62,6 +62,7 @@ export const FEATURES = {
   BUS_KIOSK: "bus_kiosk",
   PAS_ANNOUNCEMENT_DISTANCES: "pas_announcement_distances",
   ITMS_LIVE_TELEMETRY: "itms_live_telemetry",
+  DASHBOARD: "dashboard",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -177,6 +178,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForRegular: false,
     description: "Real-time bus location map, CAN bus telemetry packets, and live camera stream viewer",
   },
+  dashboard: {
+    key: "dashboard",
+    label: "Command Center Dashboard",
+    parentModule: null,
+    defaultForOrg: true,
+    defaultForRegular: false,
+    description: "Analytics dashboard, live operations & geofence map, and fleet KPI overview",
+  },
 };
 
 export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
@@ -186,7 +195,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
     label: "View Dashboard",
     requiredModules: [],
     moduleMatchMode: "any",
-    requiredFeatures: [],
+    requiredFeatures: ["dashboard"],
     description: "Access analytics and overview dashboard",
     defaultRoles: {
       master: "global",

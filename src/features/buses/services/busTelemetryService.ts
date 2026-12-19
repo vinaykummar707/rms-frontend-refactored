@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type {
+  IBusDailySummary,
+  IBusTelemetryAlert,
   IBusTelemetryLatest,
   IBusTelemetryPacket,
   IBusWithCameras,
@@ -118,4 +120,100 @@ export async function fetchBusWithCamerasById(
       .slice()
       .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)),
   };
+}
+
+function isMissingTableError(error: unknown): boolean {
+  const msg = String((error as { message?: string })?.message || "").toLowerCase();
+  const code = String((error as { code?: string })?.code || "");
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("schema cache") ||
+    msg.includes("does not exist")
+  );
+}
+
+export async function fetchBusPacketsByRange(
+  busId: string,
+  days: number,
+  limit = 1500
+): Promise<IBusTelemetryPacket[]> {
+  const sinceIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("bus_telemetry_packets")
+    .select("*")
+    .eq("bus_id", busId)
+    .gte("recorded_at", sinceIso)
+    .order("recorded_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return ((data ?? []) as IBusTelemetryPacket[]).map((row) =>
+    normalizeTelemetryRow(row)
+  );
+}
+
+export async function fetchBusTelemetryAlerts(
+  busId: string,
+  days: number,
+  limit = 100
+): Promise<IBusTelemetryAlert[]> {
+  const sinceIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("bus_telemetry_alerts")
+    .select("*")
+    .eq("bus_id", busId)
+    .gte("recorded_at", sinceIso)
+    .order("recorded_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    if (isMissingTableError(error)) return [];
+    throw error;
+  }
+  return (data ?? []) as IBusTelemetryAlert[];
+}
+
+export async function fetchBusDailySummaries(
+  busId: string,
+  days: number
+): Promise<IBusDailySummary[]> {
+  const sinceDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const { data, error } = await supabase
+    .from("bus_daily_summaries")
+    .select("*")
+    .eq("bus_id", busId)
+    .gte("summary_date", sinceDate)
+    .order("summary_date", { ascending: true });
+
+  if (error) {
+    if (isMissingTableError(error)) return [];
+    throw error;
+  }
+  return (data ?? []) as IBusDailySummary[];
+}
+
+export async function updateBusTelemetryAlertStatus(
+  alertId: string,
+  action: "acknowledge" | "resolve",
+  userId?: string | null
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const updates =
+    action === "acknowledge"
+      ? { acknowledged_at: nowIso, ...(userId ? { acknowledged_by: userId } : {}) }
+      : {
+          acknowledged_at: nowIso,
+          resolved_at: nowIso,
+          ...(userId ? { acknowledged_by: userId } : {}),
+        };
+
+  const { error } = await supabase
+    .from("bus_telemetry_alerts")
+    .update(updates)
+    .eq("id", alertId);
+
+  if (error) throw error;
 }

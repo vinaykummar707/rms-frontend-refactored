@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useId, useMemo, useReducer, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, Download, Eye, EyeOff, History, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, Download, Gauge, History, ListOrdered, Map as MapIcon, Monitor, MonitorPlay, Navigation, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useGroupRef } from "react-resizable-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LazyJourneyRouteMap } from "@/features/routes/components/LazyJourneyRouteMap";
 import { roadRoutingConfigured } from "@/features/routes/services/roadRoutingService";
@@ -84,11 +84,13 @@ function AnnouncementLog({
   const skippedCount = state.log.filter((e) => e.kind === "Skipped").length;
 
   return (
-    <details className="group rounded-xl border border-border/80 bg-surface-sunken/40">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-foreground select-none">
-        <span className="flex items-center gap-1.5">
-          <History aria-hidden="true" className="size-3.5 text-muted-foreground" />
-          Announcement log
+    <details className="group overflow-hidden rounded-xl border border-border/80 bg-card shadow-2xs">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-card px-3 py-2.5 text-xs font-semibold text-foreground select-none transition-colors hover:bg-surface-sunken/50">
+        <span className="flex items-center gap-2">
+          <History aria-hidden="true" className="size-3.5 text-brand-text" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+            Announcement Log
+          </span>
         </span>
         <span className="flex items-center gap-1.5">
           {warningCount > 0 && (
@@ -96,38 +98,43 @@ function AnnouncementLog({
               {warningCount} warn
             </Badge>
           )}
-          <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+          <span className="inline-flex h-4 min-w-5 items-center justify-center rounded-full bg-surface-sunken px-1.5 font-mono text-[10px] font-semibold tabular-nums text-muted-foreground">
             {state.log.length}
-          </Badge>
+          </span>
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <div className="space-y-2 border-t border-border/70 p-2">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
-            {([
-              ["all", "All"],
-              ["played", "Played"],
-              ["skipped", `Skipped (${skippedCount})`],
-              ["warnings", `Warnings (${warningCount})`],
-            ] as const).map(([key, label]) => (
-              <Button
-                key={key}
-                type="button"
-                size="xs"
-                variant={filter === key ? "secondary" : "neutral"}
-                className="px-2 text-[11px]"
-                onClick={() => setFilter(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+      <div className="flex flex-col gap-2.5 border-t border-border/80 bg-card p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={[filter]}
+            onValueChange={(vals) => {
+              const next = vals[0] as LogFilter | undefined;
+              if (next) setFilter(next);
+            }}
+            aria-label="Filter announcement log"
+          >
+            <ToggleGroupItem value="all" className="h-6 px-2 text-[11px]">
+              All
+            </ToggleGroupItem>
+            <ToggleGroupItem value="played" className="h-6 px-2 text-[11px]">
+              Played
+            </ToggleGroupItem>
+            <ToggleGroupItem value="skipped" className="h-6 px-2 text-[11px] tabular-nums">
+              Skipped ({skippedCount})
+            </ToggleGroupItem>
+            <ToggleGroupItem value="warnings" className="h-6 px-2 text-[11px] tabular-nums">
+              Warn ({warningCount})
+            </ToggleGroupItem>
+          </ToggleGroup>
           <Button
             type="button"
             size="xs"
-            variant="neutral"
-            className="px-2 text-[11px]"
+            variant="outline"
+            className="h-6 border-border/80 bg-card px-2 text-[11px] text-muted-foreground hover:text-foreground"
             aria-label={`Export QA log for ${routeNumber || "route"} ${isReturn ? "return" : "outbound"}`}
             onClick={onExportQaLog}
           >
@@ -137,17 +144,17 @@ function AnnouncementLog({
         </div>
 
         {filteredLog.length ? (
-          <ol className="flex max-h-48 flex-col gap-1.5 overflow-auto text-xs">
+          <ol className="flex max-h-48 flex-col divide-y divide-border/60 overflow-auto rounded-lg border border-border/75 bg-surface-sunken/35 text-xs">
             {filteredLog.map(({ kind, stop, cue, played }, index) => (
-              <li key={`${state.run}-${state.log.length - index}-${kind}`} className="flex flex-col gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1.5">
+              <li key={`${state.run}-${state.log.length - index}-${kind}`} className="flex flex-col gap-0.5 px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium text-foreground">{stops[stop]?.name ?? `Stop ${stop + 1}`}</span>
+                  <span className="truncate font-semibold text-foreground">{stops[stop]?.name ?? `Stop ${stop + 1}`}</span>
                   <Badge variant={LOG_BADGE_VARIANT[kind]} className="h-4 shrink-0 px-1.5 text-[10px]">
                     {kind}
                   </Badge>
                 </div>
                 {(cue || played) && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] leading-snug text-muted-foreground">
                     {cue && <><span className="capitalize font-medium text-foreground/80">{cue.stage}</span> · Rule {meters(cue.threshold)} · Trigger {meters(cue.crossed)} into leg {cue.leg + 1}</>}
                     {played && <> · Played at {meters(played.meters)} into leg {played.leg + 1}</>}
                   </p>
@@ -156,7 +163,7 @@ function AnnouncementLog({
             ))}
           </ol>
         ) : (
-          <p className="py-2 text-center text-xs text-muted-foreground">
+          <p className="rounded-lg border border-dashed border-border/80 bg-surface-sunken/40 py-3 text-center text-xs text-muted-foreground">
             {state.log.length ? "No log entries match this filter." : "Stop announcement activity will appear here during the trip."}
           </p>
         )}
@@ -189,8 +196,9 @@ export default function RouteSimulation({ snapshot, onExit }: {
   const rotation = useMemo(() => internalRotation(internalGroups, state.internalPosition), [internalGroups, state.internalPosition]);
   const exterior = {
     front: timedSlide(snapshot.boards.front, state.elapsedMs),
-    side: timedSlide(snapshot.boards.side, state.elapsedMs),
     rear: timedSlide(snapshot.boards.rear, state.elapsedMs),
+    side: timedSlide(snapshot.boards.side, state.elapsedMs),
+    side_b: timedSlide(snapshot.boards.side_b, state.elapsedMs),
   };
   const stops = useMemo(
     () => snapshot.canUsePAS ? prepareSimulationStops(snapshot) : [],
@@ -437,14 +445,30 @@ export default function RouteSimulation({ snapshot, onExit }: {
           : `To ${nextStop?.name} · ${meters(Math.max(0, (plan[state.stop]?.length ?? 0) - state.meters))} remaining`
         : state.phase === "playing" ? "Board-only preview" : "";
 
+  const phaseLabel =
+    state.phase === "playing"
+      ? "Live"
+      : state.phase === "paused"
+        ? "Paused"
+        : state.phase === "finished"
+          ? "Complete"
+          : "Ready";
+
   return (
-    <section aria-label="Route simulator" className="flex min-h-0 flex-1 flex-col overflow-auto bg-background">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b bg-card px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
+    <section aria-label="Route simulator" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-sunken">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4 py-2 shadow-2xs select-none">
+        {/* Left: Quiet Back & Editorial Simulator Identity */}
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button type="button" size="sm" variant="neutral" onClick={onExit}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="neutral"
+                  onClick={onExit}
+                  className="shrink-0 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:border-transparent hover:bg-accent hover:text-foreground"
+                >
                   <ChevronLeft aria-hidden="true" data-icon="inline-start" />
                   Back
                 </Button>
@@ -454,42 +478,126 @@ export default function RouteSimulation({ snapshot, onExit }: {
               Back to configuration
             </TooltipContent>
           </Tooltip>
-          <Separator orientation="vertical" className="h-5" />
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <h1 className="text-sm font-semibold tracking-tight">Route Simulator</h1>
-            {snapshot.routeNumber && (
-              <Badge variant="brand" className="font-mono">{snapshot.routeNumber}</Badge>
-            )}
-            {snapshot.canUsePAS && (
-              <>
-                <Badge variant="outline">{snapshot.isReturn ? "Return" : "Outbound"}</Badge>
-                {availableLanguages.length > 1 && (
-                  <Badge variant="secondary" className="font-mono uppercase">
-                    {availableLanguages.join(" → ")}
-                  </Badge>
+
+          <Separator orientation="vertical" className="hidden sm:block h-5" />
+
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="hidden sm:flex size-8 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground">
+              <MonitorPlay aria-hidden="true" className="size-4" />
+            </span>
+
+            <div className="flex min-w-0 flex-col justify-center leading-tight">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-sm font-bold tracking-tight text-foreground">
+                  Route Simulator
+                </h1>
+                {snapshot.routeNumber && (
+                  <span className="shrink-0 rounded-md border border-brand-border/70 bg-brand-subtle px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-subtle-foreground">
+                    {snapshot.routeNumber}
+                  </span>
                 )}
-              </>
-            )}
+                <span
+                  className={
+                    state.phase === "playing"
+                      ? "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-subtle px-2 py-0.5 text-[11px] font-medium text-brand-subtle-foreground"
+                      : state.phase === "paused"
+                        ? "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning-subtle-foreground"
+                        : state.phase === "finished"
+                          ? "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-subtle px-2 py-0.5 text-[11px] font-medium text-success-subtle-foreground"
+                          : "hidden md:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground"
+                  }
+                >
+                  <span
+                    className={
+                      state.phase === "playing"
+                        ? "size-1.5 rounded-full bg-primary animate-pulse"
+                        : state.phase === "paused"
+                          ? "size-1.5 rounded-full bg-warning"
+                          : state.phase === "finished"
+                            ? "size-1.5 rounded-full bg-success"
+                            : "size-1.5 rounded-full bg-muted-foreground/60"
+                    }
+                  />
+                  {phaseLabel}
+                </span>
+              </div>
+
+              <div className="hidden sm:flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {(snapshot.source || snapshot.destination) && (
+                  <>
+                    <span className="truncate max-w-[140px] font-medium text-foreground/80">
+                      {snapshot.source || "Origin"}
+                    </span>
+                    <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-brand-text" />
+                    <span className="truncate max-w-[140px] font-medium text-foreground/80">
+                      {snapshot.destination || "Destination"}
+                    </span>
+                  </>
+                )}
+                {snapshot.canUsePAS && (
+                  <>
+                    {(snapshot.source || snapshot.destination) && (
+                      <span aria-hidden="true" className="text-border">·</span>
+                    )}
+                    <span className="shrink-0">
+                      {snapshot.isReturn ? "Return" : "Outbound"}
+                    </span>
+                    {availableLanguages.length > 0 && (
+                      <>
+                        <span aria-hidden="true" className="text-border">·</span>
+                        <span className="shrink-0 font-mono text-[11px] uppercase">
+                          {availableLanguages.join(" → ")}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Playback controls">
+        {/* Right: Tiered Playback, Telemetry & Layout Controls */}
+        <div className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label="Playback controls">
+          {/* Primary Playback Actions */}
           {state.phase === "idle" ? (
             <div className="flex items-center gap-1.5">
               {snapshot.canUsePAS && (
-                <Button type="button" size="sm" disabled={!hasRoad} onClick={startTrip}>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!hasRoad}
+                  onClick={startTrip}
+                  className="px-3.5 font-semibold shadow-xs"
+                >
                   {road.isRouting ? <Spinner data-icon="inline-start" /> : <Play aria-hidden="true" data-icon="inline-start" />}
                   Start trip
                 </Button>
               )}
-              <Button type="button" size="sm" variant={snapshot.canUsePAS ? "neutral" : "primary"} onClick={() => dispatch({ type: "start", mode: "boards" })}>
+              <Button
+                type="button"
+                size="sm"
+                variant={snapshot.canUsePAS ? "outline" : "primary"}
+                className={
+                  snapshot.canUsePAS
+                    ? "border-border bg-card text-foreground shadow-2xs hover:border-brand-border hover:bg-accent"
+                    : "px-3.5 font-semibold shadow-xs"
+                }
+                onClick={() => dispatch({ type: "start", mode: "boards" })}
+              >
+                <Monitor aria-hidden="true" className={snapshot.canUsePAS ? "size-3.5 text-brand-text" : "size-3.5"} data-icon="inline-start" />
                 Preview boards
               </Button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
               {state.phase !== "finished" && (
-                <Button type="button" size="sm" onClick={() => dispatch({ type: playing ? "pause" : "resume" })}>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="px-3.5 font-semibold shadow-xs"
+                  onClick={() => dispatch({ type: playing ? "pause" : "resume" })}
+                >
                   {playing ? <Pause aria-hidden="true" data-icon="inline-start" /> : <Play aria-hidden="true" data-icon="inline-start" />}
                   {playing ? "Pause" : "Resume"}
                 </Button>
@@ -500,8 +608,9 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     <Button
                       type="button"
                       size="icon-sm"
-                      variant="neutral"
+                      variant="outline"
                       aria-label="Restart"
+                      className="border-border bg-card text-muted-foreground shadow-2xs hover:border-brand-border hover:bg-accent hover:text-foreground"
                       onClick={() => dispatch({ type: "command", command: { kind: "restart" } })}
                     >
                       <RotateCcw aria-hidden="true" />
@@ -515,14 +624,21 @@ export default function RouteSimulation({ snapshot, onExit }: {
             </div>
           )}
 
+          {/* Telemetry & Audio Tray */}
           {snapshot.canUsePAS && (
             <>
               <Separator orientation="vertical" className="hidden h-5 sm:block" />
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="font-medium" id={`${ids}-speed-label`}>Bus</span>
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/75 bg-surface-sunken/70 p-0.5">
+                <div className="flex items-center gap-1 pl-1.5 text-[11px] text-muted-foreground">
+                  <Gauge aria-hidden="true" className="size-3.5 text-brand-text" />
+                  <span className="sr-only" id={`${ids}-speed-label`}>Bus</span>
                   <Select value={String(speed)} onValueChange={(value) => { if (value) setSpeed(Number(value)); }}>
-                    <SelectTrigger size="sm" id={`${ids}-speed`} aria-labelledby={`${ids}-speed-label`} className="w-[88px] text-xs">
+                    <SelectTrigger
+                      size="sm"
+                      id={`${ids}-speed`}
+                      aria-labelledby={`${ids}-speed-label`}
+                      className="h-7 w-[82px] border-transparent bg-transparent px-1.5 font-mono text-xs text-foreground shadow-none hover:bg-card"
+                    >
                       <SelectValue>{`${speed} km/h`}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -534,10 +650,18 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="font-medium" id={`${ids}-scale-label`}>Speed</span>
+
+                <Separator orientation="vertical" className="h-4" />
+
+                <div className="flex items-center gap-0.5 text-[11px] text-muted-foreground">
+                  <span className="sr-only" id={`${ids}-scale-label`}>Speed</span>
                   <Select value={String(scale)} onValueChange={(value) => { if (value) setScale(Number(value)); }}>
-                    <SelectTrigger size="sm" id={`${ids}-scale`} aria-labelledby={`${ids}-scale-label`} className="w-[72px] text-xs">
+                    <SelectTrigger
+                      size="sm"
+                      id={`${ids}-scale`}
+                      aria-labelledby={`${ids}-scale-label`}
+                      className="h-7 w-[58px] border-transparent bg-transparent px-1.5 font-mono text-xs text-foreground shadow-none hover:bg-card"
+                    >
                       <SelectValue>{`${scale}×`}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -549,18 +673,30 @@ export default function RouteSimulation({ snapshot, onExit }: {
                     </SelectContent>
                   </Select>
                 </div>
+
+                <Separator orientation="vertical" className="h-4" />
+
                 <Tooltip>
                   <TooltipTrigger
                     render={
                       <Button
                         type="button"
-                        size="sm"
-                        variant={sound ? "secondary" : "neutral"}
+                        size="xs"
+                        variant="neutral"
                         aria-label="Announcement audio"
                         aria-pressed={sound}
                         onClick={() => setSound(!sound)}
+                        className={
+                          sound
+                            ? "h-7 border-border/70 bg-card px-2 text-foreground shadow-2xs hover:bg-card"
+                            : "h-7 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:border-transparent hover:bg-card hover:text-foreground"
+                        }
                       >
-                        {sound ? <Volume2 aria-hidden="true" data-icon="inline-start" /> : <VolumeX aria-hidden="true" data-icon="inline-start" />}
+                        {sound ? (
+                          <Volume2 aria-hidden="true" className="size-3.5 text-brand-text" data-icon="inline-start" />
+                        ) : (
+                          <VolumeX aria-hidden="true" className="size-3.5" data-icon="inline-start" />
+                        )}
                         Audio
                       </Button>
                     }
@@ -573,22 +709,36 @@ export default function RouteSimulation({ snapshot, onExit }: {
             </>
           )}
 
+          {/* Panel Visibility Segmented Switcher */}
           <Separator orientation="vertical" className="hidden h-5 sm:block" />
-          <ButtonGroup aria-label="Panel visibility">
+          <div
+            role="group"
+            aria-label="Panel visibility"
+            className="flex items-center gap-0.5 rounded-lg border border-border/75 bg-surface-sunken/70 p-0.5"
+          >
             {showMap && (
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <Button
                       type="button"
-                      size="sm"
-                      variant={showMapPanel ? "secondary" : "neutral"}
+                      size="xs"
+                      variant="neutral"
                       aria-label="Toggle map panel"
                       aria-pressed={showMapPanel}
                       disabled={showMapPanel && visiblePanelCount <= 1}
                       onClick={() => togglePanel("map")}
+                      className={
+                        showMapPanel
+                          ? "h-7 border-border/70 bg-card px-2 text-foreground shadow-2xs hover:bg-card"
+                          : "h-7 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:border-transparent hover:bg-card/70 hover:text-foreground"
+                      }
                     >
-                      {showMapPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
+                      <MapIcon
+                        aria-hidden="true"
+                        className={showMapPanel ? "size-3.5 text-brand-text" : "size-3.5"}
+                        data-icon="inline-start"
+                      />
                       Map
                     </Button>
                   }
@@ -603,14 +753,23 @@ export default function RouteSimulation({ snapshot, onExit }: {
                 render={
                   <Button
                     type="button"
-                    size="sm"
-                    variant={showBoardsPanel ? "secondary" : "neutral"}
+                    size="xs"
+                    variant="neutral"
                     aria-label="Toggle boards panel"
                     aria-pressed={showBoardsPanel}
                     disabled={showBoardsPanel && visiblePanelCount <= 1}
                     onClick={() => togglePanel("boards")}
+                    className={
+                      showBoardsPanel
+                        ? "h-7 border-border/70 bg-card px-2 text-foreground shadow-2xs hover:bg-card"
+                        : "h-7 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:border-transparent hover:bg-card/70 hover:text-foreground"
+                    }
                   >
-                    {showBoardsPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
+                    <Monitor
+                      aria-hidden="true"
+                      className={showBoardsPanel ? "size-3.5 text-brand-text" : "size-3.5"}
+                      data-icon="inline-start"
+                    />
                     Boards
                   </Button>
                 }
@@ -624,14 +783,23 @@ export default function RouteSimulation({ snapshot, onExit }: {
                 render={
                   <Button
                     type="button"
-                    size="sm"
-                    variant={showQueuesPanel ? "secondary" : "neutral"}
+                    size="xs"
+                    variant="neutral"
                     aria-label="Toggle queues panel"
                     aria-pressed={showQueuesPanel}
                     disabled={showQueuesPanel && visiblePanelCount <= 1}
                     onClick={() => togglePanel("queues")}
+                    className={
+                      showQueuesPanel
+                        ? "h-7 border-border/70 bg-card px-2 text-foreground shadow-2xs hover:bg-card"
+                        : "h-7 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:border-transparent hover:bg-card/70 hover:text-foreground"
+                    }
                   >
-                    {showQueuesPanel ? <Eye aria-hidden="true" data-icon="inline-start" /> : <EyeOff aria-hidden="true" data-icon="inline-start" />}
+                    <ListOrdered
+                      aria-hidden="true"
+                      className={showQueuesPanel ? "size-3.5 text-brand-text" : "size-3.5"}
+                      data-icon="inline-start"
+                    />
                     Queues
                   </Button>
                 }
@@ -640,15 +808,15 @@ export default function RouteSimulation({ snapshot, onExit }: {
                 {showQueuesPanel && visiblePanelCount <= 1 ? "At least one panel must stay visible" : showQueuesPanel ? "Hide queues panel" : "Show queues panel"}
               </TooltipContent>
             </Tooltip>
-          </ButtonGroup>
+          </div>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+      <div className="flex min-h-0 flex-1 flex-col p-3">
         <ResizablePanelGroup
           groupRef={panelGroupRef}
           orientation={horizontal ? "horizontal" : "vertical"}
-          className={showMapPanel ? "min-h-[66rem] flex-1 lg:min-h-[28rem]" : "min-h-[44rem] flex-1 lg:min-h-[24rem]"}
+          className="h-full min-h-0 flex-1"
         >
           {showMap && (
             <>
@@ -658,54 +826,76 @@ export default function RouteSimulation({ snapshot, onExit }: {
                 minSize={horizontal ? 270 : 300}
                 collapsible
                 collapsedSize={0}
-                className={!showMapPanel ? "hidden" : undefined}
+                className={!showMapPanel ? "hidden" : "flex min-h-0 flex-col"}
               >
-                <div role="region" aria-label="Route navigation" className="relative h-full min-w-0 overflow-hidden rounded-lg border">
-                  <div className="absolute inset-0">
-                    <Suspense fallback={<p role="status" className="p-3 text-sm">Loading route map…</p>}>
-                      <LazyJourneyRouteMap
-                        stops={stops}
-                        isReturn={snapshot.isReturn}
-                        timeline={mapFallback}
-                        resolvedRoadRoute={activeRoad}
-                        headless
-                        navigationControls={navigationControls}
-                        announcementMarkers={announcementMarkers}
-                        showAnnouncementMarkers={showAnnouncements}
-                        bottomLeftOverlay={tripStatus ? (
-                          <p className="pointer-events-none rounded-xl border border-border bg-card/95 px-2.5 py-1 text-xs font-medium text-card-foreground shadow-md backdrop-blur-sm">
-                            {tripStatus}
-                          </p>
-                        ) : undefined}
-                        liveBus={liveBus}
-                      />
-                    </Suspense>
+                <div role="region" aria-label="Route navigation" className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-surface">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-info/35 bg-info-subtle text-info-subtle-foreground">
+                        <Navigation aria-hidden="true" className="size-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
+                          Live Route Map
+                        </h2>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {stops.length} stops · {snapshot.isReturn ? "Return direction" : "Outbound direction"}
+                        </p>
+                      </div>
+                    </div>
+                    {tripStatus && (
+                      <Badge variant={playing ? "brand" : "secondary"} className="max-w-[220px] truncate text-[10px]">
+                        {tripStatus}
+                      </Badge>
+                    )}
                   </div>
-                  <SimulationMapHud
-                    followBus={followBus}
-                    onToggleFollowBus={() => setFollowBus((prev) => !prev)}
-                    is3D={is3D}
-                    onToggle3D={() => setIs3D((prev) => !prev)}
-                    turnHud={turnHud}
-                    onToggleTurnHud={() => setTurnHud((prev) => !prev)}
-                    voice={voice}
-                    onToggleVoice={() => setVoice((prev) => !prev)}
-                    showAnnouncements={showAnnouncements}
-                    onToggleAnnouncements={() => setShowAnnouncements((prev) => !prev)}
-                    canShowAnnouncements={snapshot.canUsePAS}
-                    onFitRoute={() => {
-                      setFollowBus(false);
-                      setFitRequestKey((key) => key + 1);
-                    }}
-                    onZoomIn={() => {
-                      setFollowBus(false);
-                      setZoomRequest({ delta: 1 });
-                    }}
-                    onZoomOut={() => {
-                      setFollowBus(false);
-                      setZoomRequest({ delta: -1 });
-                    }}
-                  />
+                  <div className="relative min-h-0 flex-1 bg-background">
+                    <div className="absolute inset-0">
+                      <Suspense fallback={<p role="status" className="p-3 text-sm text-muted-foreground">Loading route map…</p>}>
+                        <LazyJourneyRouteMap
+                          stops={stops}
+                          isReturn={snapshot.isReturn}
+                          timeline={mapFallback}
+                          resolvedRoadRoute={activeRoad}
+                          headless
+                          navigationControls={navigationControls}
+                          announcementMarkers={announcementMarkers}
+                          showAnnouncementMarkers={showAnnouncements}
+                          bottomLeftOverlay={tripStatus ? (
+                            <p className="pointer-events-none rounded-xl border border-border bg-card px-2.5 py-1 text-xs font-medium text-card-foreground shadow-elevated">
+                              {tripStatus}
+                            </p>
+                          ) : undefined}
+                          liveBus={liveBus}
+                        />
+                      </Suspense>
+                    </div>
+                    <SimulationMapHud
+                      followBus={followBus}
+                      onToggleFollowBus={() => setFollowBus((prev) => !prev)}
+                      is3D={is3D}
+                      onToggle3D={() => setIs3D((prev) => !prev)}
+                      turnHud={turnHud}
+                      onToggleTurnHud={() => setTurnHud((prev) => !prev)}
+                      voice={voice}
+                      onToggleVoice={() => setVoice((prev) => !prev)}
+                      showAnnouncements={showAnnouncements}
+                      onToggleAnnouncements={() => setShowAnnouncements((prev) => !prev)}
+                      canShowAnnouncements={snapshot.canUsePAS}
+                      onFitRoute={() => {
+                        setFollowBus(false);
+                        setFitRequestKey((key) => key + 1);
+                      }}
+                      onZoomIn={() => {
+                        setFollowBus(false);
+                        setZoomRequest({ delta: 1 });
+                      }}
+                      onZoomOut={() => {
+                        setFollowBus(false);
+                        setZoomRequest({ delta: -1 });
+                      }}
+                    />
+                  </div>
                 </div>
               </ResizablePanel>
               <ResizableHandle
@@ -714,7 +904,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
                 className={
                   !(showMapPanel && (showBoardsPanel || showQueuesPanel))
                     ? "hidden"
-                    : "bg-transparent aria-[orientation=horizontal]:h-2 aria-[orientation=vertical]:w-2"
+                    : "bg-transparent aria-[orientation=horizontal]:h-3 aria-[orientation=vertical]:w-3"
                 }
               />
             </>
@@ -725,35 +915,82 @@ export default function RouteSimulation({ snapshot, onExit }: {
             minSize={horizontal ? 238 : 340}
             collapsible
             collapsedSize={0}
-            className={!showBoardsPanel ? "hidden" : undefined}
+            className={!showBoardsPanel ? "hidden" : "flex min-h-0 flex-col"}
           >
-            <div className={showMapPanel || !showQueuesPanel ? "grid h-full min-w-0 auto-rows-max gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-1" : "grid h-full min-w-0 auto-rows-max gap-3 overflow-y-auto sm:grid-cols-2"}>
-              {EXTERIOR_BOARDS.map(([key, label]) => {
-                const frame = exterior[key];
-                return (
-                  <section key={key} aria-label={`${label} board`} className="flex min-w-0 flex-col gap-1">
-                    <h2 className="px-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</h2>
-                    <div className="flex min-w-0 flex-col justify-center rounded-xl border bg-card px-3 py-2 shadow-2xs">
-                      <SimulationBoard key={frame?.index} slide={frame?.slide} splitRoute={snapshot.splitRoute} paused={!playing} />
-                    </div>
-                  </section>
-                );
-              })}
-              <section aria-label="Internal board" className="flex min-w-0 flex-col gap-1">
-                <h2 className="px-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Internal</h2>
-                <div className="flex min-w-0 flex-col justify-center rounded-xl border bg-card px-3 py-2 shadow-2xs">
-                  <SimulationInternal
-                    slide={rotation[0]?.slide}
-                    internalSlides={snapshot.boards.internal}
-                    stops={stops}
-                    state={state}
-                    splitRoute={snapshot.splitRoute}
-                    sound={sound}
-                    scale={scale}
-                    dispatch={dispatch}
-                  />
+            <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-surface">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border bg-brand-subtle text-brand-subtle-foreground">
+                    <Monitor aria-hidden="true" className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
+                      LED Signboards
+                    </h2>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      Live hardware matrix preview
+                    </p>
+                  </div>
                 </div>
-              </section>
+                <Badge variant="secondary" className="font-mono text-[10px] tabular-nums">
+                  {EXTERIOR_BOARDS.length + 1} Boards
+                </Badge>
+              </div>
+              <div className={showMapPanel || !showQueuesPanel ? "grid min-h-0 flex-1 min-w-0 auto-rows-max gap-3 overflow-y-auto bg-background p-3 sm:grid-cols-2 lg:grid-cols-1" : "grid min-h-0 flex-1 min-w-0 auto-rows-max gap-3 overflow-y-auto bg-background p-3 sm:grid-cols-2"}>
+                {EXTERIOR_BOARDS.map(([key, label]) => {
+                  const frame = exterior[key];
+                  const slideCount = snapshot.boards[key].length;
+                  return (
+                    <section key={key} aria-label={`${label} board`} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+                      <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-card px-3 py-2">
+                        <h3 className="text-xs font-semibold tracking-tight text-foreground">{label} Display</h3>
+                        <div className="flex items-center gap-1.5">
+                          {frame?.slide && (
+                            <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+                              {frame.slide.width}×{frame.slide.height}
+                            </Badge>
+                          )}
+                          <Badge variant="secondary" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+                            {slideCount > 0 ? `${(frame?.index ?? 0) + 1}/${slideCount}` : "0"}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex min-w-0 flex-col justify-center bg-card px-3 py-2.5">
+                        <SimulationBoard key={frame?.index} slide={frame?.slide} splitRoute={snapshot.splitRoute} paused={!playing} />
+                      </div>
+                    </section>
+                  );
+                })}
+                <section aria-label="Internal board" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-card px-3 py-2">
+                    <h3 className="text-xs font-semibold tracking-tight text-foreground">Internal Display</h3>
+                    <div className="flex items-center gap-1.5">
+                      {state.active && (
+                        <Badge variant="brand" className="h-4 px-1.5 text-[10px]">
+                          PAS Active
+                        </Badge>
+                      )}
+                      {rotation[0]?.slide && (
+                        <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+                          {rotation[0].slide.width}×{rotation[0].slide.height}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-col justify-center bg-card px-3 py-2.5">
+                    <SimulationInternal
+                      slide={rotation[0]?.slide}
+                      internalSlides={snapshot.boards.internal}
+                      stops={stops}
+                      state={state}
+                      splitRoute={snapshot.splitRoute}
+                      sound={sound}
+                      scale={scale}
+                      dispatch={dispatch}
+                    />
+                  </div>
+                </section>
+              </div>
             </div>
           </ResizablePanel>
           <ResizableHandle
@@ -762,7 +999,7 @@ export default function RouteSimulation({ snapshot, onExit }: {
             className={
               !(showBoardsPanel && showQueuesPanel)
                 ? "hidden"
-                : "bg-transparent aria-[orientation=horizontal]:h-2 aria-[orientation=vertical]:w-2"
+                : "bg-transparent aria-[orientation=horizontal]:h-3 aria-[orientation=vertical]:w-3"
             }
           />
           <ResizablePanel
@@ -771,11 +1008,16 @@ export default function RouteSimulation({ snapshot, onExit }: {
             minSize={horizontal ? 206 : 210}
             collapsible
             collapsedSize={0}
-            className={!showQueuesPanel ? "hidden" : undefined}
+            className={!showQueuesPanel ? "hidden" : "flex min-h-0 flex-col"}
           >
             <SimulationQueues
               boards={snapshot.boards}
-              exteriorIndices={{ front: exterior.front?.index ?? 0, side: exterior.side?.index ?? 0, rear: exterior.rear?.index ?? 0 }}
+              exteriorIndices={{
+                front: exterior.front?.index ?? 0,
+                rear: exterior.rear?.index ?? 0,
+                side: exterior.side?.index ?? 0,
+                side_b: exterior.side_b?.index ?? 0,
+              }}
               rotation={rotation}
               state={state}
               stops={stops}

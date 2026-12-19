@@ -183,10 +183,14 @@ describe("Simulation Utilities & Route Config Mapper", () => {
     const sanitized = sanitizeRouteBoards({
       is_split_route: false,
       front: [slogan],
+      side: [slogan],
+      side_b: [slogan],
       internal: [routeSlide, slogan, specialMsg],
     });
 
     expect(sanitized.front[0].chainAfterStopStage).toBeUndefined();
+    expect(sanitized.side[0].chainAfterStopStage).toBeUndefined();
+    expect(sanitized.side_b[0].chainAfterStopStage).toBeUndefined();
     expect(sanitized.internal[0].chainAfterStopStage).toBeUndefined();
     expect(sanitized.internal[1].chainAfterStopStage).toBe("arriving");
     expect(sanitized.internal[2].chainAfterStopStage).toBe("next");

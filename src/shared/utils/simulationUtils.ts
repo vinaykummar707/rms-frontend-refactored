@@ -1,4 +1,9 @@
-import type { IRouteStopRecord, Simulation, TextConfig } from "@/shared/types/routeConfigV2";
+import {
+  BOARD_KEYS,
+  type IRouteStopRecord,
+  type Simulation,
+  type TextConfig,
+} from "@/shared/types/routeConfigV2";
 import { getDefaultTextConfig } from "@/config/constants/defaultRouteValues";
 import { normalizeLang } from "@/shared/utils/normalizeLang";
 
@@ -107,15 +112,14 @@ export const sanitizeSimulation = (
 };
 
 /**
- * Sanitizes all signboard slide arrays (front, side, rear, internal) within route data.
+ * Sanitizes all signboard slide arrays (front, rear, side, side_b, internal) within route data.
  */
 export const sanitizeRouteBoards = <T extends Record<string, any>>(data: T): T => {
   if (!data) return data;
-  const boards = ["front", "side", "rear", "internal"] as const;
   const cleaned: Record<string, any> = { ...data };
   const isSplit = Boolean(cleaned.is_split_route);
 
-  boards.forEach((board) => {
+  BOARD_KEYS.forEach((board) => {
     const slides = cleaned[board];
     if (Array.isArray(slides)) {
       cleaned[board] = slides.map((slide) => {

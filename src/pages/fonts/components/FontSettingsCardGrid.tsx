@@ -94,7 +94,7 @@ export function FontSettingsCardGrid({
             key={item.id}
             className="gap-0 border-border/85 bg-card py-0 shadow-surface"
           >
-            <CardHeader className="border-b border-border/70 bg-surface-tinted/45 px-4 py-3.5">
+            <CardHeader className="border-b border-border/80 bg-card px-4 py-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-brand-border/70 bg-brand-subtle font-mono text-xs font-bold uppercase text-brand-subtle-foreground shadow-2xs">

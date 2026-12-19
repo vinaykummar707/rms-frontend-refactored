@@ -348,7 +348,7 @@ describe("App Access Central Registry & Evaluator", () => {
 
     // 1. PIS only: stops & premade-audios hidden
     const pisOnlyIds = getSidebarIds(
-      makeOrgAdminProfile({ PIS: true, PAS: false, ITMS: false, premade_audios: false })
+      makeOrgAdminProfile({ PIS: true, PAS: false, ITMS: false, premade_audios: false, dashboard: true })
     );
     expect(pisOnlyIds).toEqual(
       expect.arrayContaining(["dashboard", "regions", "depots", "buses", "routes", "users"])
@@ -356,6 +356,12 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(pisOnlyIds).not.toContain("stops");
     expect(pisOnlyIds).not.toContain("premade-audios");
     expect(pisOnlyIds).not.toContain("stage-audios");
+
+    // 1b. Dashboard feature toggle disabled: dashboard hidden even when dashboard.view permission is granted
+    const dashboardDisabledIds = getSidebarIds(
+      makeOrgAdminProfile({ PIS: true, PAS: false, ITMS: false, dashboard: false })
+    );
+    expect(dashboardDisabledIds).not.toContain("dashboard");
 
     // 2. PAS enabled (+ premade_audios): stops & premade-audios visible
     const pasEnabledIds = getSidebarIds(

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { cn } from "cn";
 import { useAccess } from "@/core/access/useAccess";
 import {
   APP_NAVIGATION_REGISTRY,
@@ -28,14 +29,8 @@ import { useOrganizations } from "@/features/organizations";
 import { getRoleLabel, normalizeRoleSlug } from "@/config/constants/roles";
 import { notify } from "@/core/notifications/notificationService";
 import type { AccessScope, FeatureKey, PermissionKey } from "@/core/access/types";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -48,10 +43,15 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { PageContainer, PageHeader } from "@/components/common/PageShell";
 import { SearchInput } from "@/components/common/SearchInput";
 import { AccessRestrictedState } from "@/components/common/StateFeedback";
+import {
+  DetailSection,
+  DetailWorkspacePanel,
+  MasterDetailLayout,
+  MasterListItem,
+  MasterListPanel,
+} from "@/components/master-detail";
 import { MaintenanceControlPanel } from "@/components/maintenance/MaintenanceControlPanel";
 import { useMaintenance } from "@/core/maintenance/useMaintenance";
 import { AgencyBrandingSection } from "@/components/branding/AgencyBrandingSection";
@@ -91,8 +91,8 @@ const FEATURE_CATEGORIES: Array<{
   {
     id: "core-modules",
     title: "Core Transit Modules & Route Builder",
-    description: "Primary platform modules and the V2 Route Builder shared across PIS, PAS, and ITMS.",
-    keys: ["PIS", "PAS", "ITMS", "v2_routes"],
+    description: "Primary platform modules, analytics dashboard, and the V2 Route Builder shared across PIS, PAS, and ITMS.",
+    keys: ["PIS", "PAS", "ITMS", "v2_routes", "dashboard"],
     icon: Sliders,
   },
   {
@@ -237,6 +237,8 @@ export function AccessRegistryPage() {
   const [selectedRegularUserId, setSelectedRegularUserId] = useState<string>("");
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [rolePermSearch, setRolePermSearch] = useState<string>("");
+  const [masterSearch, setMasterSearch] = useState<string>("");
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const requestedTab = searchParams.get("tab");
   const activeTab =
@@ -496,6 +498,7 @@ export function AccessRegistryPage() {
       map.set("premade_audios", Boolean(activeOrg.PAS));
       map.set("bus_kiosk", Boolean(activeOrg.PAS));
       map.set("itms_live_telemetry", Boolean(activeOrg.ITMS));
+      map.set("dashboard", true);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -518,6 +521,7 @@ export function AccessRegistryPage() {
       map.set("premade_audios", Boolean(activeRegularCustomer.PAS));
       map.set("bus_kiosk", Boolean(activeRegularCustomer.PAS));
       map.set("itms_live_telemetry", Boolean(activeRegularCustomer.ITMS));
+      map.set("dashboard", false);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -550,22 +554,21 @@ export function AccessRegistryPage() {
       ).length;
 
       return (
-        <section key={category.id} className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-            <div className="flex items-center gap-2">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
-                <CategoryIcon className="size-3.5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-foreground leading-none">
-                  {category.title}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {category.description}
-                </p>
-              </div>
-            </div>
-
+        <DetailSection
+          key={category.id}
+          title={category.title}
+          description={category.description}
+          icon={<CategoryIcon />}
+          tone={
+            category.parentModule === "PAS"
+              ? "info"
+              : category.parentModule === "ITMS"
+                ? "warning"
+                : category.id === "system-tools"
+                  ? "neutral"
+                  : "brand"
+          }
+          actions={
             <div className="flex items-center gap-1.5">
               {category.parentModule && !parentEnabled && (
                 <Badge variant="warning">Requires {category.parentModule}</Badge>
@@ -574,9 +577,9 @@ export function AccessRegistryPage() {
                 {enabledCount} / {items.length} enabled
               </Badge>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          }
+        >
+          <div className="grid grid-cols-2 gap-3">
             {items.map((def) => {
               const enabled = featureMap.get(def.key) ?? false;
               const parentOk =
@@ -592,16 +595,17 @@ export function AccessRegistryPage() {
               return (
                 <div
                   key={def.key}
-                  className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                  className={cn(
+                    "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
                     isActive
-                      ? "border-brand-border/75 bg-surface-tinted/50"
+                      ? "border-brand-border/75 bg-surface-tinted"
                       : !parentOk
-                        ? "border-border/60 bg-surface-sunken/50 opacity-75"
-                        : "border-border bg-card hover:border-brand-border/40"
-                  }`}
+                        ? "border-border bg-surface-sunken/60 opacity-75"
+                        : "border-border bg-card hover:border-brand-border/60"
+                  )}
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-semibold text-foreground">
                         {def.label}
                       </span>
@@ -611,10 +615,10 @@ export function AccessRegistryPage() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground leading-snug">
+                    <p className="text-xs leading-snug text-muted-foreground">
                       {def.description}
                     </p>
-                    <code className="block text-xs font-mono text-muted-foreground">
+                    <code className="block font-mono text-xs text-muted-foreground">
                       {def.key}
                     </code>
                   </div>
@@ -628,611 +632,692 @@ export function AccessRegistryPage() {
               );
             })}
           </div>
-        </section>
+        </DetailSection>
       );
     });
 
   if (!can(PERMISSIONS.ROLES_VIEW) && !isSuperAdmin) {
     return (
-      <PageContainer>
+      <div className="flex h-full items-center justify-center p-8">
         <AccessRestrictedState description="The App Access Central Registry is strictly restricted to Super Administrators." />
-      </PageContainer>
+      </div>
     );
   }
 
   const canEditRegistry = can(PERMISSIONS.ROLES_MANAGE) || isSuperAdmin;
 
-  return (
-    <PageContainer className="space-y-6">
-      <PageHeader
-        title="App Access Central Registry"
-        description="Manage per-role permissions in Supabase alongside per-organization modules and feature toggles."
-        icon={<ShieldCheck className="size-4" />}
-        badge={
-          <Badge variant={isMigrated ? "brand" : "warning"}>
-            {isMigrated ? "Supabase Synced" : "Registry Fallback Mode"}
-          </Badge>
-        }
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              refetchMatrix();
-              if (effectiveOrgId) refetchOrgFeatures();
-              if (isSuperAdmin) void refetchMaintenance();
-            }}
-          >
-            <RefreshCw className="size-3.5" data-icon="inline-start" />
-            Refresh Matrix
-          </Button>
-        }
-      />
+  const sectionOptions = [
+    { value: "roles", label: "Role Access Matrix" },
+    { value: "org-features", label: "Organization Features" },
+    { value: "regular-features", label: "Regular Customers" },
+    ...(isSuperAdmin
+      ? [
+          { value: "pas-distances", label: "PAS Distances" },
+          { value: "maintenance", label: "Maintenance Mode" },
+        ]
+      : []),
+  ];
 
-      {!isMatrixLoading && !isMigrated && (
-        <Alert variant="warning">
-          <Database className="size-4" />
-          <AlertTitle>Database Migration Required for Live Editing</AlertTitle>
-          <AlertDescription>
-            Showing built-in Central Registry defaults. Run{" "}
-            <code className="px-1 py-0.5 rounded bg-muted font-mono text-xs text-foreground">
-              supabase/migrations/20261202_app_access_central_registry.sql
-            </code>{" "}
-            in your Supabase SQL Editor to enable persistent role-permission &amp; org feature toggles.
-          </AlertDescription>
-        </Alert>
-      )}
+  const handleSectionChange = (nextTab: string | null) => {
+    if (!nextTab) return;
+    setMasterSearch("");
+    setSearchParams(nextTab === "roles" ? {} : { tab: nextTab });
+  };
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(nextTab) => {
-          setSearchParams(nextTab === "roles" ? {} : { tab: String(nextTab) });
-        }}
-        className="space-y-4"
-      >
-        <TabsList>
-          <TabsTrigger value="roles" className="gap-1.5">
-            <ShieldCheck className="size-3.5" />
-            <span>Role Access Matrix</span>
-          </TabsTrigger>
-          <TabsTrigger value="org-features" className="gap-1.5">
-            <Sliders className="size-3.5" />
-            <span>Organization Feature Toggles</span>
-          </TabsTrigger>
-          <TabsTrigger value="regular-features" className="gap-1.5">
-            <Users className="size-3.5" />
-            <span>Regular Customers</span>
-          </TabsTrigger>
-          {isSuperAdmin && (
-            <TabsTrigger value="pas-distances" className="gap-1.5">
-              <Volume2 className="size-3.5" />
-              <span>PAS Distances</span>
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="maintenance" className="gap-1.5">
-              <Wrench className="size-3.5" />
-              <span>Maintenance Mode</span>
-              {(isGlobalMaintenance || activePageCount > 0) && (
-                <Badge variant="warning" className="ml-0.5 tabular-nums">
+  const handleRefresh = async () => {
+    try {
+      setIsRefreshing(true);
+      await Promise.all([
+        refetchMatrix(),
+        ...(effectiveOrgId ? [refetchOrgFeatures()] : []),
+        ...(isSuperAdmin ? [refetchMaintenance()] : []),
+      ]);
+      notify.info("Access registry refreshed");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const searchLower = masterSearch.trim().toLowerCase();
+
+  const filteredRoles = activeRoles.filter((role) => {
+    if (!searchLower) return true;
+    return (
+      getRoleLabel(role.name).toLowerCase().includes(searchLower) ||
+      role.name.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const filteredOrgs = organizations.filter((org) => {
+    if (!searchLower) return true;
+    return (
+      org.name.toLowerCase().includes(searchLower) ||
+      (org.email || "").toLowerCase().includes(searchLower)
+    );
+  });
+
+  const filteredRegularCustomers = regularCustomers.filter((customer) => {
+    if (!searchLower) return true;
+    return (customer.email || "").toLowerCase().includes(searchLower);
+  });
+
+  const isSystemTab =
+    activeTab === "pas-distances" || activeTab === "maintenance";
+
+  const totalPermissionCount = Object.keys(PERMISSION_CATALOG).length;
+
+  const getEnabledPermissionCount = (roleId: string, roleName: string) => {
+    const canonical = normalizeRoleSlug(roleName);
+    if (canonical === "master") return totalPermissionCount;
+    return Object.values(PERMISSION_CATALOG).filter((def) => {
+      const dbEntry = rolePermLookup.get(`${roleId}:${def.key}`);
+      const defaultScope = canonical ? def.defaultRoles[canonical] : undefined;
+      return dbEntry
+        ? dbEntry.enabled && dbEntry.scope !== "none"
+        : Boolean(defaultScope && defaultScope !== "none");
+    }).length;
+  };
+
+  const masterCount =
+    activeTab === "roles"
+      ? filteredRoles.length
+      : activeTab === "org-features"
+        ? filteredOrgs.length
+        : activeTab === "regular-features"
+          ? filteredRegularCustomers.length
+          : 2;
+
+  const masterIsLoading =
+    activeTab === "roles"
+      ? isMatrixLoading
+      : activeTab === "org-features"
+        ? isOrgsLoading
+        : activeTab === "regular-features"
+          ? isRegularCustomersLoading
+          : false;
+
+  const masterIsEmpty =
+    activeTab === "roles"
+      ? filteredRoles.length === 0
+      : activeTab === "org-features"
+        ? filteredOrgs.length === 0
+        : activeTab === "regular-features"
+          ? filteredRegularCustomers.length === 0
+          : false;
+
+  const masterPanel = (
+    <MasterListPanel
+      title="Access Registry"
+      icon={<ShieldCheck />}
+      count={masterCount}
+      badge={
+        <Badge
+          variant={isMigrated ? "success" : "warning"}
+          className="text-[10px]"
+        >
+          {isMigrated ? "Synced" : "Fallback"}
+        </Badge>
+      }
+      searchValue={isSystemTab ? undefined : masterSearch}
+      onSearchChange={isSystemTab ? undefined : setMasterSearch}
+      searchPlaceholder={
+        activeTab === "roles"
+          ? "Search roles..."
+          : activeTab === "org-features"
+            ? "Search organizations..."
+            : "Search regular customers..."
+      }
+      filters={
+        <Select
+          value={activeTab}
+          onValueChange={handleSectionChange}
+          items={sectionOptions}
+        >
+          <SelectTrigger aria-label="Select registry section" className="w-full">
+            <SelectValue placeholder="Select section..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {sectionOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      }
+      headerActions={
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          aria-label="Refresh access registry"
+          title="Refresh Matrix"
+        >
+          <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+        </Button>
+      }
+      isLoading={masterIsLoading}
+      isEmpty={masterIsEmpty}
+      emptyIcon={<ShieldCheck className="size-5 text-muted-foreground" />}
+      emptyTitle={
+        activeTab === "roles"
+          ? "No roles found"
+          : activeTab === "org-features"
+            ? "No organizations found"
+            : "No regular customers found"
+      }
+      emptyDescription={
+        masterSearch
+          ? `No entries match "${masterSearch}".`
+          : "No records available in this registry section."
+      }
+    >
+      {activeTab === "roles" &&
+        filteredRoles.map((role) => {
+          const canonical = normalizeRoleSlug(role.name);
+          const isMasterRole = canonical === "master";
+          const enabledCount = getEnabledPermissionCount(role.id, role.name);
+          const fallbackDefault =
+            canonical === "user"
+              ? "/home/regular-routes"
+              : canonical === "depot_admin"
+                ? "/home/routes"
+                : "/home/dashboard";
+          const landingRoute = role.default_route || fallbackDefault;
+
+          return (
+            <MasterListItem
+              key={role.id}
+              selected={effectiveRole?.id === role.id}
+              onSelect={() => setSelectedRoleId(role.id)}
+              leading={
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-brand-border/70 bg-brand-subtle text-brand-subtle-foreground">
+                  <ShieldCheck className="size-4" />
+                </span>
+              }
+              title={getRoleLabel(role.name)}
+              subtitle={<span className="font-mono">{landingRoute}</span>}
+              trailing={
+                <Badge
+                  variant={isMasterRole ? "brand" : "secondary"}
+                  className="font-mono text-[10px] tabular-nums"
+                >
+                  {enabledCount}/{totalPermissionCount}
+                </Badge>
+              }
+              meta={
+                isMasterRole ? (
+                  <Badge variant="outline" className="text-[10px]">
+                    <Lock data-icon="inline-start" />
+                    Global Bypass
+                  </Badge>
+                ) : undefined
+              }
+            />
+          );
+        })}
+
+      {activeTab === "org-features" &&
+        filteredOrgs.map((org) => {
+          const themeLabel = isValidThemeId(org.default_theme)
+            ? getThemeDefinition(org.default_theme).shortName
+            : "Default Theme";
+          return (
+            <MasterListItem
+              key={org.id}
+              selected={effectiveOrgId === org.id}
+              onSelect={() => setSelectedOrgId(org.id)}
+              inactive={!org.active}
+              leading={
+                <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                  <AvatarFallback className="rounded-lg border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                    {org.name.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              }
+              title={org.name}
+              subtitle={themeLabel}
+              trailing={
+                <Badge
+                  variant={org.active ? "success" : "secondary"}
+                  className="text-[10px]"
+                >
+                  {org.active ? "Active" : "Suspended"}
+                </Badge>
+              }
+              meta={
+                <>
+                  {org.PIS && (
+                    <Badge variant="brand" className="text-[10px]">
+                      PIS
+                    </Badge>
+                  )}
+                  {org.PAS && (
+                    <Badge variant="info" className="text-[10px]">
+                      PAS
+                    </Badge>
+                  )}
+                  {org.ITMS && (
+                    <Badge variant="outline" className="text-[10px]">
+                      ITMS
+                    </Badge>
+                  )}
+                </>
+              }
+            />
+          );
+        })}
+
+      {activeTab === "regular-features" &&
+        filteredRegularCustomers.map((customer) => {
+          const email = customer.email || "Unknown";
+          return (
+            <MasterListItem
+              key={customer.id}
+              selected={effectiveRegularUserId === customer.id}
+              onSelect={() => setSelectedRegularUserId(customer.id)}
+              inactive={customer.active === false}
+              leading={
+                <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
+                  <AvatarFallback className="rounded-lg border border-brand-border/70 bg-brand-subtle text-xs font-semibold text-brand-subtle-foreground">
+                    {email.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              }
+              title={email}
+              subtitle="Standalone Customer"
+              trailing={
+                <Badge
+                  variant={customer.active ? "success" : "secondary"}
+                  className="text-[10px]"
+                >
+                  {customer.active ? "Active" : "Suspended"}
+                </Badge>
+              }
+              meta={
+                <>
+                  {customer.PIS && (
+                    <Badge variant="brand" className="text-[10px]">
+                      PIS
+                    </Badge>
+                  )}
+                  {customer.PAS && (
+                    <Badge variant="info" className="text-[10px]">
+                      PAS
+                    </Badge>
+                  )}
+                  {customer.ITMS && (
+                    <Badge variant="outline" className="text-[10px]">
+                      ITMS
+                    </Badge>
+                  )}
+                </>
+              }
+            />
+          );
+        })}
+
+      {isSystemTab && isSuperAdmin && (
+        <>
+          <MasterListItem
+            selected={activeTab === "pas-distances"}
+            onSelect={() => handleSectionChange("pas-distances")}
+            leading={
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-info/35 bg-info-subtle text-info-subtle-foreground">
+                <Volume2 className="size-4" />
+              </span>
+            }
+            title="PAS Announcement Distances"
+            subtitle="GPS trigger radius rules for stop announcements"
+          />
+          <MasterListItem
+            selected={activeTab === "maintenance"}
+            onSelect={() => handleSectionChange("maintenance")}
+            leading={
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-warning/35 bg-warning-subtle text-warning-subtle-foreground">
+                <Wrench className="size-4" />
+              </span>
+            }
+            title="Maintenance Mode"
+            subtitle="Global & per-page maintenance lock controls"
+            trailing={
+              (isGlobalMaintenance || activePageCount > 0) ? (
+                <Badge variant="warning" className="tabular-nums text-[10px]">
                   {isGlobalMaintenance ? "Global" : activePageCount}
                 </Badge>
-              )}
-            </TabsTrigger>
-          )}
-        </TabsList>
-
-        {/* Tab 1: Role Access Matrix */}
-        <TabsContent value="roles" className="space-y-4">
-          <Card className="bg-background">
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 text-brand-text" />
-                    <span>Role Access Matrix</span>
-                  </CardTitle>
-                  <CardDescription>
-                    Select a role to toggle its permissions and data scope per category.
-                  </CardDescription>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <SearchInput
-                    containerClassName=""
-                    value={rolePermSearch}
-                    onChange={setRolePermSearch}
-                    placeholder="Filter permissions..."
-                  />
-                  <div className="">
-                    <Select
-                      value={effectiveRole?.id || ""}
-                      onValueChange={(val) => val && setSelectedRoleId(val)}
-                      disabled={isMatrixLoading || activeRoles.length === 0}
-                      items={activeRoles.map((r) => ({
-                        label: getRoleLabel(r.name),
-                        value: r.id,
-                      }))}
-                    >
-                      <SelectTrigger aria-label="Select role">
-                        <SelectValue placeholder="Select role..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {activeRoles.map((role) => (
-                            <SelectItem key={role.id} value={role.id}>
-                              {getRoleLabel(role.name)}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              {isMatrixLoading || !effectiveRole ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-24 w-full" />
-                  <Skeleton className="h-64 w-full" />
-                </div>
               ) : (
-                <>
-                  {(() => {
-                    const canonical = normalizeRoleSlug(effectiveRole.name);
-                    const isMasterRole = canonical === "master";
-                    const canEditRoles = can(PERMISSIONS.ROLES_MANAGE) || isSuperAdmin;
-                    const fallbackDefault =
-                      canonical === "user"
-                        ? "/home/regular-routes"
-                        : canonical === "depot_admin"
-                          ? "/home/routes"
-                          : "/home/dashboard";
-                    const currentDefaultRoute =
-                      effectiveRole.default_route || fallbackDefault;
+                <Badge variant="secondary" className="text-[10px]">
+                  Off
+                </Badge>
+              )
+            }
+          />
+        </>
+      )}
+    </MasterListPanel>
+  );
 
-                    const landingOptions = APP_NAVIGATION_REGISTRY.map((item) => {
+  const migrationAlert = !isMatrixLoading && !isMigrated && (
+    <Alert variant="warning">
+      <Database className="size-4" />
+      <AlertTitle>Database Migration Required for Live Editing</AlertTitle>
+      <AlertDescription>
+        Showing built-in Central Registry defaults. Run{" "}
+        <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+          supabase/migrations/20261202_app_access_central_registry.sql
+        </code>{" "}
+        in your Supabase SQL Editor to enable persistent role-permission &amp; org feature toggles.
+      </AlertDescription>
+    </Alert>
+  );
+
+  const detailPanel =
+    activeTab === "roles" ? (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!isMatrixLoading && !effectiveRole}
+        emptyIcon={<ShieldCheck className="size-5 text-muted-foreground" />}
+        emptyTitle="Select a role"
+        emptyDescription="Choose a role from the left list to manage its default landing page, permissions, and data scopes."
+        icon={<ShieldCheck />}
+        title={effectiveRole ? getRoleLabel(effectiveRole.name) : "Role Access Matrix"}
+        subtitle="Configure default landing route, enabled permissions, and hierarchy data scope per category."
+        badges={
+          effectiveRole && (
+            <>
+              <Badge variant="brand" className="font-mono tabular-nums">
+                {getEnabledPermissionCount(effectiveRole.id, effectiveRole.name)} /{" "}
+                {totalPermissionCount} enabled
+              </Badge>
+              {normalizeRoleSlug(effectiveRole.name) === "master" && (
+                <Badge variant="secondary" className="gap-1">
+                  <Lock className="size-3" />
+                  Global Bypass
+                </Badge>
+              )}
+            </>
+          )
+        }
+        actions={
+          <SearchInput
+            containerClassName="w-[220px]"
+            value={rolePermSearch}
+            onChange={setRolePermSearch}
+            placeholder="Filter permissions..."
+          />
+        }
+      >
+        {migrationAlert}
+        {isMatrixLoading || !effectiveRole ? (
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        ) : (
+          <>
+            {(() => {
+              const canonical = normalizeRoleSlug(effectiveRole.name);
+              const isMasterRole = canonical === "master";
+              const canEditRoles = can(PERMISSIONS.ROLES_MANAGE) || isSuperAdmin;
+              const fallbackDefault =
+                canonical === "user"
+                  ? "/home/regular-routes"
+                  : canonical === "depot_admin"
+                    ? "/home/routes"
+                    : "/home/dashboard";
+              const currentDefaultRoute =
+                effectiveRole.default_route || fallbackDefault;
+
+              const landingOptions = APP_NAVIGATION_REGISTRY.map((item) => {
+                const dbEntry = rolePermLookup.get(
+                  `${effectiveRole.id}:${item.permission}`
+                );
+                const defaultScope = canonical
+                  ? PERMISSION_CATALOG[item.permission]?.defaultRoles[canonical]
+                  : undefined;
+                const permEnabled = isMasterRole
+                  ? true
+                  : dbEntry
+                    ? dbEntry.enabled && dbEntry.scope !== "none"
+                    : Boolean(defaultScope && defaultScope !== "none");
+                return {
+                  value: item.fullPath,
+                  label: `${item.title} (${item.fullPath})`,
+                  title: item.title,
+                  permEnabled,
+                };
+              });
+
+              const activeLandingOption = landingOptions.find(
+                (opt) => opt.value === currentDefaultRoute
+              );
+              const hasPermissionWarning =
+                activeLandingOption && !activeLandingOption.permEnabled;
+
+              return (
+                <DetailSection
+                  title="Default Landing Page"
+                  description={`Initial destination for ${getRoleLabel(effectiveRole.name)} after sign-in or visiting /home.`}
+                  icon={<Home />}
+                  tone="brand"
+                  actions={
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {currentDefaultRoute}
+                      </Badge>
+                      {hasPermissionWarning && (
+                        <Badge variant="warning">Auto-fallback active</Badge>
+                      )}
+                    </div>
+                  }
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="text-xs text-muted-foreground">
+                      Choose which authorized navigation page opens by default for users assigned this role.
+                    </p>
+                    <div className="w-[280px] shrink-0">
+                      <Select
+                        value={currentDefaultRoute}
+                        disabled={
+                          !isMigrated ||
+                          !canEditRoles ||
+                          roleDefaultRouteMutation.isPending
+                        }
+                        onValueChange={(val) => {
+                          if (!val || val === currentDefaultRoute) return;
+                          roleDefaultRouteMutation.mutate({
+                            roleId: effectiveRole.id,
+                            defaultRoute: val,
+                          });
+                        }}
+                        items={landingOptions.map((opt) => ({
+                          label: opt.label,
+                          value: opt.value,
+                        }))}
+                      >
+                        <SelectTrigger aria-label="Default landing page" className="w-full">
+                          <SelectValue placeholder="Select landing page..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {landingOptions.map((opt) => (
+                              <SelectItem
+                                key={opt.value}
+                                value={opt.value}
+                                disabled={!opt.permEnabled}
+                              >
+                                {opt.title} ({opt.value})
+                                {!opt.permEnabled ? " — No Permission" : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </DetailSection>
+              );
+            })()}
+
+            {permissionGroups.map(([category, defs]) => {
+              const q = rolePermSearch.trim().toLowerCase();
+              const filteredDefs = q
+                ? defs.filter(
+                    (d) =>
+                      d.label.toLowerCase().includes(q) ||
+                      d.key.toLowerCase().includes(q) ||
+                      d.description.toLowerCase().includes(q)
+                  )
+                : defs;
+              if (filteredDefs.length === 0) return null;
+
+              const meta = PERMISSION_CATEGORY_META[category];
+              const CategoryIcon = meta?.icon || ShieldCheck;
+              const canonical = normalizeRoleSlug(effectiveRole.name);
+              const isMasterRole = canonical === "master";
+
+              const enabledCount = filteredDefs.filter((def) => {
+                if (isMasterRole) return true;
+                const dbEntry = rolePermLookup.get(
+                  `${effectiveRole.id}:${def.key}`
+                );
+                const defaultScope = canonical
+                  ? def.defaultRoles[canonical]
+                  : undefined;
+                return dbEntry
+                  ? dbEntry.enabled && dbEntry.scope !== "none"
+                  : Boolean(defaultScope && defaultScope !== "none");
+              }).length;
+
+              return (
+                <DetailSection
+                  key={category}
+                  title={
+                    meta?.title || `${category.replace("_", " ")} Permissions`
+                  }
+                  description={
+                    meta?.description ||
+                    `Manage ${category.replace("_", " ")} permissions for ${getRoleLabel(effectiveRole.name)}.`
+                  }
+                  icon={<CategoryIcon />}
+                  tone="neutral"
+                  actions={
+                    <Badge variant="secondary" className="font-mono tabular-nums">
+                      {enabledCount} / {filteredDefs.length} enabled
+                    </Badge>
+                  }
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    {filteredDefs.map((def) => {
                       const dbEntry = rolePermLookup.get(
-                        `${effectiveRole.id}:${item.permission}`
+                        `${effectiveRole.id}:${def.key}`
                       );
                       const defaultScope = canonical
-                        ? PERMISSION_CATALOG[item.permission]?.defaultRoles[canonical]
+                        ? def.defaultRoles[canonical]
                         : undefined;
-                      const permEnabled = isMasterRole
+                      const enabled = isMasterRole
                         ? true
                         : dbEntry
                           ? dbEntry.enabled && dbEntry.scope !== "none"
                           : Boolean(defaultScope && defaultScope !== "none");
-                      return {
-                        value: item.fullPath,
-                        label: `${item.title} (${item.fullPath})`,
-                        title: item.title,
-                        permEnabled,
-                      };
-                    });
-
-                    const activeLandingOption = landingOptions.find(
-                      (opt) => opt.value === currentDefaultRoute
-                    );
-                    const hasPermissionWarning =
-                      activeLandingOption && !activeLandingOption.permEnabled;
-
-                    return (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-surface-tinted/40 p-3.5">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground mt-0.5">
-                            <Home className="size-4" />
-                          </div>
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-foreground">
-                                Default Landing Page
-                              </span>
-                              <Badge variant="outline" className="font-mono text-xs">
-                                {currentDefaultRoute}
-                              </Badge>
-                              {hasPermissionWarning && (
-                                <Badge variant="warning">
-                                  Permission disabled — will auto-fallback
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              Page where{" "}
-                              <span className="font-medium text-foreground">
-                                {getRoleLabel(effectiveRole.name)}
-                              </span>{" "}
-                              lands after sign-in or when visiting <code className="font-mono">/</code> or{" "}
-                              <code className="font-mono">/home</code>.
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 sm:w-[270px]">
-                          <Select
-                            value={currentDefaultRoute}
-                            disabled={
-                              !isMigrated ||
-                              !canEditRoles ||
-                              roleDefaultRouteMutation.isPending
-                            }
-                            onValueChange={(val) => {
-                              if (!val || val === currentDefaultRoute) return;
-                              roleDefaultRouteMutation.mutate({
-                                roleId: effectiveRole.id,
-                                defaultRoute: val,
-                              });
-                            }}
-                            items={landingOptions.map((opt) => ({
-                              label: opt.label,
-                              value: opt.value,
-                            }))}
-                          >
-                            <SelectTrigger aria-label="Default landing page">
-                              <SelectValue placeholder="Select landing page..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectGroup>
-                                {landingOptions.map((opt) => (
-                                  <SelectItem
-                                    key={opt.value}
-                                    value={opt.value}
-                                    disabled={!opt.permEnabled}
-                                  >
-                                    {opt.title} ({opt.value})
-                                    {!opt.permEnabled ? " — No Permission" : ""}
-                                  </SelectItem>
-                                ))}
-                              </SelectGroup>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {permissionGroups.map(([category, defs]) => {
-                  const q = rolePermSearch.trim().toLowerCase();
-                  const filteredDefs = q
-                    ? defs.filter(
-                        (d) =>
-                          d.label.toLowerCase().includes(q) ||
-                          d.key.toLowerCase().includes(q) ||
-                          d.description.toLowerCase().includes(q)
-                      )
-                    : defs;
-                  if (filteredDefs.length === 0) return null;
-
-                  const meta = PERMISSION_CATEGORY_META[category];
-                  const CategoryIcon = meta?.icon || ShieldCheck;
-                  const canonical = normalizeRoleSlug(effectiveRole.name);
-                  const isMasterRole = canonical === "master";
-
-                  const enabledCount = filteredDefs.filter((def) => {
-                    if (isMasterRole) return true;
-                    const dbEntry = rolePermLookup.get(
-                      `${effectiveRole.id}:${def.key}`
-                    );
-                    const defaultScope = canonical
-                      ? def.defaultRoles[canonical]
-                      : undefined;
-                    return dbEntry
-                      ? dbEntry.enabled && dbEntry.scope !== "none"
-                      : Boolean(defaultScope && defaultScope !== "none");
-                  }).length;
-
-                  return (
-                    <section key={category} className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
-                            <CategoryIcon className="size-3.5" />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-semibold text-foreground leading-none capitalize">
-                              {meta?.title || `${category.replace("_", " ")} Permissions`}
-                            </h3>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {meta?.description ||
-                                `Manage ${category.replace("_", " ")} permissions for ${getRoleLabel(effectiveRole.name)}.`}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {isMasterRole && (
-                            <Badge variant="secondary" className="gap-1">
-                              <Lock className="size-3" />
-                              Global Bypass
-                            </Badge>
-                          )}
-                          <Badge variant="secondary" className="font-mono tabular-nums">
-                            {enabledCount} / {filteredDefs.length} enabled
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {filteredDefs.map((def) => {
-                          const dbEntry = rolePermLookup.get(
-                            `${effectiveRole.id}:${def.key}`
-                          );
-                          const defaultScope = canonical
-                            ? def.defaultRoles[canonical]
-                            : undefined;
-                          const enabled = isMasterRole
-                            ? true
-                            : dbEntry
-                              ? dbEntry.enabled && dbEntry.scope !== "none"
-                              : Boolean(defaultScope && defaultScope !== "none");
-                          const scope: AccessScope = isMasterRole
-                            ? "global"
-                            : dbEntry?.scope || defaultScope || "none";
-
-                          return (
-                            <div
-                              key={def.key}
-                              className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
-                                enabled
-                                  ? "border-brand-border/75 bg-surface-tinted/50"
-                                  : "border-border bg-card hover:border-brand-border/40"
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="space-y-1 min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-sm font-semibold text-foreground">
-                                      {def.label}
-                                    </span>
-                                    {def.requiredModules.map((mod) => (
-                                      <Badge key={mod} variant="brand">
-                                        {mod}
-                                      </Badge>
-                                    ))}
-                                    {def.requiredFeatures.map((feat) => (
-                                      <Badge key={feat} variant="info">
-                                        {feat}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                  <p className="text-xs text-muted-foreground leading-snug">
-                                    {def.description}
-                                  </p>
-                                  <code className="block text-xs font-mono text-muted-foreground">
-                                    {def.key}
-                                  </code>
-                                </div>
-
-                                {isMasterRole ? (
-                                  <Badge variant="secondary" className="gap-1 shrink-0">
-                                    <Lock className="size-3" />
-                                    Global
-                                  </Badge>
-                                ) : (
-                                  <Switch
-                                    checked={enabled}
-                                    aria-label={`Toggle ${def.label} for ${getRoleLabel(effectiveRole.name)}`}
-                                    disabled={!isMigrated || rolePermMutation.isPending}
-                                    onCheckedChange={(checked) => {
-                                      rolePermMutation.mutate({
-                                        roleId: effectiveRole.id,
-                                        permissionKey: def.key,
-                                        enabled: checked,
-                                        scope: checked
-                                          ? scope === "none"
-                                            ? "org"
-                                            : scope
-                                          : "none",
-                                      });
-                                    }}
-                                  />
-                                )}
-                              </div>
-
-                              {enabled && !isMasterRole && (
-                                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                                  <span className="text-xs font-medium text-muted-foreground">
-                                    Data Scope
-                                  </span>
-                                  <Select
-                                    value={scope}
-                                    disabled={!isMigrated || rolePermMutation.isPending}
-                                    onValueChange={(val) => {
-                                      if (!val) return;
-                                      const nextScope = val as AccessScope;
-                                      rolePermMutation.mutate({
-                                        roleId: effectiveRole.id,
-                                        permissionKey: def.key,
-                                        enabled: nextScope !== "none",
-                                        scope: nextScope,
-                                      });
-                                    }}
-                                    items={SCOPE_OPTIONS}
-                                  >
-                                    <SelectTrigger
-                                      size="sm"
-                                      className="w-[130px]"
-                                      aria-label={`Scope for ${def.label} (${getRoleLabel(effectiveRole.name)})`}
-                                    >
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectGroup>
-                                        {SCOPE_OPTIONS.map((opt) => (
-                                          <SelectItem
-                                            key={opt.value}
-                                            value={opt.value}
-                                          >
-                                            {opt.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectGroup>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })}
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Tab 2: Per-Organization Feature Toggles */}
-        <TabsContent value="org-features" className="space-y-4 ">
-          <Card className="bg-background">
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Building2 className="size-4 text-brand-text" />
-                    <span>Organization Feature &amp; Module Toggles</span>
-                  </CardTitle>
-                  <CardDescription>
-                    Each organization&apos;s enabled modules and sub-features cap what its users can access.
-                  </CardDescription>
-                </div>
-
-                <div className="">
-                  <Select
-                    value={effectiveOrgId}
-                    onValueChange={(val) => val && setSelectedOrgId(val)}
-                    disabled={isOrgsLoading || organizations.length === 0}
-                    items={organizations.map((o) => ({ label: o.name, value: o.id }))}
-                  >
-                    <SelectTrigger aria-label="Select organization">
-                      <SelectValue placeholder="Select organization..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {organizations.map((org) => (
-                          <SelectItem key={org.id} value={org.id}>
-                            {org.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              {isOrgFeaturesLoading || !activeOrg ? (
-                <Skeleton className="h-40 w-full" />
-              ) : (
-                <>
-                  {isSuperAdmin && (
-                    <AgencyBrandingSection
-                      key={activeOrg.id}
-                      owner={{ organizationId: activeOrg.id }}
-                      targetLabel={activeOrg.name}
-                    />
-                  )}
-
-                  {/* Organization Theme */}
-                  <section className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-subtle-foreground">
-                          <Palette className="size-3.5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground leading-none">
-                            Theme &amp; Branding
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Automatically applies this theme whenever a user logs in under {activeOrg.name}.
-                          </p>
-                        </div>
-                      </div>
-
-                      <Badge
-                        variant={
-                          isValidThemeId(activeOrg.default_theme) ? "brand" : "secondary"
-                        }
-                      >
-                        {isValidThemeId(activeOrg.default_theme)
-                          ? getThemeDefinition(activeOrg.default_theme).name
-                          : "Platform Default"}
-                      </Badge>
-                    </div>
-
-                    {(() => {
-                      const assignedThemeId = isValidThemeId(activeOrg.default_theme)
-                        ? activeOrg.default_theme
-                        : null;
-                      const assignedThemeDef = assignedThemeId
-                        ? getThemeDefinition(assignedThemeId)
-                        : null;
-                      const themeItems = [
-                        { value: "__default__", label: "Platform Default (User Choice)" },
-                        ...THEME_REGISTRY.map((t) => ({
-                          value: t.id,
-                          label: `${t.name} (${t.mode})`,
-                        })),
-                      ];
+                      const scope: AccessScope = isMasterRole
+                        ? "global"
+                        : dbEntry?.scope || defaultScope || "none";
 
                       return (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-brand-border/75 bg-surface-tinted/50 p-4">
-                          <div className="space-y-1.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-semibold text-foreground">
-                                {assignedThemeDef
-                                  ? assignedThemeDef.name
-                                  : "Platform Default (User Choice)"}
-                              </span>
-                              {assignedThemeDef && (
-                                <>
-                                  <Badge variant="outline" className="capitalize">
-                                    {assignedThemeDef.mode}
+                        <div
+                          key={def.key}
+                          className={cn(
+                            "flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                            enabled
+                              ? "border-brand-border/75 bg-surface-tinted"
+                              : "border-border bg-card hover:border-brand-border/60"
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 flex-col gap-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-sm font-semibold text-foreground">
+                                  {def.label}
+                                </span>
+                                {def.requiredModules.map((mod) => (
+                                  <Badge key={mod} variant="brand">
+                                    {mod}
                                   </Badge>
-                                  <Badge variant="secondary">
-                                    {assignedThemeDef.collection}
+                                ))}
+                                {def.requiredFeatures.map((feat) => (
+                                  <Badge key={feat} variant="info">
+                                    {feat}
                                   </Badge>
-                                  <Badge variant="secondary" className="capitalize">
-                                    {assignedThemeDef.density}
-                                  </Badge>
-                                </>
-                              )}
+                                ))}
+                              </div>
+                              <p className="text-xs leading-snug text-muted-foreground">
+                                {def.description}
+                              </p>
+                              <code className="block font-mono text-xs text-muted-foreground">
+                                {def.key}
+                              </code>
                             </div>
-                            <p className="text-xs text-muted-foreground leading-snug">
-                              {assignedThemeDef
-                                ? assignedThemeDef.description
-                                : "No organization-level theme override. Users keep their own selected theme."}
-                            </p>
-                          </div>
 
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <div className="">
-                              <Select
-                                value={assignedThemeId || "__default__"}
-                                disabled={orgThemeMutation.isPending}
-                                onValueChange={(val) => {
-                                  if (!val) return;
-                                  const nextTheme =
-                                    val === "__default__" ? null : (val as ThemeId);
-                                  orgThemeMutation.mutate({
-                                    organizationId: activeOrg.id,
-                                    themeId: nextTheme,
+                            {isMasterRole ? (
+                              <Badge variant="secondary" className="shrink-0 gap-1">
+                                <Lock className="size-3" />
+                                Global
+                              </Badge>
+                            ) : (
+                              <Switch
+                                checked={enabled}
+                                aria-label={`Toggle ${def.label} for ${getRoleLabel(effectiveRole.name)}`}
+                                disabled={!isMigrated || rolePermMutation.isPending}
+                                onCheckedChange={(checked) => {
+                                  rolePermMutation.mutate({
+                                    roleId: effectiveRole.id,
+                                    permissionKey: def.key,
+                                    enabled: checked,
+                                    scope: checked
+                                      ? scope === "none"
+                                        ? "org"
+                                        : scope
+                                      : "none",
                                   });
                                 }}
-                                items={themeItems}
+                              />
+                            )}
+                          </div>
+
+                          {enabled && !isMasterRole && (
+                            <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                              <span className="text-xs font-medium text-muted-foreground">
+                                Data Scope
+                              </span>
+                              <Select
+                                value={scope}
+                                disabled={!isMigrated || rolePermMutation.isPending}
+                                onValueChange={(val) => {
+                                  if (!val) return;
+                                  const nextScope = val as AccessScope;
+                                  rolePermMutation.mutate({
+                                    roleId: effectiveRole.id,
+                                    permissionKey: def.key,
+                                    enabled: nextScope !== "none",
+                                    scope: nextScope,
+                                  });
+                                }}
+                                items={SCOPE_OPTIONS}
                               >
-                                <SelectTrigger aria-label={`Select theme for ${activeOrg.name}`}>
-                                  <SelectValue placeholder="Choose theme..." />
+                                <SelectTrigger
+                                  size="sm"
+                                  className="w-[130px]"
+                                  aria-label={`Scope for ${def.label} (${getRoleLabel(effectiveRole.name)})`}
+                                >
+                                  <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent alignItemWithTrigger={false} className="max-h-72">
+                                <SelectContent>
                                   <SelectGroup>
-                                    {themeItems.map((opt) => (
+                                    {SCOPE_OPTIONS.map((opt) => (
                                       <SelectItem key={opt.value} value={opt.value}>
                                         {opt.label}
                                       </SelectItem>
@@ -1241,146 +1326,267 @@ export function AccessRegistryPage() {
                                 </SelectContent>
                               </Select>
                             </div>
-
-                            {assignedThemeId && (
-                              <Button
-                                type="button"
-                                variant="neutral"
-                                size="sm"
-                                disabled={orgThemeMutation.isPending}
-                                onClick={() =>
-                                  orgThemeMutation.mutate({
-                                    organizationId: activeOrg.id,
-                                    themeId: null,
-                                  })
-                                }
-                              >
-                                <RotateCcw className="size-3.5" data-icon="inline-start" />
-                                <span>Reset</span>
-                              </Button>
-                            )}
-                          </div>
+                          )}
                         </div>
                       );
-                    })()}
-                  </section>
-
-                  {renderFeatureCategories({
-                    featureMap: orgFeatureMap,
-                    targetLabel: activeOrg.name,
-                    disabled:
-                      !canEditRegistry ||
-                      !orgFeaturesData?.migrated ||
-                      orgFeatureMutation.isPending,
-                    onToggle: (featureKey, enabled) =>
-                      orgFeatureMutation.mutate({
-                        organizationId: activeOrg.id,
-                        featureKey,
-                        enabled,
-                      }),
-                  })}
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Tab 3: Regular Customer Feature Toggles */}
-        <TabsContent value="regular-features" className="space-y-4">
-          <Card className="bg-background" >
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Users className="size-4 text-brand-text" />
-                    <span>Regular Customer Feature &amp; Module Toggles</span>
-                  </CardTitle>
-                  <CardDescription>
-                    Configure transit modules and sub-features for standalone commercial customers.
-                  </CardDescription>
-                </div>
-
-                <div className="">
-                  <Select
-                    value={effectiveRegularUserId}
-                    onValueChange={(val) => val && setSelectedRegularUserId(val)}
-                    disabled={isRegularCustomersLoading || regularCustomers.length === 0}
-                    items={regularCustomers.map((u) => ({
-                      label: u.email,
-                      value: u.id,
-                    }))}
-                  >
-                    <SelectTrigger aria-label="Select regular customer">
-                      <SelectValue placeholder="Select regular customer..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {regularCustomers.map((customer) => (
-                          <SelectItem key={customer.id} value={customer.id}>
-                            {customer.email}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              {isRegularCustomersLoading || isRegularFeaturesLoading ? (
-                <Skeleton className="h-40 w-full" />
-              ) : !activeRegularCustomer ? (
-                <Alert>
-                  <Users className="size-4" />
-                  <AlertTitle>No Regular Customers Found</AlertTitle>
-                  <AlertDescription>
-                    Create a regular customer account first, then configure their transit modules and sub-features here.
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <>
-                  {isSuperAdmin && (
-                    <AgencyBrandingSection
-                      key={activeRegularCustomer.id}
-                      owner={{ userId: activeRegularCustomer.id }}
-                      targetLabel={activeRegularCustomer.email || "regular customer"}
-                    />
-                  )}
-                  {renderFeatureCategories({
-                    featureMap: regularFeatureMap,
-                    targetLabel: activeRegularCustomer.email || "regular customer",
-                    disabled:
-                      !canEditRegistry ||
-                      !regularFeaturesData?.migrated ||
-                      regularFeatureMutation.isPending,
-                    onToggle: (featureKey, enabled) =>
-                      regularFeatureMutation.mutate({
-                        userId: activeRegularCustomer.id,
-                        featureKey,
-                        enabled,
-                      }),
-                  })}
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {isSuperAdmin && (
-          <TabsContent value="pas-distances" className="space-y-4">
-            <PasAnnouncementDistancesPanel />
-          </TabsContent>
+                    })}
+                  </div>
+                </DetailSection>
+              );
+            })}
+          </>
         )}
+      </DetailWorkspacePanel>
+    ) : activeTab === "org-features" ? (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!isOrgsLoading && !activeOrg}
+        emptyIcon={<Building2 className="size-5 text-muted-foreground" />}
+        emptyTitle="Select an organization"
+        emptyDescription="Choose an organization from the left list to manage its agency branding, theme override, and enabled modules."
+        icon={<Building2 />}
+        title={activeOrg?.name || "Organization Features"}
+        subtitle="Enabled modules and sub-features act as the access ceiling for all users in this organization."
+        badges={
+          activeOrg && (
+            <>
+              <Badge variant={activeOrg.active ? "success" : "secondary"}>
+                {activeOrg.active ? "Active" : "Suspended"}
+              </Badge>
+              <Badge
+                variant={
+                  isValidThemeId(activeOrg.default_theme) ? "brand" : "outline"
+                }
+              >
+                {isValidThemeId(activeOrg.default_theme)
+                  ? getThemeDefinition(activeOrg.default_theme).name
+                  : "Platform Default Theme"}
+              </Badge>
+            </>
+          )
+        }
+      >
+        {migrationAlert}
+        {isOrgFeaturesLoading || !activeOrg ? (
+          <Skeleton className="h-48 w-full rounded-xl" />
+        ) : (
+          <>
+            {isSuperAdmin && (
+              <AgencyBrandingSection
+                key={activeOrg.id}
+                owner={{ organizationId: activeOrg.id }}
+                targetLabel={activeOrg.name}
+              />
+            )}
 
-        {isSuperAdmin && (
-          <TabsContent value="maintenance" className="space-y-4">
-            <MaintenanceControlPanel />
-          </TabsContent>
+            <DetailSection
+              title="Theme & Branding"
+              description={`Automatically applies this theme whenever a user logs in under ${activeOrg.name}.`}
+              icon={<Palette />}
+              tone="brand"
+              actions={
+                <Badge
+                  variant={
+                    isValidThemeId(activeOrg.default_theme) ? "brand" : "secondary"
+                  }
+                >
+                  {isValidThemeId(activeOrg.default_theme)
+                    ? getThemeDefinition(activeOrg.default_theme).name
+                    : "Platform Default"}
+                </Badge>
+              }
+            >
+              {(() => {
+                const assignedThemeId = isValidThemeId(activeOrg.default_theme)
+                  ? activeOrg.default_theme
+                  : null;
+                const assignedThemeDef = assignedThemeId
+                  ? getThemeDefinition(assignedThemeId)
+                  : null;
+                const themeItems = [
+                  { value: "__default__", label: "Platform Default (User Choice)" },
+                  ...THEME_REGISTRY.map((t) => ({
+                    value: t.id,
+                    label: `${t.name} (${t.mode})`,
+                  })),
+                ];
+
+                return (
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-brand-border/75 bg-surface-tinted p-4">
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-foreground">
+                          {assignedThemeDef
+                            ? assignedThemeDef.name
+                            : "Platform Default (User Choice)"}
+                        </span>
+                        {assignedThemeDef && (
+                          <>
+                            <Badge variant="outline" className="capitalize">
+                              {assignedThemeDef.mode}
+                            </Badge>
+                            <Badge variant="secondary">
+                              {assignedThemeDef.collection}
+                            </Badge>
+                            <Badge variant="secondary" className="capitalize">
+                              {assignedThemeDef.density}
+                            </Badge>
+                          </>
+                        )}
+                      </div>
+                      <p className="text-xs leading-snug text-muted-foreground">
+                        {assignedThemeDef
+                          ? assignedThemeDef.description
+                          : "No organization-level theme override. Users keep their own selected theme."}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Select
+                        value={assignedThemeId || "__default__"}
+                        disabled={orgThemeMutation.isPending}
+                        onValueChange={(val) => {
+                          if (!val) return;
+                          const nextTheme =
+                            val === "__default__" ? null : (val as ThemeId);
+                          orgThemeMutation.mutate({
+                            organizationId: activeOrg.id,
+                            themeId: nextTheme,
+                          });
+                        }}
+                        items={themeItems}
+                      >
+                        <SelectTrigger aria-label={`Select theme for ${activeOrg.name}`}>
+                          <SelectValue placeholder="Choose theme..." />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false} className="max-h-72">
+                          <SelectGroup>
+                            {themeItems.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+
+                      {assignedThemeId && (
+                        <Button
+                          type="button"
+                          variant="neutral"
+                          size="sm"
+                          disabled={orgThemeMutation.isPending}
+                          onClick={() =>
+                            orgThemeMutation.mutate({
+                              organizationId: activeOrg.id,
+                              themeId: null,
+                            })
+                          }
+                        >
+                          <RotateCcw data-icon="inline-start" />
+                          Reset
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </DetailSection>
+
+            {renderFeatureCategories({
+              featureMap: orgFeatureMap,
+              targetLabel: activeOrg.name,
+              disabled:
+                !canEditRegistry ||
+                !orgFeaturesData?.migrated ||
+                orgFeatureMutation.isPending,
+              onToggle: (featureKey, enabled) =>
+                orgFeatureMutation.mutate({
+                  organizationId: activeOrg.id,
+                  featureKey,
+                  enabled,
+                }),
+            })}
+          </>
         )}
-      </Tabs>
-    </PageContainer>
-  );
+      </DetailWorkspacePanel>
+    ) : activeTab === "regular-features" ? (
+      <DetailWorkspacePanel
+        mode="view"
+        isEmpty={!isRegularCustomersLoading && !activeRegularCustomer}
+        emptyIcon={<Users className="size-5 text-muted-foreground" />}
+        emptyTitle="No Regular Customers Found"
+        emptyDescription="Create a regular customer account first, then configure their transit modules and sub-features here."
+        icon={<Users />}
+        title={activeRegularCustomer?.email || "Regular Customer Features"}
+        subtitle="Configure transit modules, sub-features, and agency branding for standalone commercial customers."
+        badges={
+          activeRegularCustomer && (
+            <Badge variant={activeRegularCustomer.active ? "success" : "secondary"}>
+              {activeRegularCustomer.active ? "Active" : "Suspended"}
+            </Badge>
+          )
+        }
+      >
+        {migrationAlert}
+        {isRegularCustomersLoading || isRegularFeaturesLoading ? (
+          <Skeleton className="h-48 w-full rounded-xl" />
+        ) : activeRegularCustomer ? (
+          <>
+            {isSuperAdmin && (
+              <AgencyBrandingSection
+                key={activeRegularCustomer.id}
+                owner={{ userId: activeRegularCustomer.id }}
+                targetLabel={activeRegularCustomer.email || "regular customer"}
+              />
+            )}
+            {renderFeatureCategories({
+              featureMap: regularFeatureMap,
+              targetLabel: activeRegularCustomer.email || "regular customer",
+              disabled:
+                !canEditRegistry ||
+                !regularFeaturesData?.migrated ||
+                regularFeatureMutation.isPending,
+              onToggle: (featureKey, enabled) =>
+                regularFeatureMutation.mutate({
+                  userId: activeRegularCustomer.id,
+                  featureKey,
+                  enabled,
+                }),
+            })}
+          </>
+        ) : null}
+      </DetailWorkspacePanel>
+    ) : activeTab === "pas-distances" && isSuperAdmin ? (
+      <DetailWorkspacePanel
+        mode="view"
+        icon={<Volume2 />}
+        title="PAS Announcement Distances"
+        subtitle="Configure global GPS trigger distances for waypoint voice announcements."
+      >
+        <PasAnnouncementDistancesPanel />
+      </DetailWorkspacePanel>
+    ) : (
+      <DetailWorkspacePanel
+        mode="view"
+        icon={<Wrench />}
+        title="Maintenance Mode"
+        subtitle="Manage global and per-page maintenance locks across the platform."
+        badges={
+          (isGlobalMaintenance || activePageCount > 0) && (
+            <Badge variant="warning" className="tabular-nums">
+              {isGlobalMaintenance
+                ? "Global Lock Active"
+                : `${activePageCount} Page Lock(s)`}
+            </Badge>
+          )
+        }
+      >
+        <MaintenanceControlPanel />
+      </DetailWorkspacePanel>
+    );
+
+  return <MasterDetailLayout master={masterPanel} detail={detailPanel} />;
 }
 
 export default AccessRegistryPage;

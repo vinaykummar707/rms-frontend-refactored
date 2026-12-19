@@ -22,56 +22,48 @@ const TONE_TOKENS: Record<
   }
 > = {
   brand: {
-    headerBg: "bg-linear-to-r from-brand-subtle/65 via-surface-tinted/35 to-card",
+    headerBg: "bg-card",
     iconBox: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
     tileSurface:
-      "border-brand-border/70 bg-surface-tinted/45 hover:border-brand-border",
-    metricSurface:
-      "border-brand-border/70 bg-linear-to-br from-brand-subtle/45 via-card to-card",
+      "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
     metricValue: "text-brand-text",
   },
   info: {
-    headerBg: "bg-linear-to-r from-info-subtle/65 via-info-subtle/20 to-card",
-    iconBox: "border-info/35 bg-info-subtle text-info-subtle-foreground",
-    tileSurface: "border-info/30 bg-info-subtle/30 hover:border-info/55",
-    metricSurface:
-      "border-info/30 bg-linear-to-br from-info-subtle/45 via-card to-card",
-    metricValue: "text-info-subtle-foreground",
+    headerBg: "bg-card",
+    iconBox: "border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground",
+    tileSurface: "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
+    metricValue: "text-foreground",
   },
   success: {
-    headerBg: "bg-linear-to-r from-success-subtle/65 via-success-subtle/20 to-card",
+    headerBg: "bg-card",
     iconBox: "border-success/35 bg-success-subtle text-success-subtle-foreground",
-    tileSurface: "border-success/30 bg-success-subtle/30 hover:border-success/55",
-    metricSurface:
-      "border-success/30 bg-linear-to-br from-success-subtle/45 via-card to-card",
-    metricValue: "text-success-subtle-foreground",
+    tileSurface: "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
+    metricValue: "text-foreground",
   },
   warning: {
-    headerBg: "bg-linear-to-r from-warning-subtle/65 via-warning-subtle/20 to-card",
+    headerBg: "bg-card",
     iconBox: "border-warning/35 bg-warning-subtle text-warning-subtle-foreground",
-    tileSurface: "border-warning/30 bg-warning-subtle/30 hover:border-warning/55",
-    metricSurface:
-      "border-warning/30 bg-linear-to-br from-warning-subtle/45 via-card to-card",
-    metricValue: "text-warning-subtle-foreground",
+    tileSurface: "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
+    metricValue: "text-foreground",
   },
   destructive: {
-    headerBg:
-      "bg-linear-to-r from-destructive-subtle/65 via-destructive-subtle/20 to-card",
+    headerBg: "bg-card",
     iconBox:
       "border-destructive/35 bg-destructive-subtle text-destructive-subtle-foreground",
-    tileSurface:
-      "border-destructive/30 bg-destructive-subtle/30 hover:border-destructive/55",
-    metricSurface:
-      "border-destructive/30 bg-linear-to-br from-destructive-subtle/45 via-card to-card",
-    metricValue: "text-destructive-subtle-foreground",
+    tileSurface: "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
+    metricValue: "text-foreground",
   },
   neutral: {
-    headerBg: "bg-linear-to-r from-muted/55 via-card to-card",
+    headerBg: "bg-card",
     iconBox: "border-border bg-secondary text-secondary-foreground",
     tileSurface:
-      "border-border/80 bg-surface-sunken/55 hover:border-brand-border/60 hover:bg-surface-tinted/35",
-    metricSurface:
-      "border-border/85 bg-linear-to-br from-muted/35 via-card to-card",
+      "border-border bg-background hover:border-brand-border",
+    metricSurface: "border-border bg-card",
     metricValue: "text-foreground",
   },
 };
@@ -449,10 +441,10 @@ interface CompactMetricItem {
 
 const METRIC_TONE: Record<NonNullable<CompactMetricItem["tone"]>, string> = {
   default: "bg-card text-foreground border-border shadow-2xs",
-  brand: "bg-brand-subtle text-brand-subtle-foreground border-brand-border shadow-2xs",
-  success: "bg-success-subtle text-success-subtle-foreground border-success/35 shadow-2xs",
-  warning: "bg-warning-subtle text-warning-subtle-foreground border-warning/35 shadow-2xs",
-  info: "bg-info-subtle text-info-subtle-foreground border-info/35 shadow-2xs",
+  brand: "bg-card text-brand-text border-brand-border shadow-2xs",
+  success: "bg-card text-foreground border-border shadow-2xs",
+  warning: "bg-card text-foreground border-border shadow-2xs",
+  info: "bg-card text-foreground border-border shadow-2xs",
 };
 
 export function CompactMetricStrip({

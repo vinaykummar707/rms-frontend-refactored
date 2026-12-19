@@ -27,8 +27,9 @@ function makeRoute(overrides: Partial<IRoute> = {}): IRoute {
     route_number_2: "",
     is_split_route: false,
     front: "[]",
-    side: "[]",
     rear: "[]",
+    side: "[]",
+    side_b: "[]",
     internal: "[]",
     stops: "[]",
     created_at: "2026-12-09T00:00:00Z",
@@ -110,9 +111,38 @@ describe("exportRoutes (pas)", () => {
     expect(url).toContain("depotId=depot-42");
     expect(url).toContain("manualStop=2");
     expect(Array.isArray(payload)).toBe(true);
-    expect(payload).toHaveLength(12);
+    const exportedRoutes = payload as Array<Record<string, unknown>>;
+    expect(exportedRoutes).toHaveLength(12);
+    expect(exportedRoutes[0].side).toEqual([]);
+    expect(exportedRoutes[0].side_b).toEqual([]);
     expect(result.filename).toContain("_export_pas_");
     expect(result.warningCount).toBe(3);
+  });
+
+  it("parses independent side (Side A) and side_b (Side B) arrays in exported JSON", async () => {
+    const route = makeRoute({
+      side: JSON.stringify([{ format: "single", height: 16, width: 160, type: "route", texts: {} }]),
+      side_b: JSON.stringify([{ format: "two", height: 32, width: 192, type: "route", texts: {} }]),
+    });
+
+    const mockedPost = vi.mocked(axios.post).mockResolvedValueOnce({
+      data: new Uint8Array([80, 75, 3, 4]),
+      headers: {},
+    } as never);
+
+    await exportRoutes([route], "pas", {
+      depotId: "depot-42",
+      saveToIndexedDb: false,
+    });
+
+    const [, payload] = mockedPost.mock.calls[0];
+    const exportedRoutes = payload as Array<Record<string, unknown>>;
+    expect(exportedRoutes[0].side).toEqual([
+      { format: "single", height: 16, width: 160, type: "route", texts: {} },
+    ]);
+    expect(exportedRoutes[0].side_b).toEqual([
+      { format: "two", height: 32, width: 192, type: "route", texts: {} },
+    ]);
   });
 });
 

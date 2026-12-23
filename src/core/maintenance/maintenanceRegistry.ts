@@ -38,7 +38,7 @@ export const PAGE_MAINTENANCE_TARGETS: readonly MaintenanceTargetDefinition[] = 
     key: ROUTE_EDITOR_MAINTENANCE_KEY,
     label: "Route Builder / Studio",
     path: `${ROUTES.ROUTES_CREATE_V2} / ${ROUTES.ROUTES_CREATE_V1}`,
-    group: "operations",
+    group: "routes",
     description: "Standalone V1 & V2 LED signboard route builder & preview studio",
   },
 ];

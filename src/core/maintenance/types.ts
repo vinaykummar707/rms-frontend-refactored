@@ -9,6 +9,7 @@ export type MaintenancePageKey =
   | "depots"
   | "buses"
   | "routes"
+  | "route-assignments"
   | "route-configuration"
   | "stops"
   | "premade-audios"

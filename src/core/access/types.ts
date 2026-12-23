@@ -24,7 +24,8 @@ export type FeatureKey =
   | "bus_kiosk"
   | "pas_announcement_distances"
   | "itms_live_telemetry"
-  | "dashboard";
+  | "dashboard"
+  | "route_assignments";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 
@@ -57,6 +58,8 @@ export type PermissionKey =
   | "routes.v1"
   | "routes.v2"
   | "routes.wifi_transfer"
+  | "route_assignments.view"
+  | "route_assignments.manage"
   | "regular_routes.view"
   | "regular_routes.manage"
   | "route_configuration.view"

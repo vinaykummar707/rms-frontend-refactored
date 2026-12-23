@@ -146,19 +146,29 @@ describe("Maintenance Evaluation, Independence & Master Bypass", () => {
 
 describe("Supabase Maintenance Migration Parity", () => {
   it("seeds global and every registered page key cleanly with RLS and realtime", () => {
-    const sqlPath = path.resolve(
+    const migrationsDir = path.resolve(
       import.meta.dirname,
-      "../../../../supabase/migrations/20261204_create_maintenance_settings.sql"
+      "../../../../supabase/migrations"
     );
-    const sql = fs.readFileSync(sqlPath, "utf8");
+    const baseSql = fs.readFileSync(
+      path.join(migrationsDir, "20261204_create_maintenance_settings.sql"),
+      "utf8"
+    );
+    const allMigrationsSql = fs
+      .readdirSync(migrationsDir)
+      .filter((name) => name.endsWith(".sql"))
+      .map((name) => fs.readFileSync(path.join(migrationsDir, name), "utf8"))
+      .join("\n");
 
-    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.app_maintenance");
-    expect(sql).toContain(`('${GLOBAL_MAINTENANCE_KEY}'`);
+    expect(baseSql).toContain("CREATE TABLE IF NOT EXISTS public.app_maintenance");
+    expect(baseSql).toContain(`('${GLOBAL_MAINTENANCE_KEY}'`);
     for (const target of PAGE_MAINTENANCE_TARGETS) {
-      expect(sql, `Missing seed row for ${target.key}`).toContain(`('${target.key}'`);
+      expect(allMigrationsSql, `Missing seed row for ${target.key}`).toContain(
+        `('${target.key}'`
+      );
     }
-    expect(sql).toContain("public.auth_is_super_admin()");
-    expect(sql).toContain("key = '__global__'");
-    expect(sql).toContain("supabase_realtime ADD TABLE public.app_maintenance");
+    expect(baseSql).toContain("public.auth_is_super_admin()");
+    expect(baseSql).toContain("key = '__global__'");
+    expect(baseSql).toContain("supabase_realtime ADD TABLE public.app_maintenance");
   });
 });

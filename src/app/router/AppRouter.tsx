@@ -24,6 +24,7 @@ import { BusRegistryPage } from "@/pages/buses/BusRegistryPage";
 import { BusLiveTelemetryPage } from "@/pages/buses/BusLiveTelemetryPage";
 import { RoutesPage } from "@/pages/routes/RoutesPage";
 import { RegularRoutesPage } from "@/pages/regularRoutes/RegularRoutesPage";
+import { RouteAssignmentsPage } from "@/pages/routeAssignments/RouteAssignmentsPage";
 import { UsersPage } from "@/pages/users/UsersPage";
 import { RegularCustomersPage } from "@/pages/regularCustomers/RegularCustomersPage";
 import { StopsPage } from "@/pages/stops";
@@ -264,6 +265,22 @@ export function AppRouter() {
           }
         />
 
+        {/* Route Assignments Page */}
+        <Route
+          path="route-assignments"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("route-assignments")?.permission}
+              roles={getProtectedMeta("route-assignments")?.roles || []}
+              features={getProtectedMeta("route-assignments")?.features || []}
+            >
+              <MaintenanceGuard pageKey="route-assignments">
+                <RouteAssignmentsPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+
         {/* STU Users Page - Card Grid Style */}
         <Route
           path="users"
@@ -402,6 +419,7 @@ export function AppRouter() {
             routeMeta.path !== "buses" &&
             routeMeta.path !== "routes" &&
             routeMeta.path !== "regular-routes" &&
+            routeMeta.path !== "route-assignments" &&
             routeMeta.path !== "users" &&
             routeMeta.path !== "regular-customers" &&
             routeMeta.path !== "stops" &&

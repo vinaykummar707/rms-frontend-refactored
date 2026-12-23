@@ -20,6 +20,7 @@ export const ROUTES = {
   REGULAR_ROUTES: "/home/regular-routes",
   REGULAR_CUSTOMERS: "/home/regular-customers",
   ROUTES: "/home/routes",
+  ROUTE_ASSIGNMENTS: "/home/route-assignments",
   ROUTE_CONFIGURATION: "/home/route-configuration",
   STOPS: "/home/stops",
   BUS_KIOSK: "/home/bus-kiosk",

@@ -91,8 +91,8 @@ const FEATURE_CATEGORIES: Array<{
   {
     id: "core-modules",
     title: "Core Transit Modules & Route Builder",
-    description: "Primary platform modules, analytics dashboard, and the V2 Route Builder shared across PIS, PAS, and ITMS.",
-    keys: ["PIS", "PAS", "ITMS", "v2_routes", "dashboard"],
+    description: "Primary platform modules, analytics dashboard, route assignments, and the V2 Route Builder shared across PIS, PAS, and ITMS.",
+    keys: ["PIS", "PAS", "ITMS", "v2_routes", "route_assignments", "dashboard"],
     icon: Sliders,
   },
   {
@@ -499,6 +499,7 @@ export function AccessRegistryPage() {
       map.set("bus_kiosk", Boolean(activeOrg.PAS));
       map.set("itms_live_telemetry", Boolean(activeOrg.ITMS));
       map.set("dashboard", true);
+      map.set("route_assignments", true);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -522,6 +523,7 @@ export function AccessRegistryPage() {
       map.set("bus_kiosk", Boolean(activeRegularCustomer.PAS));
       map.set("itms_live_telemetry", Boolean(activeRegularCustomer.ITMS));
       map.set("dashboard", false);
+      map.set("route_assignments", true);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }

@@ -93,6 +93,7 @@ import {
   Trash2,
   Video,
   Warehouse,
+  Waypoints,
   Wifi,
 } from "lucide-react";
 
@@ -155,6 +156,7 @@ export function BusRegistryPage() {
   const isRegionOrDepotAdmin = viewScope === "region" || viewScope === "depot";
   const isDepotAdmin = viewScope === "depot";
   const canManage = can(PERMISSIONS.BUSES_MANAGE);
+  const canViewRouteAssignments = can(PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW);
   const canExcelImport =
     !isPersonalScope && canManage && hasFeature(FEATURES.EXCEL_IMPORT);
   const canUseITMS = isSuperAdmin || hasFeature(FEATURES.ITMS);
@@ -966,6 +968,21 @@ export function BusRegistryPage() {
                     className={isRefreshing ? "animate-spin" : ""}
                   />
                   Refresh Stream
+                </Button>
+              )}
+              {canViewRouteAssignments && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  render={
+                    <Link
+                      to={`/home/route-assignments?busId=${selectedBus.id}`}
+                    />
+                  }
+                  nativeButton={false}
+                >
+                  <Waypoints data-icon="inline-start" />
+                  Route Assignments
                 </Button>
               )}
               {canManage && (

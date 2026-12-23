@@ -36,6 +36,8 @@ export const PERMISSIONS = {
   ROUTES_V1: "routes.v1",
   ROUTES_V2: "routes.v2",
   ROUTES_WIFI_TRANSFER: "routes.wifi_transfer",
+  ROUTE_ASSIGNMENTS_VIEW: "route_assignments.view",
+  ROUTE_ASSIGNMENTS_MANAGE: "route_assignments.manage",
   REGULAR_ROUTES_VIEW: "regular_routes.view",
   REGULAR_ROUTES_MANAGE: "regular_routes.manage",
   ROUTE_CONFIGURATION_VIEW: "route_configuration.view",
@@ -63,6 +65,7 @@ export const FEATURES = {
   PAS_ANNOUNCEMENT_DISTANCES: "pas_announcement_distances",
   ITMS_LIVE_TELEMETRY: "itms_live_telemetry",
   DASHBOARD: "dashboard",
+  ROUTE_ASSIGNMENTS: "route_assignments",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -185,6 +188,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: true,
     defaultForRegular: false,
     description: "Analytics dashboard, live operations & geofence map, and fleet KPI overview",
+  },
+  route_assignments: {
+    key: "route_assignments",
+    label: "Route Assignments",
+    parentModule: null,
+    defaultForOrg: true,
+    defaultForRegular: true,
+    description: "Assign multiple routes to multiple buses for streamlined fleet export and bus-targeted Wi-Fi transfer",
   },
 };
 
@@ -321,6 +332,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
       organization_admin: "org",
       region_admin: "region",
       depot_admin: "depot",
+      user: "own",
     },
   },
   "buses.manage": {
@@ -336,6 +348,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
       organization_admin: "org",
       region_admin: "region",
       depot_admin: "depot",
+      user: "own",
     },
   },
   "users.view": {
@@ -538,6 +551,38 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
       user: "own",
     },
   },
+  "route_assignments.view": {
+    key: "route_assignments.view",
+    category: "route",
+    label: "View Route Assignments",
+    requiredModules: ["PIS", "PAS", "ITMS"],
+    moduleMatchMode: "any",
+    requiredFeatures: ["route_assignments"],
+    description: "View bus-to-route assignments and export/transfer assigned route bundles",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+      region_admin: "region",
+      depot_admin: "depot",
+      user: "own",
+    },
+  },
+  "route_assignments.manage": {
+    key: "route_assignments.manage",
+    category: "route",
+    label: "Manage Route Assignments",
+    requiredModules: ["PIS", "PAS", "ITMS"],
+    moduleMatchMode: "any",
+    requiredFeatures: ["route_assignments"],
+    description: "Assign, update, bulk-assign, and remove routes on scoped buses",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+      region_admin: "region",
+      depot_admin: "depot",
+      user: "own",
+    },
+  },
   "regular_routes.view": {
     key: "regular_routes.view",
     category: "route",
@@ -701,6 +746,16 @@ export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
     permission: PERMISSIONS.REGULAR_ROUTES_VIEW,
     showInSidebar: true,
     description: "Standalone route management",
+  },
+  {
+    id: "route-assignments",
+    group: "routes",
+    title: "Route Assignments",
+    path: "route-assignments",
+    fullPath: ROUTES.ROUTE_ASSIGNMENTS,
+    permission: PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW,
+    showInSidebar: true,
+    description: "Assign multiple routes to multiple buses for fleet export and bus-targeted Wi-Fi transfer",
   },
   {
     id: "stops",

@@ -252,7 +252,8 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(evaluatePermission(depotAdmin, PERMISSIONS.BUSES_VIEW)).toBe(true);
     expect(evaluatePermission(depotAdmin, PERMISSIONS.BUSES_MANAGE)).toBe(true);
     expect(getRolePermissionEntry(depotAdmin, PERMISSIONS.BUSES_VIEW).scope).toBe("depot");
-    expect(evaluatePermission(regularUser, PERMISSIONS.BUSES_VIEW)).toBe(false);
+    expect(evaluatePermission(regularUser, PERMISSIONS.BUSES_VIEW)).toBe(true);
+    expect(getRolePermissionEntry(regularUser, PERMISSIONS.BUSES_VIEW).scope).toBe("own");
     expect(evaluatePermission(noModulesOrgAdmin, PERMISSIONS.BUSES_VIEW)).toBe(false);
   });
 
@@ -426,6 +427,7 @@ describe("App Access Central Registry & Evaluator", () => {
         "dashboard.view": { enabled: false, scope: "none" },
         "buses.view": { enabled: false, scope: "none" },
         "routes.view": { enabled: false, scope: "none" },
+        "route_assignments.view": { enabled: false, scope: "none" },
         "stops.view": { enabled: true, scope: "depot" },
       },
       org_features: { PIS: true, PAS: true },
@@ -496,7 +498,7 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(evaluatePermission(regularPisPas, PERMISSIONS.STOPS_VIEW)).toBe(true);
     expect(evaluatePermission(regularPisPas, PERMISSIONS.BUS_KIOSK_VIEW)).toBe(true);
     expect(evaluatePermission(regularPisPas, PERMISSIONS.DASHBOARD_VIEW)).toBe(false);
-    expect(evaluatePermission(regularPisPas, PERMISSIONS.BUSES_VIEW)).toBe(false);
+    expect(evaluatePermission(regularPisPas, PERMISSIONS.BUSES_VIEW)).toBe(true);
 
     // STU Depot Admin — PAS only
     const depotPasOnly = makeUser("depot_admin", {
@@ -517,6 +519,7 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(byId.get("dashboard")?.group).toBe("overview");
     expect(byId.get("routes")?.group).toBe("routes");
     expect(byId.get("regular-routes")?.group).toBe("routes");
+    expect(byId.get("route-assignments")?.group).toBe("routes");
     expect(byId.get("regions")?.group).toBe("routes");
     expect(byId.get("depots")?.group).toBe("routes");
     expect(byId.get("stops")?.group).toBe("pas");
@@ -529,5 +532,75 @@ describe("App Access Central Registry & Evaluator", () => {
     expect(byId.get("users")?.group).toBe("administration");
     expect(byId.get("roles")?.group).toBe("system");
     expect(byId.get("fonts")?.group).toBe("system");
+  });
+
+  it("gates Route Assignments across all 5 roles and respects the route_assignments feature toggle", () => {
+    const master = makeUser("master", { organization: null, organization_id: null });
+    const orgAdmin = makeUser("organization_admin");
+    const regionAdmin = makeUser("region_admin");
+    const depotAdmin = makeUser("depot_admin");
+    const regularUser = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+      PIS: true,
+      PAS: false,
+      ITMS: false,
+    });
+
+    expect(evaluatePermission(master, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW)).toBe(true);
+    expect(evaluatePermission(master, PERMISSIONS.ROUTE_ASSIGNMENTS_MANAGE)).toBe(true);
+    expect(evaluatePermission(orgAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW)).toBe(true);
+    expect(getRolePermissionEntry(orgAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW).scope).toBe("org");
+    expect(evaluatePermission(regionAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW)).toBe(true);
+    expect(getRolePermissionEntry(regionAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW).scope).toBe("region");
+    expect(evaluatePermission(depotAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_MANAGE)).toBe(true);
+    expect(getRolePermissionEntry(depotAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_MANAGE).scope).toBe("depot");
+    expect(evaluatePermission(regularUser, PERMISSIONS.ROUTE_ASSIGNMENTS_MANAGE)).toBe(true);
+    expect(getRolePermissionEntry(regularUser, PERMISSIONS.ROUTE_ASSIGNMENTS_MANAGE).scope).toBe("own");
+
+    const disabledForOrgProfile: AccessProfile = {
+      user_record_id: depotAdmin.id,
+      role_id: depotAdmin.role_id,
+      role_name: "depot_admin",
+      customer_tier: "stu",
+      default_route: "/home/routes",
+      hierarchy_rank: 40,
+      permissions: {
+        "route_assignments.view": { enabled: true, scope: "depot" },
+        "route_assignments.manage": { enabled: true, scope: "depot" },
+      },
+      org_features: { PIS: true, route_assignments: false },
+      effective_features: { PIS: true, route_assignments: false },
+    };
+
+    expect(
+      evaluatePermission(depotAdmin, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW, disabledForOrgProfile)
+    ).toBe(false);
+    expect(
+      resolveFeatureEnabled(depotAdmin, FEATURES.ROUTE_ASSIGNMENTS, disabledForOrgProfile)
+    ).toBe(false);
+
+    const disabledForRegularProfile: AccessProfile = {
+      user_record_id: regularUser.id,
+      role_id: regularUser.role_id,
+      role_name: "user",
+      customer_tier: "regular",
+      default_route: "/home/regular-routes",
+      hierarchy_rank: 20,
+      permissions: {
+        "route_assignments.view": { enabled: true, scope: "own" },
+        "route_assignments.manage": { enabled: true, scope: "own" },
+      },
+      org_features: {},
+      effective_features: { PIS: true, route_assignments: false },
+    };
+
+    expect(
+      evaluatePermission(regularUser, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW, disabledForRegularProfile)
+    ).toBe(false);
+    expect(
+      evaluatePermission(master, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW)
+    ).toBe(true);
   });
 });

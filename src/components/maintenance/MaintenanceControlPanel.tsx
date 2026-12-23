@@ -35,6 +35,7 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { EmptyState } from "@/components/common/StateFeedback";
 import { DetailSection } from "@/components/master-detail";
 import {
+  Bus,
   CalendarClock,
   CheckCircle2,
   Database,
@@ -58,26 +59,32 @@ const MAINTENANCE_CATEGORIES: Array<{
 }> = [
   {
     id: "overview",
-    title: "Overview & Portals",
-    description: "Dashboards, tenant portals, and standalone customer views.",
+    title: "Overview & Analytics",
+    description: "Executive dashboards and fleet telemetry overview.",
     icon: LayoutDashboard,
   },
   {
-    id: "operations",
-    title: "Operations & Transit",
-    description: "Regions, depots, bus registry, stops, routes, and route studio.",
+    id: "routes",
+    title: "Transit & Routes",
+    description: "Routes, regular routes, route assignments, regions, depots, and route studio.",
     icon: RouteIcon,
   },
   {
-    id: "audio",
-    title: "Audio Studio",
-    description: "Premade audio library and waypoint stage announcement clips.",
+    id: "pas",
+    title: "PAS & Audio",
+    description: "Bus stops, premade audio library, stage audios, and bus kiosk simulator.",
     icon: Volume2,
+  },
+  {
+    id: "fleet",
+    title: "Bus Fleet",
+    description: "Bus registry, Wi-Fi/camera IP configurations, and live telemetry.",
+    icon: Bus,
   },
   {
     id: "administration",
     title: "Administration",
-    description: "Staff user account and role provisioning.",
+    description: "Organizations, regular customers, and staff user provisioning.",
     icon: Users,
   },
   {

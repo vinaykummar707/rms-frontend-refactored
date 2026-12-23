@@ -21,6 +21,7 @@ import {
   Settings,
   Wrench,
   MonitorPlay,
+  Waypoints,
 } from "lucide-react";
 
 export const NAV_ICONS: Record<
@@ -35,6 +36,7 @@ export const NAV_ICONS: Record<
   depots: Warehouse,
   buses: Bus,
   routes: Route,
+  "route-assignments": Waypoints,
   "route-configuration": GitBranch,
   stops: MapPin,
   "bus-kiosk": MonitorPlay,

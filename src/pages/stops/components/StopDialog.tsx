@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -25,6 +26,7 @@ import {
 } from "@/features/stops/utils/coordinates";
 import type { IStopWithAudio, IStopCreate, IStopUpdate, IStopAudio } from "@/shared/types/stop";
 import {
+  AlertCircle,
   MapPin,
   Map as MapIcon,
   Compass,
@@ -34,36 +36,47 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  X,
 } from "lucide-react";
 
-const StopLocationPickerDialog = React.lazy(async () => {
+const StopLocationPickerInline = React.lazy(async () => {
   try {
-    const { StopLocationPickerDialog } = await import("./StopLocationPickerDialog");
-    return { default: StopLocationPickerDialog };
+    const { StopLocationPickerInline } = await import("./StopLocationPickerInline");
+    return { default: StopLocationPickerInline };
   } catch {
-    return { default: StopMapUnavailableDialog };
+    return { default: StopMapUnavailableInline };
   }
 });
 
-function StopMapUnavailableDialog({ onClose }: { onClose: () => void }) {
-  return <StopMapLoadingDialog onClose={onClose} unavailable />;
+function StopMapUnavailableInline({ onClose }: { onClose: () => void }) {
+  return <StopMapLoadingInline onClose={onClose} unavailable />;
 }
 
-function StopMapLoadingDialog({ onClose, unavailable }: { onClose: () => void; unavailable?: boolean }) {
+function StopMapLoadingInline({ onClose, unavailable }: { onClose: () => void; unavailable?: boolean }) {
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} disablePointerDismissal>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Stop location map</DialogTitle>
-          <DialogDescription role={unavailable ? "alert" : "status"}>
-            {unavailable ? "The map could not open. Enter coordinates in the stop form." : "Opening the map…"}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3.5 shadow-2xs">
+      {unavailable ? (
+        <Alert variant="destructive" role="alert">
+          <AlertCircle />
+          <AlertDescription>
+            The map could not open. Enter coordinates in the stop form.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <div
+          role="status"
+          className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-sunken text-sm text-muted-foreground"
+        >
+          <Spinner />
+          <span>Opening the map…</span>
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -328,6 +341,7 @@ export function StopDialog({
       return;
     }
 
+    setMapPickerDirection(null);
     setCurrentStep(2);
   };
 
@@ -338,7 +352,6 @@ export function StopDialog({
   // Form Submission on Step 2 (or Step 1 when canManageAudio is false)
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (mapPickerDirection !== null) return;
 
     if (canManageAudio && currentStep === 1) {
       await handleNext();
@@ -391,7 +404,7 @@ export function StopDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && (isSubmitting || isCheckingStep || mapPickerDirection !== null)) return;
+        if (!next && (isSubmitting || isCheckingStep)) return;
         handleClose();
       }}
       disablePointerDismissal={true}
@@ -478,19 +491,38 @@ export function StopDialog({
                   </span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                       Upward Direction
                     </span>
                     <Button
                       type="button"
+                      variant={mapPickerDirection === "up" ? "primary" : "secondary"}
                       size="sm"
-                      aria-label="Set location on map for Up Route"
-                      onClick={() => setMapPickerDirection("up")}
+                      aria-expanded={mapPickerDirection === "up"}
+                      aria-label={
+                        mapPickerDirection === "up"
+                          ? "Hide map for Up Route"
+                          : "Set location on map for Up Route"
+                      }
+                      onClick={() =>
+                        setMapPickerDirection((prev) =>
+                          prev === "up" ? null : "up"
+                        )
+                      }
                     >
-                      <MapIcon data-icon="inline-start" />
-                      <span>Set location on map</span>
+                      {mapPickerDirection === "up" ? (
+                        <>
+                          <X data-icon="inline-start" />
+                          <span>Hide map</span>
+                        </>
+                      ) : (
+                        <>
+                          <MapIcon data-icon="inline-start" />
+                          <span>Set location on map</span>
+                        </>
+                      )}
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -529,21 +561,58 @@ export function StopDialog({
                       <FieldErrorText message={upLonError} />
                     </Field>
                   </div>
+                  {open && mapPickerDirection === "up" && (
+                    <Suspense
+                      fallback={
+                        <StopMapLoadingInline
+                          onClose={() => setMapPickerDirection(null)}
+                        />
+                      }
+                    >
+                      <StopLocationPickerInline
+                        key="up"
+                        onClose={() => setMapPickerDirection(null)}
+                        direction="up"
+                        initialLocation={parsedUpLocation}
+                        oppositeLocation={parsedDownLocation}
+                        onConfirm={applyStopLocation}
+                      />
+                    </Suspense>
+                  )}
                 </div>
 
-                <div className="space-y-2 border-t border-border/60 pt-2">
+                <div className="flex flex-col gap-2 border-t border-border/60 pt-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                       Downward Direction (Return)
                     </span>
                     <Button
                       type="button"
+                      variant={mapPickerDirection === "down" ? "primary" : "secondary"}
                       size="sm"
-                      aria-label="Set location on map for Down Route"
-                      onClick={() => setMapPickerDirection("down")}
+                      aria-expanded={mapPickerDirection === "down"}
+                      aria-label={
+                        mapPickerDirection === "down"
+                          ? "Hide map for Down Route"
+                          : "Set location on map for Down Route"
+                      }
+                      onClick={() =>
+                        setMapPickerDirection((prev) =>
+                          prev === "down" ? null : "down"
+                        )
+                      }
                     >
-                      <MapIcon data-icon="inline-start" />
-                      <span>Set location on map</span>
+                      {mapPickerDirection === "down" ? (
+                        <>
+                          <X data-icon="inline-start" />
+                          <span>Hide map</span>
+                        </>
+                      ) : (
+                        <>
+                          <MapIcon data-icon="inline-start" />
+                          <span>Set location on map</span>
+                        </>
+                      )}
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -576,6 +645,24 @@ export function StopDialog({
                       <FieldErrorText message={downLonError} />
                     </Field>
                   </div>
+                  {open && mapPickerDirection === "down" && (
+                    <Suspense
+                      fallback={
+                        <StopMapLoadingInline
+                          onClose={() => setMapPickerDirection(null)}
+                        />
+                      }
+                    >
+                      <StopLocationPickerInline
+                        key="down"
+                        onClose={() => setMapPickerDirection(null)}
+                        direction="down"
+                        initialLocation={parsedDownLocation}
+                        oppositeLocation={parsedUpLocation}
+                        onConfirm={applyStopLocation}
+                      />
+                    </Suspense>
+                  )}
                 </div>
               </div>
 
@@ -663,21 +750,6 @@ export function StopDialog({
             </DialogFooter>
           )}
         </form>
-
-        {open && mapPickerDirection !== null && (
-          <Suspense fallback={<StopMapLoadingDialog onClose={() => setMapPickerDirection(null)} />}>
-            <StopLocationPickerDialog
-              key={`${mapPickerDirection}-${parsedUpLocation?.latitude ?? ""}-${parsedUpLocation?.longitude ?? ""}-${parsedDownLocation?.latitude ?? ""}-${parsedDownLocation?.longitude ?? ""}`}
-              onClose={() => setMapPickerDirection(null)}
-              direction={mapPickerDirection}
-              initialLocation={
-                mapPickerDirection === "up" ? parsedUpLocation : parsedDownLocation
-              }
-              oppositeLocation={mapPickerDirection === "up" ? parsedDownLocation : parsedUpLocation}
-              onConfirm={applyStopLocation}
-            />
-          </Suspense>
-        )}
       </DialogContent>
     </Dialog>
   );

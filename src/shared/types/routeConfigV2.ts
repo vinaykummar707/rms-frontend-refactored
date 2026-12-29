@@ -25,6 +25,8 @@ export const SIMULATION_TYPES = [
   "special message",
   "slogan",
   "stop",
+  "welcome",
+  "journey end",
 ] as const;
 export type SimulationType = (typeof SIMULATION_TYPES)[number];
 

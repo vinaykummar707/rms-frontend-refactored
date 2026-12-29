@@ -60,6 +60,8 @@ export interface SloganAudioStudioPanelProps {
   onOpenPremadePicker?: () => void;
   canPickPremade?: boolean;
   canUseTTS?: boolean;
+  /** Name of the message in the user texts. */
+  messageLabel?: string;
 }
 
 export function SloganAudioStudioPanel({
@@ -77,6 +79,7 @@ export function SloganAudioStudioPanel({
   onOpenPremadePicker,
   canPickPremade = true,
   canUseTTS = true,
+  messageLabel = "slogan",
 }: SloganAudioStudioPanelProps) {
   const [prevSlideLang, setPrevSlideLang] = useState(slideLanguage);
   const [ttsLanguage, setTtsLanguage] = useState<string>(() =>
@@ -103,7 +106,7 @@ export function SloganAudioStudioPanel({
 
   const handleGenerate = async () => {
     if (!trimmedSlideText) {
-      setErrorMsg("Enter slogan text above before generating announcement audio.");
+      setErrorMsg(`Enter ${messageLabel} text above before generating announcement audio.`);
       return;
     }
 
@@ -142,7 +145,7 @@ export function SloganAudioStudioPanel({
         source: "on_demand",
       });
 
-      notify.success("Generated and saved slogan announcement audio!");
+      notify.success(`Generated and saved ${messageLabel} announcement audio!`);
       onTogglePlay(uploaded.fileUrl);
     } catch (err: unknown) {
       const msg =
@@ -185,7 +188,7 @@ export function SloganAudioStudioPanel({
   };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+    <div className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
       <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-card px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-border/80 bg-brand-subtle text-brand-subtle-foreground">

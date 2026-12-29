@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getJourneyMessageErrors, withoutJourneyMessages } from "@/shared/utils/journeyMessages";
 import { checkActiveDuplicate } from "@/shared/hooks/useCrud";
 import { convertV2ToV1 } from "@/shared/utils/routeConfigMapper";
 import {
@@ -388,6 +389,10 @@ export function validateRoutesForPasExport(routes: IRoute[]): string[] {
 
     const parsedStops = parseRouteSignboardField(r.stops);
     if (Array.isArray(parsedStops) && parsedStops.length > 0) {
+      const internalSlides = parseRouteSignboardField(r.internal);
+      getJourneyMessageErrors(Array.isArray(internalSlides) ? internalSlides : []).forEach((err) =>
+        errors.push(`Route "${normalizedId || r.route_number}" ${err}`)
+      );
       if (parsedStops.length < 2 || parsedStops.length > 75) {
         errors.push(
           `Route "${normalizedId || r.route_number}" has ${parsedStops.length} stop(s); PAS requires 2-75 stops (or 0 for display-only).`
@@ -455,7 +460,10 @@ export async function exportRoutes(
       rear: parseRouteSignboardField(r.rear),
       side: parseRouteSignboardField(r.side),
       side_b: parseRouteSignboardField(r.side_b) ?? [],
-      internal: parseRouteSignboardField(r.internal),
+      internal:
+        format === "pas"
+          ? parseRouteSignboardField(r.internal)
+          : withoutJourneyMessages(parseRouteSignboardField(r.internal)),
       stops: parseRouteSignboardField(r.stops),
       stage_audios: parseRouteSignboardField((r as any).stage_audios),
       ...(resolvedDistances ? { announcement_distances: resolvedDistances } : {}),

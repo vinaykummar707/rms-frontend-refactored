@@ -270,9 +270,9 @@ export function timedSlide(slides: readonly Simulation[], elapsedMs: number) {
   return { slide: slides[index], index };
 }
 
-function normalizeChainedStage(stage: Simulation["chainAfterStopStage"]): KioskPasStage | null {
+export function normalizeChainedStage(stage: Simulation["chainAfterStopStage"]): KioskPasStage | null {
   const value = typeof stage === "string" ? stage.trim().toLowerCase() : "";
-  if (value === "current" || value === "next" || value === "arriving") return value;
+  if (value === "current") return value;
   return null;
 }
 

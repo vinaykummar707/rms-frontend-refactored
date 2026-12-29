@@ -20,7 +20,7 @@ import type { PasDistanceBucket } from "@/features/routes/utils/pasAnnouncementD
 import { formatNavDuration } from "@/features/routes/utils/turnByTurnNavigation";
 import type { Simulation } from "@/shared/types/routeConfigV2";
 import { cn } from "cn";
-import { getChainedSlidesForStage, type TripState, internalRotation } from "../utils/routeSimulation";
+import { getChainedSlidesForStage, normalizeChainedStage, type TripState, internalRotation } from "../utils/routeSimulation";
 import type { prepareSimulationStops } from "../utils/routeSimulationMedia";
 import { simulationSlideText } from "./SimulationBoard";
 
@@ -596,7 +596,7 @@ export function SimulationQueues({
   const pasCount = (active ? 1 : 0) + queue.length;
   const chainedSlides = boards.internal.filter((slide) => {
     const type = (slide.type || "route").trim().toLowerCase();
-    return type !== "route" && type !== "stop" && Boolean(slide.chainAfterStopStage);
+    return type !== "route" && type !== "stop" && normalizeChainedStage(slide.chainAfterStopStage) !== null;
   });
   const activeChainedSlides = active ? getChainedSlidesForStage(boards.internal, active.cue.stage) : [];
   const totalStops = stops.length;

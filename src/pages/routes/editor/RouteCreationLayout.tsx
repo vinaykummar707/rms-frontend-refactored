@@ -284,8 +284,6 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
 const CHAIN_STAGE_OPTIONS = [
   { value: "none", label: "None (Rotation)" },
   { value: "current", label: "Current stop" },
-  { value: "next", label: "Next stop" },
-  { value: "arriving", label: "Arriving stop" },
 ] as const;
 
 const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
@@ -5442,12 +5440,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       (matchesInternalSubTab(sim, "announcements") ||
                         matchesInternalSubTab(sim, "special_messages"));
                     const chainedStage =
-                      canChainToStop &&
-                      (sim.chainAfterStopStage === "current" ||
-                        sim.chainAfterStopStage === "next" ||
-                        sim.chainAfterStopStage === "arriving")
-                        ? sim.chainAfterStopStage
-                        : "none";
+                      canChainToStop && sim.chainAfterStopStage === "current" ? "current" : "none";
 
                     return (
                       <div
@@ -5718,10 +5711,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               value={chainedStage}
                               items={CHAIN_STAGE_OPTIONS as unknown as { value: string; label: string }[]}
                               onValueChange={(val) => {
-                                const nextStage =
-                                  val === "current" || val === "next" || val === "arriving"
-                                    ? val
-                                    : undefined;
+                                const nextStage = val === "current" ? val : undefined;
                                 setValue(
                                   `internal.${index}.chainAfterStopStage` as any,
                                   nextStage,

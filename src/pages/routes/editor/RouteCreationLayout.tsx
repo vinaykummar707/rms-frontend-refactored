@@ -227,6 +227,7 @@ import {
   buildZoneBitmapParams,
 } from "@/features/bitmap/services/bitmapService";
 import { getBitmapColumns } from "@/shared/utils/measurements";
+import { PAS_ROUTE_HALF_MAX } from "@/features/routes/services/routeService";
 import { cn } from "cn";
 
 const HEIGHT_OPTIONS = DEFAULT_SIMULATION_HEIGHTS;
@@ -3611,6 +3612,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     </FieldLabel>
                                     <Input
                                       placeholder="e.g. 101"
+                                      maxLength={PAS_ROUTE_HALF_MAX}
                                       className="bg-card font-mono font-semibold"
                                       {...register("route_number_1", {
                                         onChange: () =>
@@ -3624,6 +3626,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                     </FieldLabel>
                                     <Input
                                       placeholder="e.g. 102"
+                                      maxLength={PAS_ROUTE_HALF_MAX}
                                       className="bg-card font-mono font-semibold"
                                       {...register("route_number_2", {
                                         onChange: () =>

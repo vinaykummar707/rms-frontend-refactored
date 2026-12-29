@@ -1,14 +1,71 @@
 import { saveAs } from "file-saver";
 import JSZip from "jszip";
 
+/** The parts of FileSystemFileHandle used here (not in the TypeScript DOM library for the picker). */
+export interface ZipSaveTarget {
+  createWritable(): Promise<{
+    write(data: Blob): Promise<void>;
+    close(): Promise<void>;
+  }>;
+  remove?(): Promise<void>;
+}
+
+type SaveFilePicker = (options: {
+  suggestedName: string;
+  types: { description: string; accept: Record<string, string[]> }[];
+}) => Promise<ZipSaveTarget>;
+
 /**
- * Saves the export ZIP blob as a direct file download.
+ * Asks where to save the ZIP. Call it right after the click, before any request: the browser
+ * refuses the window later. Returns null when the browser has no such window (Firefox, Safari).
+ * Throws an AbortError when the user cancels.
+ */
+export async function pickZipSaveTarget(
+  suggestedName: string
+): Promise<ZipSaveTarget | null> {
+  const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker })
+    .showSaveFilePicker;
+  if (!picker) return null;
+  try {
+    return await picker({
+      suggestedName,
+      types: [{ description: "ZIP file", accept: { "application/zip": [".zip"] } }],
+    });
+  } catch (error) {
+    if (isSaveCancelled(error)) throw error;
+    return null;
+  }
+}
+
+/** True when the user closed the save window without choosing a file. */
+export function isSaveCancelled(error: unknown): boolean {
+  return (error as { name?: string } | null)?.name === "AbortError";
+}
+
+/** Removes the empty file that the save window created, when the export failed. */
+export async function discardZipSaveTarget(target: ZipSaveTarget | null): Promise<void> {
+  try {
+    await target?.remove?.();
+  } catch {
+    // an empty file stays behind, nothing else is lost
+  }
+}
+
+/**
+ * Saves the export ZIP to the chosen file, or as a normal browser download without one.
  */
 export async function writeZipToDirectoryOrFallback(
   blob: Blob,
-  fallbackZipName: string
+  fallbackZipName: string,
+  target: ZipSaveTarget | null = null
 ): Promise<{ success: boolean; savedAsFolder: boolean }> {
-  saveAs(blob, fallbackZipName);
+  if (target) {
+    const writable = await target.createWritable();
+    await writable.write(blob);
+    await writable.close();
+  } else {
+    saveAs(blob, fallbackZipName);
+  }
   return { success: true, savedAsFolder: false };
 }
 

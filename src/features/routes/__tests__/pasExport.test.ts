@@ -1,13 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
+import { saveAs } from "file-saver";
 import {
   exportRoutes,
   validateRoutesForPasExport,
 } from "../services/routeService";
-import { getExportErrorMessage } from "@/shared/utils/fileSystemExport";
+import { getExportErrorMessage, isSaveCancelled } from "@/shared/utils/fileSystemExport";
 import type { IRoute } from "@/shared/types/route";
 
 vi.mock("axios");
+vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {},
 }));
@@ -112,9 +114,27 @@ describe("validateRoutesForPasExport", () => {
 
     expect(errors).toHaveLength(4);
     expect(errors[0]).toContain("V1");
-    expect(errors[1]).toContain("1-6 alphanumeric/underscore");
+    expect(errors[1]).toContain("1-8 alphanumeric/underscore");
     expect(errors[2]).toContain("Duplicate PAS route ID");
     expect(errors[3]).toContain("2-75 stops");
+  });
+});
+
+describe("validateRoutesForPasExport (split route number)", () => {
+  const split = (upper: string, lower: string) =>
+    validateRoutesForPasExport([
+      makeRoute({ is_split_route: true, route_number_1: upper, route_number_2: lower }),
+    ]);
+
+  it("accepts 6 characters on each half", () => {
+    expect(split("KUSHAI", "SECUND")).toEqual([]);
+    expect(split("16A", "281")).toEqual([]);
+  });
+
+  it("rejects a half that is empty or longer than 6", () => {
+    expect(split("KUSHAIG", "281")[0]).toContain("1-6");
+    expect(split("16A", "SECUNDE")[0]).toContain("1-6");
+    expect(split("16A", "")[0]).toContain("1-6");
   });
 });
 
@@ -168,6 +188,73 @@ describe("exportRoutes (pas)", () => {
 
     expect(await sentInternal("pas")).toEqual([...JOURNEY_MESSAGES, slogan]);
     expect(await sentInternal("v2")).toEqual([slogan]);
+  });
+
+  it("saves the ZIP to the computer only when downloadToComputer is set", async () => {
+    vi.mocked(saveAs).mockClear();
+    vi.mocked(axios.post).mockResolvedValue({
+      data: new Blob(["zip"], { type: "application/zip" }),
+      headers: {},
+    } as never);
+
+    await exportRoutes([makeRoute()], "pas", { depotId: "depot-42", downloadToComputer: false });
+    expect(saveAs).not.toHaveBeenCalled();
+
+    const { blob, filename } = await exportRoutes([makeRoute()], "pas", {
+      depotId: "depot-42",
+      downloadToComputer: true,
+    });
+    expect(saveAs).toHaveBeenCalledTimes(1);
+    expect(saveAs).toHaveBeenCalledWith(blob, filename);
+    expect(filename).toMatch(/\.zip$/);
+  });
+
+  describe("save window", () => {
+    const picker = vi.fn();
+    beforeEach(() => {
+      picker.mockReset();
+      vi.mocked(saveAs).mockClear();
+      vi.mocked(axios.post).mockReset();
+      vi.stubGlobal("showSaveFilePicker", picker);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const run = () =>
+      exportRoutes([makeRoute()], "pas", { depotId: "depot-42", downloadToComputer: true });
+
+    it("asks for the file before the request and writes the ZIP there", async () => {
+      const file = { write: vi.fn(), close: vi.fn() };
+      picker.mockResolvedValue({ createWritable: async () => file });
+      vi.mocked(axios.post).mockResolvedValue({ data: new Blob(["zip"]), headers: {} } as never);
+
+      const { blob, filename } = await run();
+
+      expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: filename }));
+      expect(picker.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(axios.post).mock.invocationCallOrder[0]
+      );
+      expect(file.write).toHaveBeenCalledWith(blob);
+      expect(file.close).toHaveBeenCalledTimes(1);
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+
+    it("sends no request when the user cancels", async () => {
+      picker.mockRejectedValue(new DOMException("cancelled", "AbortError"));
+
+      const error = await run().catch((e) => e);
+
+      expect(isSaveCancelled(error)).toBe(true);
+      expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it("removes the empty file when the export fails", async () => {
+      const remove = vi.fn();
+      picker.mockResolvedValue({ createWritable: vi.fn(), remove });
+      vi.mocked(axios.post).mockRejectedValue(new Error("server down"));
+
+      await expect(run()).rejects.toThrow("server down");
+      expect(remove).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("parses independent side (Side A) and side_b (Side B) arrays in exported JSON", async () => {

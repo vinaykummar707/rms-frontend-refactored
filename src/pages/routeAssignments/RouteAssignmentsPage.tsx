@@ -23,6 +23,7 @@ import {
   WifiTransferStatusBadge,
   useWifiTransferStore,
 } from "@/features/wifiTransfer";
+import { isSaveCancelled } from "@/shared/utils/fileSystemExport";
 import { sortByLatestCreated } from "@/shared/utils/dateUtils";
 import { notify } from "@/core/notifications/notificationService";
 import type { IBusWithCameras } from "@/shared/types/bus";
@@ -607,6 +608,8 @@ export function RouteAssignmentsPage() {
         manualStop:
           format === "pas" ? (Number(pasManualStop) as 0 | 1 | 2) : undefined,
         pasEnabled: canUsePAS,
+        // without the Wi-Fi dialog the ZIP has no other way out of the browser
+        downloadToComputer: !canWifiTransfer,
       });
 
       const wifiStore = useWifiTransferStore.getState();
@@ -622,16 +625,21 @@ export function RouteAssignmentsPage() {
         );
       } else {
         notify.success(
-          `Exported ${format.toUpperCase()} package for ${selectedBus.registration_number} (${targetRoutes.length} route(s))`
+          `${format.toUpperCase()} package for ${selectedBus.registration_number} downloaded successfully (${targetRoutes.length} route(s))`
         );
       }
 
-      if (result.warningCount && result.warningCount > 0) {
+      // after a download the user wants one plain result, not a count without details
+      if (canWifiTransfer && result.warningCount && result.warningCount > 0) {
         notify.warning(
           `PAS export completed with ${result.warningCount} warning(s).`
         );
       }
     } catch (error: unknown) {
+      if (isSaveCancelled(error)) {
+        notify.info("Export cancelled");
+        return;
+      }
       const msg =
         error instanceof Error
           ? error.message

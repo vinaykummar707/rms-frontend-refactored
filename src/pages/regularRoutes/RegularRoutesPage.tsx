@@ -36,6 +36,7 @@ import {
   WifiTransferDialog,
   useWifiTransferStore,
 } from "@/features/wifiTransfer";
+import { isSaveCancelled } from "@/shared/utils/fileSystemExport";
 import {
   Navigation,
   Plus,
@@ -397,6 +398,8 @@ export function RegularRoutesPage() {
             ? (Number(pasManualStop) as 0 | 1 | 2)
             : undefined,
         pasEnabled: canUsePAS,
+        // without the Wi-Fi dialog the ZIP has no other way out of the browser
+        downloadToComputer: !canWifiTransfer,
       });
       if (canWifiTransfer) {
         await useWifiTransferStore.getState().loadPendingPackage();
@@ -406,15 +409,20 @@ export function RegularRoutesPage() {
         );
       } else {
         notify.success(
-          `Exported ${format.toUpperCase()} package (${selectedRouteObjects.length} route(s))`
+          `${format.toUpperCase()} package downloaded successfully (${selectedRouteObjects.length} route(s))`
         );
       }
-      if (result.warningCount && result.warningCount > 0) {
+      // after a download the user wants one plain result, not a count without details
+      if (canWifiTransfer && result.warningCount && result.warningCount > 0) {
         notify.warning(
           `PAS export completed with ${result.warningCount} warning(s).`
         );
       }
     } catch (error: any) {
+      if (isSaveCancelled(error)) {
+        notify.info("Export cancelled");
+        return;
+      }
       notify.error(error?.message || `Export failed for ${format.toUpperCase()} format`);
     } finally {
       setIsExporting(false);

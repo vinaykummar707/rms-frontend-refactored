@@ -5,6 +5,8 @@ import { convertV2ToV1 } from "@/shared/utils/routeConfigMapper";
 import {
   exportRoutesInBatches,
   getExportErrorMessage,
+  discardZipSaveTarget,
+  pickZipSaveTarget,
   writeZipToDirectoryOrFallback,
 } from "@/shared/utils/fileSystemExport";
 import { savePendingExport } from "@/features/wifiTransfer/services/wifiExportStorage";
@@ -354,7 +356,12 @@ export function parseRouteSignboardField(val: any): any {
 
 export type RouteExportFormat = "v1" | "v2" | "pas";
 
-const PAS_ROUTE_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9_]{0,5}$/;
+const PAS_ROUTE_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9_]{0,7}$/;
+/** Longest upper / lower part of a split route number: one line each on the boards. */
+export const PAS_ROUTE_HALF_MAX = 6;
+const PAS_ROUTE_HALF_REGEX = new RegExp(`^[A-Za-z0-9_]{1,${PAS_ROUTE_HALF_MAX}}$`);
+const toPasRouteId = (value?: string | null) =>
+  (value || "").trim().replaceAll("/", "_").replaceAll(" ", "_");
 
 /**
  * Validates selected routes against PAS hardware package rules before calling /routes/export-pas.
@@ -370,14 +377,19 @@ export function validateRoutesForPasExport(routes: IRoute[]): string[] {
       continue;
     }
 
-    const rawNumber = r.is_split_route
-      ? `${r.route_number_1 || ""}_${r.route_number_2 || ""}`
-      : r.route_number || "";
-    const normalizedId = rawNumber.trim().replaceAll("/", "_").replaceAll(" ", "_");
+    const halves = r.is_split_route
+      ? [toPasRouteId(r.route_number_1), toPasRouteId(r.route_number_2)]
+      : null;
+    const rawNumber = halves ? halves.join("_") : r.route_number || "";
+    const normalizedId = halves ? rawNumber : toPasRouteId(rawNumber);
 
-    if (!PAS_ROUTE_ID_REGEX.test(normalizedId)) {
+    if (halves && (rawNumber.startsWith("_") || !halves.every((h) => PAS_ROUTE_HALF_REGEX.test(h)))) {
       errors.push(
-        `Route "${rawNumber || r.id}" -> "${normalizedId}" must be 1-6 alphanumeric/underscore characters for PAS.`
+        `Route "${rawNumber}": Route #1 and Route #2 must be 1-${PAS_ROUTE_HALF_MAX} alphanumeric/underscore characters each for PAS.`
+      );
+    } else if (!halves && !PAS_ROUTE_ID_REGEX.test(normalizedId)) {
+      errors.push(
+        `Route "${rawNumber || r.id}" -> "${normalizedId}" must be 1-8 alphanumeric/underscore characters for PAS.`
       );
     } else {
       const lower = normalizedId.toLowerCase();
@@ -411,21 +423,60 @@ export function validateRoutesForPasExport(routes: IRoute[]): string[] {
 export async function exportRoutes(
   routes: IRoute[],
   format: RouteExportFormat,
-  scope?: {
-    organizationId?: string;
-    depotId?: string;
-    fileNamePrefix?: string;
-    downloadToComputer?: boolean;
-    saveToIndexedDb?: boolean;
-    manualStop?: 0 | 1 | 2;
-    pasEnabled?: boolean;
-    announcementDistances?: PasAnnouncementDistancesConfig | null;
-  }
-): Promise<{ blob: Blob; filename: string; warningCount?: number }> {
+  scope?: ExportRoutesScope
+): Promise<ExportRoutesResult> {
   if (!routes.length) {
     throw new Error("No routes provided for export");
   }
+  if (format === "pas") {
+    const validationErrors = validateRoutesForPasExport(routes);
+    if (validationErrors.length > 0) {
+      throw new Error(`PAS export validation failed: ${validationErrors.join(" ")}`);
+    }
+  }
 
+  const currentDate = new Date().toISOString().split("T")[0];
+  const filename = `${scope?.fileNamePrefix || "routes"}_export_${format}_${currentDate}.zip`;
+
+  if (scope?.downloadToComputer !== true) {
+    return buildRouteExport(routes, format, filename, scope);
+  }
+
+  // The save window must open first: the browser allows it only right after the click.
+  const target = await pickZipSaveTarget(filename);
+  try {
+    const result = await buildRouteExport(routes, format, filename, scope);
+    await writeZipToDirectoryOrFallback(result.blob, filename, target);
+    return result;
+  } catch (error) {
+    await discardZipSaveTarget(target);
+    throw error;
+  }
+}
+
+interface ExportRoutesResult {
+  blob: Blob;
+  filename: string;
+  warningCount?: number;
+}
+
+interface ExportRoutesScope {
+  organizationId?: string;
+  depotId?: string;
+  fileNamePrefix?: string;
+  downloadToComputer?: boolean;
+  saveToIndexedDb?: boolean;
+  manualStop?: 0 | 1 | 2;
+  pasEnabled?: boolean;
+  announcementDistances?: PasAnnouncementDistancesConfig | null;
+}
+
+async function buildRouteExport(
+  routes: IRoute[],
+  format: RouteExportFormat,
+  filename: string,
+  scope?: ExportRoutesScope
+): Promise<ExportRoutesResult> {
   const shouldEnsurePasDistances = format !== "v1" && (format === "pas" || Boolean(scope?.pasEnabled));
   let fallbackPasDistances: PasAnnouncementDistancesConfig | null = null;
   if (shouldEnsurePasDistances) {
@@ -470,12 +521,9 @@ export async function exportRoutes(
     };
   });
 
-  const currentDate = new Date().toISOString().split("T")[0];
-  const filePrefix = scope?.fileNamePrefix || "routes";
   const apiBase = env.VITE_CONTROLLER_API_URL;
   const areaId = scope?.organizationId || routes[0]?.organization_id || "";
   const depotId = scope?.depotId || routes[0]?.depot_id || "";
-  const filename = `${filePrefix}_export_${format}_${currentDate}.zip`;
 
   let blob: Blob;
   let warningCount: number | undefined;
@@ -497,11 +545,6 @@ export async function exportRoutes(
       throw new Error(`V1 export failed: ${msg}`);
     }
   } else if (format === "pas") {
-    const validationErrors = validateRoutesForPasExport(routes);
-    if (validationErrors.length > 0) {
-      throw new Error(`PAS export validation failed: ${validationErrors.join(" ")}`);
-    }
-
     const params = new URLSearchParams();
     if (depotId) params.set("depotId", depotId);
     if (scope?.manualStop !== undefined) params.set("manualStop", String(scope.manualStop));
@@ -543,7 +586,7 @@ export async function exportRoutes(
     }
   }
 
-  // 1. Cache to IndexedDB for offline Wi-Fi transfer (replaces any previous pending package)
+  // Cache to IndexedDB for offline Wi-Fi transfer (replaces any previous pending package)
   if (scope?.saveToIndexedDb !== false) {
     try {
       await savePendingExport({
@@ -559,11 +602,6 @@ export async function exportRoutes(
     } catch (storageError) {
       console.warn("Could not cache export package in IndexedDB:", storageError);
     }
-  }
-
-  // 2. Direct computer download if explicitly requested
-  if (scope?.downloadToComputer === true) {
-    await writeZipToDirectoryOrFallback(blob, filename);
   }
 
   return { blob, filename, warningCount };

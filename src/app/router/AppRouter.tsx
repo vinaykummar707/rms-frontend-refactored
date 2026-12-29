@@ -22,6 +22,7 @@ import { RegionsPage } from "@/pages/regions/RegionsPage";
 import { DepotsPage } from "@/pages/depots/DepotsPage";
 import { BusRegistryPage } from "@/pages/buses/BusRegistryPage";
 import { BusLiveTelemetryPage } from "@/pages/buses/BusLiveTelemetryPage";
+import { WifiDevicePage } from "@/pages/wifiDevice/WifiDevicePage";
 import { RoutesPage } from "@/pages/routes/RoutesPage";
 import { RegularRoutesPage } from "@/pages/regularRoutes/RegularRoutesPage";
 import { RouteAssignmentsPage } from "@/pages/routeAssignments/RouteAssignmentsPage";
@@ -198,6 +199,22 @@ export function AppRouter() {
             >
               <MaintenanceGuard pageKey="buses">
                 <BusRegistryPage />
+              </MaintenanceGuard>
+            </RoleGuard>
+          }
+        />
+
+        {/* PAS Wi-Fi Device, Firmware & OTA Page */}
+        <Route
+          path="wifi-device"
+          element={
+            <RoleGuard
+              permission={getProtectedMeta("wifi-device")?.permission}
+              roles={getProtectedMeta("wifi-device")?.roles || []}
+              features={getProtectedMeta("wifi-device")?.features || []}
+            >
+              <MaintenanceGuard pageKey="wifi-device">
+                <WifiDevicePage />
               </MaintenanceGuard>
             </RoleGuard>
           }
@@ -417,6 +434,7 @@ export function AppRouter() {
             routeMeta.path !== "regions" &&
             routeMeta.path !== "depots" &&
             routeMeta.path !== "buses" &&
+            routeMeta.path !== "wifi-device" &&
             routeMeta.path !== "routes" &&
             routeMeta.path !== "regular-routes" &&
             routeMeta.path !== "route-assignments" &&

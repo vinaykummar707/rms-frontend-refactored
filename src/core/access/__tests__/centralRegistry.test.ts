@@ -603,4 +603,46 @@ describe("App Access Central Registry & Evaluator", () => {
       evaluatePermission(master, PERMISSIONS.ROUTE_ASSIGNMENTS_VIEW)
     ).toBe(true);
   });
+
+  it("gates Wi-Fi Device & OTA across roles and respects the wifi_ota_update feature flag", () => {
+    const master = makeUser("master", { organization: null, organization_id: null });
+    const depotAdmin = makeUser("depot_admin");
+    const regularUser = makeUser("user", {
+      customer_type: "regular",
+      organization: null,
+      organization_id: null,
+      PIS: true,
+      PAS: false,
+      ITMS: false,
+    });
+
+    expect(evaluatePermission(master, PERMISSIONS.WIFI_DEVICE_VIEW)).toBe(true);
+    expect(evaluatePermission(master, PERMISSIONS.WIFI_DEVICE_MANAGE)).toBe(true);
+    expect(evaluatePermission(depotAdmin, PERMISSIONS.WIFI_DEVICE_VIEW)).toBe(true);
+    expect(evaluatePermission(depotAdmin, PERMISSIONS.WIFI_DEVICE_MANAGE)).toBe(true);
+    expect(evaluatePermission(regularUser, PERMISSIONS.WIFI_DEVICE_VIEW)).toBe(true);
+    expect(evaluatePermission(regularUser, PERMISSIONS.WIFI_DEVICE_MANAGE)).toBe(true);
+
+    const disabledForOrgProfile: AccessProfile = {
+      user_record_id: depotAdmin.id,
+      role_id: depotAdmin.role_id,
+      role_name: "depot_admin",
+      customer_tier: "stu",
+      default_route: "/home/routes",
+      hierarchy_rank: 40,
+      permissions: {
+        "wifi_device.view": { enabled: true, scope: "depot" },
+        "wifi_device.manage": { enabled: true, scope: "depot" },
+      },
+      org_features: { PIS: true, wifi_ota_update: false },
+      effective_features: { PIS: true, wifi_ota_update: false },
+    };
+
+    expect(
+      evaluatePermission(depotAdmin, PERMISSIONS.WIFI_DEVICE_VIEW, disabledForOrgProfile)
+    ).toBe(false);
+    expect(
+      resolveFeatureEnabled(depotAdmin, FEATURES.WIFI_OTA_UPDATE, disabledForOrgProfile)
+    ).toBe(false);
+  });
 });

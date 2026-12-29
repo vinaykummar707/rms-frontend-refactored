@@ -8,6 +8,7 @@ export type MaintenancePageKey =
   | "regions"
   | "depots"
   | "buses"
+  | "wifi-device"
   | "routes"
   | "route-assignments"
   | "route-configuration"

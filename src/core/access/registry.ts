@@ -22,6 +22,8 @@ export const PERMISSIONS = {
   DEPOTS_MANAGE: "depots.manage",
   BUSES_VIEW: "buses.view",
   BUSES_MANAGE: "buses.manage",
+  WIFI_DEVICE_VIEW: "wifi_device.view",
+  WIFI_DEVICE_MANAGE: "wifi_device.manage",
   USERS_VIEW: "users.view",
   USERS_MANAGE: "users.manage",
   STOPS_VIEW: "stops.view",
@@ -66,6 +68,7 @@ export const FEATURES = {
   ITMS_LIVE_TELEMETRY: "itms_live_telemetry",
   DASHBOARD: "dashboard",
   ROUTE_ASSIGNMENTS: "route_assignments",
+  WIFI_OTA_UPDATE: "wifi_ota_update",
 } as const satisfies Record<string, FeatureKey>;
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
@@ -196,6 +199,14 @@ export const FEATURE_CATALOG: Record<FeatureKey, FeatureDefinition> = {
     defaultForOrg: true,
     defaultForRegular: true,
     description: "Assign multiple routes to multiple buses for streamlined fleet export and bus-targeted Wi-Fi transfer",
+  },
+  wifi_ota_update: {
+    key: "wifi_ota_update",
+    label: "Wi-Fi OTA & Device Management",
+    parentModule: null,
+    defaultForOrg: true,
+    defaultForRegular: true,
+    description: "PAS STM32 firmware flashing, ESP Wi-Fi OTA updates, bootloader tools, SD route inspection, and AP settings",
   },
 };
 
@@ -343,6 +354,38 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDefinition> = {
     moduleMatchMode: "any",
     requiredFeatures: [],
     description: "Create, edit, and delete buses and attached camera IP configurations under a depot",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+      region_admin: "region",
+      depot_admin: "depot",
+      user: "own",
+    },
+  },
+  "wifi_device.view": {
+    key: "wifi_device.view",
+    category: "bus",
+    label: "View Wi-Fi Device & OTA",
+    requiredModules: ["PIS", "PAS"],
+    moduleMatchMode: "any",
+    requiredFeatures: ["wifi_ota_update"],
+    description: "Inspect PAS Wi-Fi device status, staged firmware images, AP settings, and SD routes",
+    defaultRoles: {
+      master: "global",
+      organization_admin: "org",
+      region_admin: "region",
+      depot_admin: "depot",
+      user: "own",
+    },
+  },
+  "wifi_device.manage": {
+    key: "wifi_device.manage",
+    category: "bus",
+    label: "Manage Wi-Fi OTA & AP Settings",
+    requiredModules: ["PIS", "PAS"],
+    moduleMatchMode: "any",
+    requiredFeatures: ["wifi_ota_update"],
+    description: "Flash STM32 PAS firmware, run ESP OTA updates, probe/reset bootloader, and edit Wi-Fi AP settings",
     defaultRoles: {
       master: "global",
       organization_admin: "org",
@@ -806,6 +849,16 @@ export const APP_NAVIGATION_REGISTRY: NavRegistryItem[] = [
     permission: PERMISSIONS.BUSES_VIEW,
     showInSidebar: true,
     description: "Depot-scoped bus fleet registry with Wi-Fi and camera IP addresses",
+  },
+  {
+    id: "wifi-device",
+    group: "fleet",
+    title: "Wi-Fi Device & OTA",
+    path: "wifi-device",
+    fullPath: ROUTES.WIFI_DEVICE,
+    permission: PERMISSIONS.WIFI_DEVICE_VIEW,
+    showInSidebar: true,
+    description: "STM32 PAS firmware flashing, ESP Wi-Fi OTA updates, SD route inspection, and AP settings",
   },
   {
     id: "organizations",

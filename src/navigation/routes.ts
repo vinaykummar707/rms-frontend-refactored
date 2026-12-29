@@ -14,6 +14,7 @@ export const ROUTES = {
   BUSES: "/home/buses",
   BUS_TELEMETRY: "/home/buses/telemetry",
   BUS_TELEMETRY_DETAIL: "/home/buses/:busId/telemetry",
+  WIFI_DEVICE: "/home/wifi-device",
   USERS: "/home/users",
   ROLES: "/home/roles",
   FONTS: "/home/fonts",

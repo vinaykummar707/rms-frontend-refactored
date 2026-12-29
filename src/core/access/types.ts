@@ -25,7 +25,8 @@ export type FeatureKey =
   | "pas_announcement_distances"
   | "itms_live_telemetry"
   | "dashboard"
-  | "route_assignments";
+  | "route_assignments"
+  | "wifi_ota_update";
 
 export type AccessScope = "global" | "org" | "region" | "depot" | "own" | "none";
 
@@ -44,6 +45,8 @@ export type PermissionKey =
   | "depots.manage"
   | "buses.view"
   | "buses.manage"
+  | "wifi_device.view"
+  | "wifi_device.manage"
   | "users.view"
   | "users.manage"
   | "stops.view"

@@ -10,33 +10,32 @@ export interface IPendingSignboardZip {
   depotId?: string;
 }
 
+export interface IStmImageSummary {
+  valid: boolean;
+  name: string;
+  size: number;
+  crc32: string;
+  sp?: string;
+  reset?: string;
+  capacity?: number;
+}
+
 /**
- * Hardware status reported by the ESP8266 microcontroller via GET /api/status.
- * Example response:
- * {
- *   "device_id": "BUS_001",
- *   "esp_firmware": "0.4.1",
- *   "wifi_status": "online",
- *   "wifi_ip": "192.168.4.1",
- *   "storage_status": "ready",
- *   "storage_type": "LittleFS",
- *   "upload_format": "multipart/form-data",
- *   "total_bytes": 1024000,
- *   "used_bytes": 57344,
- *   "free_bytes": 966656,
- *   "max_zip_upload_bytes": 524288,
- *   "upload_in_progress": false,
- *   "last_upload_status": "NOT_YET_TESTED",
- *   "last_saved_file": "",
- *   "stm32_status": "not_connected_in_this_version"
- * }
+ * Hardware status reported by the ESP-12F microcontroller via GET /api/status (v3.11)
+ * or fallback GET /api/ping.
  */
 export interface IMicrocontrollerStatus {
   device_id: string;
   esp_firmware?: string;
+  esp_build_date?: string;
+  stm32_firmware?: string;
   firmware?: string;
   frimware?: string; // backwards compatibility with legacy spelling
+  uart?: string;
+  link_note?: string;
   wifi_status: string;
+  wifi_ssid?: string;
+  wifi_clients?: number;
   wifi_ip?: string;
   storage_status?: string;
   storage_type?: string;
@@ -44,11 +43,20 @@ export interface IMicrocontrollerStatus {
   total_bytes?: number;
   used_bytes?: number;
   free_bytes?: number;
+  max_chunk_bytes?: number;
   max_zip_upload_bytes?: number;
   upload_in_progress?: boolean;
   last_upload_status?: string;
   last_saved_file?: string;
   stm32_status: string;
+  stm32_flash?: string;
+  stm32_flash_percent?: number;
+  stm32_image?: IStmImageSummary;
+  free_heap?: number;
+  logged_in?: boolean;
+  pas_journey?: boolean;
+  wifi_default?: boolean;
+  login_required?: boolean;
   transfer_status?: string;
   [key: string]: unknown;
 }
@@ -62,7 +70,28 @@ export interface IHardwareUploadResponse {
 }
 
 // ============================================================================
-// Navitronix PIS - Route File Transfer API Specification v1.0
+// Hardware Auth & Route Listing (ESP Firmware v3.11)
+// ============================================================================
+
+export interface IHardwareLoginResponse {
+  success: boolean;
+  token?: string;
+  checked_by?: "PAS" | "saved PIN" | "factory PIN" | string;
+  error?: string;
+  message?: string;
+  detail?: number;
+}
+
+export interface IHardwareRoutesResponse {
+  success: boolean;
+  routes: string[];
+  total: number;
+  error?: string;
+  message?: string;
+}
+
+// ============================================================================
+// Navitronix PAS - Route File Transfer API (v3.11 Stream + Chunked Fallback)
 // ============================================================================
 
 export interface ITransferStartRequest {
@@ -84,6 +113,7 @@ export interface IFileStartRequest {
   size_bytes: number;
   file_index: number;
   total_files: number;
+  overwrite?: boolean;
 }
 
 export interface IFileStartResponse {
@@ -100,6 +130,7 @@ export interface IFileChunkResponse {
   bytes_received: number;
   file_bytes_written: number;
   status: "CHUNK_SAVED" | string;
+  link_baud?: number;
   error?: string;
   message?: string;
 }
@@ -119,10 +150,36 @@ export interface IFileEndResponse {
   message?: string;
 }
 
+export interface IStreamBatchFailure {
+  i: number;
+  e: string;
+}
+
+export interface ITransferStreamResponse {
+  success: boolean;
+  processed: number;
+  saved: number;
+  failed: IStreamBatchFailure[];
+  resends?: number;
+  ms?: number;
+  link_baud?: number;
+  t_recv?: number;
+  t_open?: number;
+  t_data?: number;
+  t_close?: number;
+  t_sd?: number;
+  stalls?: number;
+  heap?: number;
+  error?: string;
+  message?: string;
+  retryable?: boolean;
+  detail?: number;
+}
+
 export interface ITransferStatusResponse {
   success: boolean;
   transfer_id: string;
-  status: "STARTED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "ERROR" | string;
+  status: "IDLE" | "STARTED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "ERROR" | string;
   total_files: number;
   files_started: number;
   files_saved: number;
@@ -147,6 +204,8 @@ export interface ITransferCompleteResponse {
   files_saved?: number;
   files_failed?: number;
   folders_created?: number;
+  total_bytes?: number;
+  elapsed_ms?: number;
   error?: string;
   message?: string;
 }
@@ -158,6 +217,7 @@ export interface ITransferCancelRequest {
 export interface ITransferCancelResponse {
   success: boolean;
   message?: string;
+  partial_deleted?: boolean;
   error?: string;
 }
 
@@ -172,11 +232,21 @@ export interface ITransferErrorResponse {
     | "chunk_offset_mismatch"
     | "sd_not_mounted"
     | "sd_write_failed"
+    | "sd_full"
     | "stm32_timeout"
+    | "stm32_flashing"
     | "transfer_incomplete"
+    | "file_exists"
+    | "no_transfer"
+    | "crc_mismatch"
+    | "login_required"
+    | "wrong_pin"
+    | "login_locked"
+    | "journey_running"
     | string;
   message: string;
   retryable?: boolean;
+  detail?: number;
 }
 
 export type FileTransferState = "pending" | "transferring" | "saved" | "failed";
@@ -185,6 +255,7 @@ export interface ITransferFileItem {
   id: string;
   path: string;
   sizeBytes: number;
+  crc32?: number;
   chunksTotal: number;
   chunksSent: number;
   bytesLoaded?: number;
@@ -202,6 +273,8 @@ export interface ITransferSummary {
   totalBytes: number;
   bytesTransferred: number;
   durationMs: number;
+  linkBaud?: number;
+  resends?: number;
   failedFiles: Array<{ path: string; error: string }>;
 }
 
@@ -217,4 +290,96 @@ export interface ITransferProgress {
   overallBytesTotal: number;
   percentage: number;
   statusMessage: string;
+  linkBaud?: number;
+}
+
+// ============================================================================
+// STM32 Firmware Flashing, ESP OTA & Wi-Fi Settings
+// ============================================================================
+
+export type StmFlashState = "IDLE" | "FLASHING" | "DONE" | "FAILED" | string;
+export type StmFlashPhase =
+  | "queued"
+  | "countdown"
+  | "bootloader"
+  | "erase"
+  | "write"
+  | "verify"
+  | "start"
+  | "done"
+  | string;
+
+export interface IStmFlashStartResponse {
+  success: boolean;
+  status?: string;
+  size?: number;
+  error?: string;
+  message?: string;
+}
+
+export interface IStmFlashStatusResponse {
+  success: boolean;
+  state: StmFlashState;
+  phase: StmFlashPhase;
+  percent: number;
+  done: number;
+  total: number;
+  elapsed_ms: number;
+  pid: string;
+  bootloader: string;
+  addr: string;
+  size: number;
+  crc32: string;
+  baud: number;
+  verify: boolean;
+  sectors_erased: number;
+  blocks_written: number;
+  blocks_skipped: number;
+  retries: number;
+  app_answered: boolean;
+  app_firmware: string;
+  message: string;
+}
+
+export interface IStmProbeResponse {
+  success: boolean;
+  status: "APP" | "BOOTLOADER" | string;
+  pid: string;
+  chip: string;
+  bootloader: string;
+  commands: string;
+  read_protected: boolean;
+  sp: string;
+  reset: string;
+  sync_tries: number;
+  error?: string;
+  message?: string;
+}
+
+export interface IStmRunResponse {
+  success: boolean;
+  status: string;
+  message: string;
+}
+
+export interface IWifiSettingsResponse {
+  success: boolean;
+  ssid: string;
+  password: string;
+  default: boolean;
+  default_ssid: string;
+  clients: number;
+  last_restart: string;
+}
+
+export interface IWifiSaveRequest {
+  ssid?: string;
+  password?: string;
+}
+
+export interface IGenericEspResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+  detail?: number;
 }

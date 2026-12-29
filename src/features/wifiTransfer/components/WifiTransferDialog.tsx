@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,12 +21,12 @@ import {
   Download,
   Trash2,
   RefreshCw,
-  Cpu,
   FileCode,
   FileText,
   FileArchive,
   Clock,
   FileUp,
+  FolderUp,
   X,
   Check,
 } from "lucide-react";
@@ -34,30 +34,33 @@ import { saveAs } from "file-saver";
 import { cn } from "cn";
 import { useWifiTransferStore } from "../stores/useWifiTransferStore";
 import type { ITransferFileItem } from "../types/wifiTransfer";
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
-}
+import {
+  extractRouteIdFromPath,
+  findConflictingRouteIds,
+} from "../services/wifiTransferService";
+import {
+  HardwareConnectionSection,
+  formatHardwareBytes,
+} from "./HardwareConnectionSection";
 
 export const WifiTransferDialog: React.FC = () => {
   const {
     isDialogOpen,
     closeDialog,
     pendingPackage,
-    hardwareIp,
-    setHardwareIp,
+    customSourceName,
+    strippedPackagePrefix,
+    authRequired,
     hardwareStatus,
-    isCheckingStatus,
-    statusError,
-    checkStatus,
+    routesOnDevice,
+    skippedRoutes,
+    toggleSkipRoute,
     extractedFiles,
     extractedFolders,
     isExtracting,
     extractionError,
     setCustomZipFile,
+    setCustomFolderFiles,
     isUploading,
     retryingFilePath,
     uploadProgress,
@@ -67,6 +70,7 @@ export const WifiTransferDialog: React.FC = () => {
     uploadError,
     transferProgress,
     transferSummary,
+    transferLogs,
     startUpload,
     retrySingleFile,
     retryFailedFiles,
@@ -75,29 +79,9 @@ export const WifiTransferDialog: React.FC = () => {
     resetUploadState,
   } = useWifiTransferStore();
 
-  const [inputIp, setInputIp] = useState<string>(hardwareIp);
-  const [prevHardwareIp, setPrevHardwareIp] = useState<string>(hardwareIp);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync inputIp when hardwareIp changes from store
-  if (hardwareIp !== prevHardwareIp) {
-    setPrevHardwareIp(hardwareIp);
-    setInputIp(hardwareIp);
-  }
-
-  const handleIpChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputIp(e.target.value);
-  };
-
-  const handleIpBlur = () => {
-    setHardwareIp(inputIp);
-  };
-
-  const handlePing = () => {
-    setHardwareIp(inputIp);
-    checkStatus();
-  };
+  const folderInputRef = useRef<HTMLInputElement>(null);
 
   const handleDownloadBackup = () => {
     if (pendingPackage) {
@@ -109,6 +93,14 @@ export const WifiTransferDialog: React.FC = () => {
     const file = e.target.files?.[0];
     if (file) {
       await setCustomZipFile(file);
+      e.target.value = "";
+    }
+  };
+
+  const handleFolderSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      await setCustomFolderFiles(files);
       e.target.value = "";
     }
   };
@@ -127,18 +119,33 @@ export const WifiTransferDialog: React.FC = () => {
     closeDialog();
   };
 
-  // Status counts for filter chips
+  const conflictingRoutes = useMemo(
+    () => findConflictingRouteIds(extractedFiles, routesOnDevice),
+    [extractedFiles, routesOnDevice]
+  );
+
+  const skipSet = useMemo(
+    () => new Set(skippedRoutes.map((r) => r.toLowerCase())),
+    [skippedRoutes]
+  );
+
+  const activeFiles = useMemo(() => {
+    if (skipSet.size === 0) return extractedFiles;
+    return extractedFiles.filter(
+      (f) => !skipSet.has(extractRouteIdFromPath(f.path).toLowerCase())
+    );
+  }, [extractedFiles, skipSet]);
+
   const counts = useMemo(() => {
     return {
-      all: extractedFiles.length,
-      pending: extractedFiles.filter((f) => f.status === "pending").length,
-      transferring: extractedFiles.filter((f) => f.status === "transferring").length,
-      saved: extractedFiles.filter((f) => f.status === "saved").length,
-      failed: extractedFiles.filter((f) => f.status === "failed").length,
+      all: activeFiles.length,
+      pending: activeFiles.filter((f) => f.status === "pending").length,
+      transferring: activeFiles.filter((f) => f.status === "transferring").length,
+      saved: activeFiles.filter((f) => f.status === "saved").length,
+      failed: activeFiles.filter((f) => f.status === "failed").length,
     };
-  }, [extractedFiles]);
+  }, [activeFiles]);
 
-  // Failed files list (plus any file currently retrying so its progress stays visible until saved)
   const failedFiles = useMemo(() => {
     return extractedFiles.filter(
       (f) => f.status === "failed" || f.path === retryingFilePath
@@ -151,11 +158,49 @@ export const WifiTransferDialog: React.FC = () => {
     return failedFiles.filter((f) => f.path.toLowerCase().includes(q));
   }, [failedFiles, searchQuery]);
 
-  const totalExtractedBytes = useMemo(() => {
-    return extractedFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
-  }, [extractedFiles]);
+  const totalExtractedBytes = useMemo(
+    () => activeFiles.reduce((sum, f) => sum + f.sizeBytes, 0),
+    [activeFiles]
+  );
+
+  const topDestinations = useMemo(() => {
+    const tops = new Set<string>();
+    for (const f of activeFiles) {
+      tops.add(f.path.includes("/") ? `${f.path.split("/")[0]}/` : f.path);
+    }
+    return Array.from(tops);
+  }, [activeFiles]);
 
   const hasFilesOrPackage = Boolean(pendingPackage || extractedFiles.length > 0);
+  const sourceLabel = pendingPackage?.filename || customSourceName || "";
+
+  // Hardware readiness blockers
+  const readinessBlockReason = useMemo(() => {
+    if (authRequired) {
+      return "Enter the PAS admin PIN above to unlock the device before transferring.";
+    }
+    if (!hardwareStatus) return null;
+    if (hardwareStatus.storage_status === "not_mounted") {
+      return "STM32 SD card is not mounted. Insert an SD card into the PAS before uploading.";
+    }
+    if (
+      hardwareStatus.stm32_status === "flashing" ||
+      hardwareStatus.stm32_status === "bootloader"
+    ) {
+      return `STM32 is currently in ${hardwareStatus.stm32_status} mode and cannot receive route files.`;
+    }
+    if (hardwareStatus.stm32_status === "not_connected" || hardwareStatus.stm32_status === "offline") {
+      return "STM32 is not answering over UART. Check the PAS connection.";
+    }
+    if (
+      typeof hardwareStatus.free_bytes === "number" &&
+      totalExtractedBytes > 0 &&
+      hardwareStatus.free_bytes < totalExtractedBytes
+    ) {
+      return `Insufficient SD card space (${formatHardwareBytes(hardwareStatus.free_bytes)} free, ${formatHardwareBytes(totalExtractedBytes)} needed).`;
+    }
+    return null;
+  }, [authRequired, hardwareStatus, totalExtractedBytes]);
 
   return (
     <Dialog
@@ -177,6 +222,15 @@ export const WifiTransferDialog: React.FC = () => {
           className="hidden"
           onChange={handleFileSelect}
         />
+        <input
+          type="file"
+          ref={folderInputRef}
+          // @ts-expect-error webkitdirectory is a non-standard attribute supported by Chromium/WebKit
+          webkitdirectory=""
+          multiple
+          className="hidden"
+          onChange={handleFolderSelect}
+        />
 
         {/* Dialog Header */}
         <DialogHeader className="border-b border-border pb-3">
@@ -185,114 +239,54 @@ export const WifiTransferDialog: React.FC = () => {
               <Wifi className="size-5" />
             </div>
             <div>
-              <DialogTitle>Wi-Fi Transfer</DialogTitle>
+              <DialogTitle>Wi-Fi Route Transfer</DialogTitle>
             </div>
           </div>
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Section 1: Microcontroller Hardware Connection */}
-          <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Cpu className="size-4 text-brand-text" />
-                <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Bus Wi-Fi Hotspot Address
+          {/* Section 1: Microcontroller Connection & Auth */}
+          <HardwareConnectionSection disabled={isUploading} />
+
+          {/* Readiness Warning */}
+          {readinessBlockReason && !authRequired && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Hardware Not Ready</AlertTitle>
+              <AlertDescription>{readinessBlockReason}</AlertDescription>
+            </Alert>
+          )}
+
+          {/* Overwrite Check for Existing Routes on PAS SD Card */}
+          {conflictingRoutes.length > 0 && !isUploading && !uploadSuccess && (
+            <div className="space-y-2 rounded-xl border border-warning/40 bg-warning/5 p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">
+                  Existing routes detected on PAS SD card ({conflictingRoutes.length})
+                </span>
+                <span className="text-muted-foreground">
+                  Checked routes will be overwritten
                 </span>
               </div>
-              {hardwareStatus ? (
-                <Badge variant="success" className="gap-1.5">
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-current" />
-                  </span>
-                  Online ({hardwareStatus.device_id})
-                </Badge>
-              ) : (
-                <Badge variant="warning">Offline</Badge>
-              )}
-            </div>
-
-            {/* IP Input & Ping */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1">
-                <Input
-                  value={inputIp}
-                  onChange={handleIpChange}
-                  onBlur={handleIpBlur}
-                  placeholder="192.168.4.1"
-                  className="font-mono"
-                  disabled={isUploading}
-                  aria-label="Bus Wi-Fi Hotspot IP Address"
-                />
+              <div className="flex flex-wrap gap-2">
+                {conflictingRoutes.map((routeId) => {
+                  const willOverwrite = !skipSet.has(routeId.toLowerCase());
+                  return (
+                    <label
+                      key={routeId}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 font-mono"
+                    >
+                      <Checkbox
+                        checked={willOverwrite}
+                        onCheckedChange={() => toggleSkipRoute(routeId)}
+                      />
+                      <span>{routeId}</span>
+                    </label>
+                  );
+                })}
               </div>
-              <Button
-                type="button"
-                variant="neutral"
-                size="sm"
-                onClick={handlePing}
-                disabled={isCheckingStatus || isUploading}
-                className="shrink-0"
-              >
-                <RefreshCw
-                  data-icon="inline-start"
-                  className={cn(isCheckingStatus && "animate-spin")}
-                />
-                Connect
-              </Button>
             </div>
-
-            {/* Hardware Status Details Grid */}
-            {hardwareStatus && (
-              <div className="grid grid-cols-2 gap-2 pt-0.5 text-xs sm:grid-cols-4">
-                <div className="rounded-md border border-border/60 bg-muted/40 p-2">
-                  <span className="block text-xs text-muted-foreground">Device ID</span>
-                  <span className="block truncate font-semibold text-foreground">
-                    {hardwareStatus.device_id}
-                  </span>
-                </div>
-                <div className="rounded-md border border-border/60 bg-muted/40 p-2">
-                  <span className="block text-xs text-muted-foreground">ESP Firmware</span>
-                  <span className="block font-mono font-semibold text-foreground">
-                    v{hardwareStatus.esp_firmware}
-                  </span>
-                </div>
-                <div className="rounded-md border border-border/60 bg-muted/40 p-2">
-                  <span className="block text-xs text-muted-foreground">STM32 Driver</span>
-                  <span
-                    className={cn(
-                      "block font-semibold capitalize",
-                      hardwareStatus.stm32_status === "ready" ||
-                        hardwareStatus.stm32_status === "connected"
-                        ? "text-success"
-                        : "text-warning"
-                    )}
-                  >
-                    {hardwareStatus.stm32_status}
-                  </span>
-                </div>
-                <div className="rounded-md border border-border/60 bg-muted/40 p-2">
-                  <span className="block text-xs text-muted-foreground">Storage Free</span>
-                  <span className="block truncate font-semibold tabular-nums text-foreground">
-                    {hardwareStatus.free_bytes !== undefined
-                      ? formatBytes(hardwareStatus.free_bytes)
-                      : "Ready"}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Status Error Notice */}
-            {statusError && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>Device unreachable ({statusError})</AlertTitle>
-                <AlertDescription>
-                  Connect your PC/device to the Device's Wi-Fi hotspot in network settings, then test connection.
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
+          )}
 
           {/* Section 2: Overall Transfer Progress */}
           {(isUploading || uploadSuccess || uploadError || extractedFiles.length > 0) && (
@@ -303,7 +297,7 @@ export const WifiTransferDialog: React.FC = () => {
                   ? "border-success/30 bg-success/5"
                   : isUploading
                     ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-                    : uploadError && counts.failed > 0
+                    : uploadError || counts.failed > 0
                       ? "border-destructive/30 bg-destructive/5"
                       : "border-border bg-card"
               )}
@@ -323,13 +317,13 @@ export const WifiTransferDialog: React.FC = () => {
                   <span className="text-xs font-semibold tracking-wider text-foreground uppercase">
                     Overall Transfer Progress
                   </span>
-                  {pendingPackage?.filename && (
+                  {sourceLabel && (
                     <Badge
                       variant="outline"
                       className="hidden max-w-[240px] truncate font-mono sm:inline-flex"
-                      title={pendingPackage.filename}
+                      title={sourceLabel}
                     >
-                      {pendingPackage.filename}
+                      {sourceLabel}
                     </Badge>
                   )}
                 </div>
@@ -355,6 +349,27 @@ export const WifiTransferDialog: React.FC = () => {
 
               <Progress value={uploadProgress} className="h-2" />
 
+              {strippedPackagePrefix && (
+                <p className="text-xs text-muted-foreground">
+                  Package folder <code className="font-mono">{strippedPackagePrefix}/</code>{" "}
+                  unwrapped to SD root.
+                </p>
+              )}
+
+              {topDestinations.length > 0 && !isUploading && !uploadSuccess && (
+                <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  <span>SD targets:</span>
+                  {topDestinations.slice(0, 12).map((t) => (
+                    <Badge key={t} variant="secondary" className="font-mono text-[11px]">
+                      {t}
+                    </Badge>
+                  ))}
+                  {topDestinations.length > 12 && (
+                    <span>+{topDestinations.length - 12} more</span>
+                  )}
+                </div>
+              )}
+
               {/* Progress Summary Metrics */}
               <div className="grid grid-cols-2 gap-2 pt-0.5 text-xs sm:grid-cols-4">
                 <div className="rounded-lg border border-border/60 bg-card/80 p-2">
@@ -377,8 +392,8 @@ export const WifiTransferDialog: React.FC = () => {
                 <div className="rounded-lg border border-border/60 bg-card/80 p-2">
                   <span className="block text-xs text-muted-foreground">Bytes Streamed</span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
-                    {formatBytes(uploadBytesLoaded)} /{" "}
-                    {formatBytes(uploadBytesTotal || totalExtractedBytes)}
+                    {formatHardwareBytes(uploadBytesLoaded)} /{" "}
+                    {formatHardwareBytes(uploadBytesTotal || totalExtractedBytes)}
                   </span>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-card/80 p-2">
@@ -396,8 +411,10 @@ export const WifiTransferDialog: React.FC = () => {
                     {transferProgress.statusMessage}
                   </span>
                   <span className="shrink-0 font-mono tabular-nums">
-                    Chunk {transferProgress.currentChunkIndex}/
-                    {transferProgress.currentTotalChunks}
+                    Batch #{transferProgress.currentChunkIndex || 1}
+                    {transferProgress.linkBaud
+                      ? ` · ${transferProgress.linkBaud} baud`
+                      : ""}
                   </span>
                 </div>
               )}
@@ -410,6 +427,11 @@ export const WifiTransferDialog: React.FC = () => {
                     <span className="tabular-nums">
                       {(transferSummary.durationMs / 1000).toFixed(1)}s
                     </span>
+                    {transferSummary.linkBaud ? (
+                      <span className="font-mono text-muted-foreground">
+                        ({transferSummary.linkBaud} baud)
+                      </span>
+                    ) : null}
                   </span>
                   <span className="font-mono text-muted-foreground">
                     ID: {transferSummary.transferId}
@@ -417,7 +439,7 @@ export const WifiTransferDialog: React.FC = () => {
                 </div>
               )}
 
-              {uploadError && !isUploading && counts.failed === 0 && (
+              {uploadError && !isUploading && (
                 <div className="flex items-center gap-1.5 border-t border-destructive/20 pt-2 text-xs text-destructive">
                   <AlertCircle className="size-3.5 shrink-0" />
                   <span>{uploadError}</span>
@@ -441,19 +463,33 @@ export const WifiTransferDialog: React.FC = () => {
                 Choose ZIP
               </Button>
 
+              <Button
+                type="button"
+                variant="neutral"
+                size="sm"
+                onClick={() => folderInputRef.current?.click()}
+                disabled={isUploading}
+                title="Select a route or package folder directly"
+              >
+                <FolderUp data-icon="inline-start" />
+                Choose Folder
+              </Button>
+
               {hasFilesOrPackage && (
                 <>
-                  <Button
-                    type="button"
-                    variant="neutral"
-                    size="sm"
-                    onClick={handleDownloadBackup}
-                    disabled={isUploading}
-                    title="Save a backup copy to your computer"
-                  >
-                    <Download data-icon="inline-start" />
-                    Download ZIP
-                  </Button>
+                  {pendingPackage && (
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      size="sm"
+                      onClick={handleDownloadBackup}
+                      disabled={isUploading}
+                      title="Save a backup copy to your computer"
+                    >
+                      <Download data-icon="inline-start" />
+                      Download ZIP
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="destructive"
@@ -463,7 +499,7 @@ export const WifiTransferDialog: React.FC = () => {
                     title="Clear this package from offline storage"
                   >
                     <Trash2 data-icon="inline-start" />
-                    Discard ZIP
+                    Discard
                   </Button>
                 </>
               )}
@@ -476,7 +512,7 @@ export const WifiTransferDialog: React.FC = () => {
                   variant="neutral"
                   size="sm"
                   onClick={() => retryFailedFiles()}
-                  disabled={Boolean(retryingFilePath)}
+                  disabled={Boolean(retryingFilePath) || Boolean(readinessBlockReason)}
                   className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   <RefreshCw data-icon="inline-start" />
@@ -489,7 +525,13 @@ export const WifiTransferDialog: React.FC = () => {
                   type="button"
                   size="sm"
                   onClick={handleStartUpload}
-                  disabled={!hasFilesOrPackage || isUploading || isExtracting}
+                  disabled={
+                    !hasFilesOrPackage ||
+                    isUploading ||
+                    isExtracting ||
+                    activeFiles.length === 0 ||
+                    Boolean(readinessBlockReason)
+                  }
                 >
                   <UploadCloud data-icon="inline-start" />
                   <span className="tabular-nums">
@@ -511,14 +553,14 @@ export const WifiTransferDialog: React.FC = () => {
           {isExtracting && (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-6 text-xs text-muted-foreground">
               <Spinner className="text-brand-text" />
-              <span>Extracting ZIP archive in browser and preparing chunk streams...</span>
+              <span>Preparing route files and computing CRC-32 checksums...</span>
             </div>
           )}
 
           {!isExtracting && extractionError && (
             <Alert variant="destructive">
               <AlertCircle />
-              <AlertTitle>Extraction Failed</AlertTitle>
+              <AlertTitle>Package Preparation Failed</AlertTitle>
               <AlertDescription>{extractionError}</AlertDescription>
             </Alert>
           )}
@@ -528,17 +570,28 @@ export const WifiTransferDialog: React.FC = () => {
             <EmptyState
               icon={<FileArchive className="size-5 text-muted-foreground" />}
               title="No Route Package Queued"
-              description="Export routes from the Routes page or choose an exported ZIP archive from your computer to stream to the Device."
+              description="Export routes from the Routes page or choose an exported ZIP archive or folder from your computer to stream to the Device."
               action={
-                <Button
-                  type="button"
-                  variant="neutral"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <FileUp data-icon="inline-start" />
-                  Select Route ZIP Archive
-                </Button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <FileUp data-icon="inline-start" />
+                    Select Route ZIP
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="sm"
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    <FolderUp data-icon="inline-start" />
+                    Select Folder
+                  </Button>
+                </div>
               }
             />
           ) : (
@@ -584,6 +637,30 @@ export const WifiTransferDialog: React.FC = () => {
               </div>
             )
           )}
+
+          {/* Detailed Transfer Log */}
+          {transferLogs.length > 0 && (
+            <details className="rounded-xl border border-border bg-card p-3">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                Detailed Transfer Log ({transferLogs.length} entries)
+              </summary>
+              <div className="mt-2 max-h-56 overflow-y-auto rounded-lg bg-zinc-950 p-2.5 font-mono text-[11px] leading-relaxed text-zinc-200">
+                {transferLogs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className={cn(
+                      entry.level === "ok" && "text-emerald-400",
+                      entry.level === "warn" && "text-amber-300",
+                      entry.level === "bad" && "text-rose-400"
+                    )}
+                  >
+                    <span className="text-zinc-500">[{entry.time}] </span>
+                    {entry.text}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -613,7 +690,7 @@ const FileCard: React.FC<FileCardProps> = ({
     if (file.status === "saved") return 100;
     if (file.status === "pending") return 0;
     if (file.sizeBytes <= 0) return 0;
-    const loaded = file.bytesLoaded ?? file.chunksSent * 512;
+    const loaded = file.bytesLoaded ?? file.chunksSent * 4096;
     return Math.min(100, Math.round((loaded * 100) / file.sizeBytes));
   }, [file]);
 
@@ -657,7 +734,7 @@ const FileCard: React.FC<FileCardProps> = ({
               /{file.path}
             </span>
             <span className="shrink-0 font-sans text-xs tabular-nums text-muted-foreground">
-              ({formatBytes(file.sizeBytes)})
+              ({formatHardwareBytes(file.sizeBytes)})
             </span>
           </div>
         </div>
@@ -731,14 +808,13 @@ const FileCard: React.FC<FileCardProps> = ({
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="font-mono tabular-nums">
           {file.status === "saved" ? (
-            <span>All {file.chunksTotal} chunk(s) confirmed written</span>
+            <span>Verified &amp; saved on STM32 SD card</span>
           ) : file.status === "transferring" ? (
             <span>
-              Chunk {file.chunksSent} of {file.chunksTotal} (
-              {formatBytes(file.bytesLoaded || 0)} / {formatBytes(file.sizeBytes)})
+              {formatHardwareBytes(file.bytesLoaded || 0)} / {formatHardwareBytes(file.sizeBytes)}
             </span>
           ) : (
-            <span>Expected chunks: {file.chunksTotal} (512 B)</span>
+            <span>Size: {formatHardwareBytes(file.sizeBytes)}</span>
           )}
         </span>
 
@@ -751,7 +827,7 @@ const FileCard: React.FC<FileCardProps> = ({
             <CheckCircle2 className="size-3.5" /> Confirmed on STM32 FatFs SD card
           </span>
         ) : file.status === "transferring" ? (
-          <span className="text-brand-text italic">Streaming chunk to STM32 UART...</span>
+          <span className="text-brand-text italic">Streaming to STM32 UART...</span>
         ) : (
           <span>Waiting in queue...</span>
         )}

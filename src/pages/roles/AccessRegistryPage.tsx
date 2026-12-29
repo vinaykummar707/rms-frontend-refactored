@@ -121,9 +121,9 @@ const FEATURE_CATEGORIES: Array<{
   },
   {
     id: "system-tools",
-    title: "System & Display Configuration",
-    description: "Specialized hardware display, font configuration, and bulk import tools.",
-    keys: ["font_configuration", "excel_import"],
+    title: "System, OTA & Display Configuration",
+    description: "Specialized hardware OTA updates, display font configuration, and bulk import tools.",
+    keys: ["wifi_ota_update", "font_configuration", "excel_import"],
     icon: Type,
   },
 ];
@@ -500,6 +500,7 @@ export function AccessRegistryPage() {
       map.set("itms_live_telemetry", Boolean(activeOrg.ITMS));
       map.set("dashboard", true);
       map.set("route_assignments", true);
+      map.set("wifi_ota_update", true);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }
@@ -524,6 +525,7 @@ export function AccessRegistryPage() {
       map.set("itms_live_telemetry", Boolean(activeRegularCustomer.ITMS));
       map.set("dashboard", false);
       map.set("route_assignments", true);
+      map.set("wifi_ota_update", true);
       map.set("font_configuration", false);
       map.set("excel_import", false);
     }

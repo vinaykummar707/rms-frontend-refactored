@@ -22,6 +22,7 @@ import {
   Wrench,
   MonitorPlay,
   Waypoints,
+  Cpu,
 } from "lucide-react";
 
 export const NAV_ICONS: Record<
@@ -35,6 +36,7 @@ export const NAV_ICONS: Record<
   regions: Box,
   depots: Warehouse,
   buses: Bus,
+  "wifi-device": Cpu,
   routes: Route,
   "route-assignments": Waypoints,
   "route-configuration": GitBranch,

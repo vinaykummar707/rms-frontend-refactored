@@ -36,15 +36,27 @@ describe("internalSubTabs helpers", () => {
     expect(matchesInternalSubTab(makeSlide("Special Messages"), "special_messages")).toBe(true);
   });
 
+  it("matches the welcome and journey end slides only on their own sub-tab", () => {
+    for (const type of ["welcome", "Journey End", "journey_end"]) {
+      expect(matchesInternalSubTab(makeSlide(type), "journey_messages")).toBe(true);
+      expect(matchesInternalSubTab(makeSlide(type), "route")).toBe(false);
+      expect(matchesInternalSubTab(makeSlide(type), "announcements")).toBe(false);
+    }
+    expect(matchesInternalSubTab(makeSlide("slogan"), "journey_messages")).toBe(false);
+  });
+
   it("counts slides per IN BUS sub-tab", () => {
     const slides = [
       makeSlide("route"),
       makeSlide("slogan"),
       makeSlide("slogan"),
       makeSlide("special message"),
+      makeSlide("welcome"),
+      makeSlide("journey end"),
     ];
     expect(getInternalSubTabCounts(slides)).toEqual({
       route: 1,
+      journey_messages: 2,
       announcements: 2,
       special_messages: 1,
     });

@@ -45,6 +45,7 @@ import {
   Type,
   Code2,
   Save,
+  Flag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,6 +130,15 @@ import { InternalStopsTimeline } from "./components/InternalStopsTimeline";
 import { setJourneyPathPoint, type JourneyPathEdits } from "@/features/routes/utils/journeyPathEdits";
 import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog";
 import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
+import { JourneyMessageHeader } from "./components/JourneyMessageHeader";
+import {
+  getJourneyMessageLanguages,
+  getJourneyMessageType,
+  hasJourneyMessage,
+  JOURNEY_MESSAGE_LABELS,
+  JOURNEY_MESSAGE_TYPES,
+  type JourneyMessageType,
+} from "@/shared/utils/journeyMessages";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
 import {
   type InternalSubTab,
@@ -266,6 +276,7 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
 }> = [
   { id: "route", label: "Route Info", icon: GitBranch },
   { id: "stops", label: "Stops", icon: MapPin },
+  { id: "journey_messages", label: "Welcome / Journey End", icon: Flag },
   { id: "announcements", label: "Slogans", icon: Mic },
   { id: "special_messages", label: "Special Messages", icon: MessageSquare },
 ];
@@ -273,8 +284,6 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
 const CHAIN_STAGE_OPTIONS = [
   { value: "none", label: "None (Rotation)" },
   { value: "current", label: "Current stop" },
-  { value: "next", label: "Next stop" },
-  { value: "arriving", label: "Arriving stop" },
 ] as const;
 
 const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
@@ -749,10 +758,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
     );
     const visibleInternalSubTabs = useMemo(
       () =>
-        INTERNAL_SUB_TABS.filter((sub) =>
-          sub.id === "stops" ? canUseStopSimulator : true
-        ),
-      [canUseStopSimulator]
+        INTERNAL_SUB_TABS.filter((sub) => {
+          if (sub.id === "stops") return canUseStopSimulator;
+          if (sub.id === "journey_messages") return canUsePAS;
+          return true;
+        }),
+      [canUsePAS, canUseStopSimulator]
     );
 
     const canSelectStops = useMemo(() => {
@@ -910,6 +921,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       selectedTab === Tab.INTERNAL &&
       internalSubTab === "stops" &&
       canUseStopSimulator;
+    const isJourneyMessagesMode =
+      selectedTab === Tab.INTERNAL && internalSubTab === "journey_messages";
     const [simStopId, setSimStopId] = useState<string>("");
     const [simStage, setSimStage] = useState<"none" | "current" | "next" | "arriving">("none");
     const [simLanguage, setSimLanguage] = useState<string>("");
@@ -1103,7 +1116,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       () =>
         selectedTab === Tab.INTERNAL
           ? getInternalSubTabCounts(Array.isArray(activeBoardVal) ? activeBoardVal : [])
-          : { route: 0, announcements: 0, special_messages: 0 },
+          : { route: 0, journey_messages: 0, announcements: 0, special_messages: 0 },
       [selectedTab, activeBoardVal]
     );
 
@@ -1112,11 +1125,16 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         return [] as Array<{ sim: Simulation; index: number }>;
       }
       const mapped = simulations.map((sim, index) => ({ sim, index }));
+      if (isJourneyMessagesMode) {
+        return JOURNEY_MESSAGE_TYPES.flatMap((type) =>
+          mapped.filter(({ sim }) => getJourneyMessageType(sim) === type)
+        );
+      }
       if (selectedTab === Tab.INTERNAL) {
         return mapped.filter(({ sim }) => matchesInternalSubTab(sim, internalSubTab));
       }
       return mapped;
-    }, [selectedTab, isInternalStopsMode, simulations, internalSubTab]);
+    }, [selectedTab, isInternalStopsMode, isJourneyMessagesMode, simulations, internalSubTab]);
 
     const safeSimulationIndex = useMemo(() => {
       if (isInternalStopsMode) {
@@ -1271,6 +1289,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         { shouldDirty: true }
       );
 
+    const currentJourneyMessage = getJourneyMessageType(currentSimulation);
     const currentText = pathBase ? (watch(`${pathBase}.text` as any) as string) || "" : "";
     const currentLanguage = pathBase ? (watch(`${pathBase}.language` as any) as string) || "en" : "en";
     const currentFontHeight = pathBase ? Number(watch(`${pathBase}.fontHeight` as any)) || 14 : 14;
@@ -2512,10 +2531,52 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       setSelectedSimulationIndex(updatedList.length - 1);
     };
 
+    // The text starts empty: the user writes the message, there is no default
+    const handleAddJourneyMessage = (type: JourneyMessageType, language: string) => {
+      if (!isJourneyMessagesMode) return;
+      const curList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+      const boardRef = currentSimulation || curList[0];
+      const slide = getDefaultSingleSimulation("", type);
+      if (boardRef) {
+        slide.height = boardRef.height;
+        slide.width = boardRef.width;
+      }
+      slide.texts = {
+        text: {
+          ...getDefaultTextConfig(""),
+          language,
+          fontHeight: getDefaultFontHeightForLanguage(language, "text"),
+          scrollType: "Right To Left",
+        },
+      } as Simulation["texts"];
+      const updatedList = [...curList, fitSimulationToHeight(slide, slide.height)];
+      setValue(Tab.INTERNAL as any, updatedList, { shouldDirty: true });
+      setSelectedSimulationIndex(updatedList.length - 1);
+    };
+
     const handleAddPremadeSlide = useCallback(
       async (audio: IPremadeAudio) => {
         if (selectedTab !== Tab.INTERNAL) return;
         const curList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+        if (isJourneyMessagesMode) {
+          // The recording goes to the selected message, its text stays the user's own
+          const target = curList[selectedSimulationIndex];
+          if (!getJourneyMessageType(target)) return;
+          const updated = curList.map((slide, idx) =>
+            idx === selectedSimulationIndex
+              ? {
+                  ...slide,
+                  audioFileUrl: audio.url || null,
+                  audioFileName: audio.file_name || null,
+                  audioStoragePath: null,
+                  audioSource: "premade" as const,
+                }
+              : slide
+          );
+          setValue(Tab.INTERNAL as any, updated, { shouldDirty: true });
+          notify.success(`Attached premade audio "${audio.reference_text}"`);
+          return;
+        }
         const boardRef = currentSimulation || curList[0];
         const { slide, bitmapFailed } = await createInternalSlideFromPremadeAudio(audio, {
           height: boardRef?.height ?? 16,
@@ -2546,6 +2607,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
         getFontFileByLanguage,
         setValue,
         setSelectedSimulationIndex,
+        isJourneyMessagesMode,
+        selectedSimulationIndex,
       ]
     );
 
@@ -2569,7 +2632,11 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       if (selectedTab === Tab.INTERNAL) {
         const visibleIndices = list
           .map((sim, i) => ({ sim, i }))
-          .filter(({ sim }) => matchesInternalSubTab(sim, internalSubTab))
+          .filter(
+            ({ sim }) =>
+              matchesInternalSubTab(sim, internalSubTab) &&
+              getJourneyMessageType(sim) === getJourneyMessageType(list[idx])
+          )
           .map(({ i }) => i);
         const pos = visibleIndices.indexOf(idx);
         const targetPos = direction === "up" ? pos - 1 : pos + 1;
@@ -2602,6 +2669,37 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       } else {
         setSelectedSimulationIndex(list.length > 0 ? Math.min(idx, list.length - 1) : -1);
       }
+    };
+
+    // Welcome / Journey End shows its slides under one header per message
+    const renderSlideGroups = (
+      renderSlide: (
+        row: { sim: Simulation; index: number },
+        visiblePos: number,
+        groupSize: number
+      ) => React.ReactNode
+    ) => {
+      if (!isJourneyMessagesMode) {
+        return visibleSimulations.map((row, pos, rows) => renderSlide(row, pos, rows.length));
+      }
+      const languages = selectedLanguageItems.length
+        ? selectedLanguageItems
+        : [{ value: "en", label: "English" }];
+      return JOURNEY_MESSAGE_TYPES.map((type) => {
+        const rows = visibleSimulations.filter(({ sim }) => getJourneyMessageType(sim) === type);
+        const used = getJourneyMessageLanguages(simulations, type);
+        return (
+          <React.Fragment key={type}>
+            <JourneyMessageHeader
+              type={type}
+              hasMessage={hasJourneyMessage(simulations, type)}
+              freeLanguages={languages.filter((l) => !used.includes(l.value.toLowerCase()))}
+              onAddLanguage={(language) => handleAddJourneyMessage(type, language)}
+            />
+            {rows.map((row, pos) => renderSlide(row, pos, rows.length))}
+          </React.Fragment>
+        );
+      });
     };
 
     const handleClearAllSlides = () => {
@@ -4827,9 +4925,15 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     {/* SLIDE ANNOUNCEMENT AUDIO (Tab.INTERNAL, gated by PAS module) */}
                     {canUsePAS &&
                       selectedTab === Tab.INTERNAL &&
-                      currentSimulation?.type === "slogan" && (
+                      currentSimulation &&
+                      (currentSimulation.type === "slogan" || currentJourneyMessage) && (
                         <SloganAudioStudioPanel
                           key={`slogan-audio-${safeSimulationIndex}`}
+                          messageLabel={
+                            currentJourneyMessage
+                              ? JOURNEY_MESSAGE_LABELS[currentJourneyMessage]
+                              : undefined
+                          }
                           canUseTTS={canUseTTS}
                           canPickPremade={canUsePremadeAudios}
                           slideText={currentText}
@@ -4897,7 +5001,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       setIsCycling(false);
                       if (nextSub !== "stops") {
                         const list: Simulation[] = getValues(Tab.INTERNAL as any) || [];
-                        const firstMatch = list.findIndex((s) => matchesInternalSubTab(s, nextSub));
+                        const firstMatch =
+                          nextSub === "journey_messages"
+                            ? JOURNEY_MESSAGE_TYPES.map((type) =>
+                                list.findIndex((s) => getJourneyMessageType(s) === type)
+                              ).find((idx) => idx >= 0) ?? -1
+                            : list.findIndex((s) => matchesInternalSubTab(s, nextSub));
                         setSelectedSimulationIndex(firstMatch);
                       }
                     }}
@@ -5007,8 +5116,8 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </ActionTooltip>
                   )}
 
-                  {/* Add Slide Dropdown */}
-                  {!isInternalStopsMode && (
+                  {/* Add Slide Dropdown (Welcome / Journey End has its own add buttons) */}
+                  {!isInternalStopsMode && !isJourneyMessagesMode && (
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
@@ -5297,7 +5406,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       onPreviewStopLanguage={handlePreviewStopLanguage}
                     />
                   )
-                ) : visibleSimulations.length === 0 ? (
+                ) : visibleSimulations.length === 0 && !isJourneyMessagesMode ? (
                   <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brand-border/60 bg-surface-tinted/40 p-10 text-center gap-1.5">
                     <span className="font-semibold text-foreground text-sm">
                       No Simulations Added to{" "}
@@ -5310,7 +5419,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                     </span>
                   </div>
                 ) : (
-                  visibleSimulations.map(({ sim, index }, visiblePos) => {
+                  renderSlideGroups(({ sim, index }, visiblePos, groupSize) => {
                     const isSelected = index === safeSimulationIndex;
                     const format = sim.format || "two";
                     const simType = sim.type || "route";
@@ -5331,12 +5440,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       (matchesInternalSubTab(sim, "announcements") ||
                         matchesInternalSubTab(sim, "special_messages"));
                     const chainedStage =
-                      canChainToStop &&
-                      (sim.chainAfterStopStage === "current" ||
-                        sim.chainAfterStopStage === "next" ||
-                        sim.chainAfterStopStage === "arriving")
-                        ? sim.chainAfterStopStage
-                        : "none";
+                      canChainToStop && sim.chainAfterStopStage === "current" ? "current" : "none";
 
                     return (
                       <div
@@ -5415,22 +5519,24 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                                 variant="neutral"
                                 size="icon-xs"
                                 aria-label="Move slide down in playback sequence"
-                                disabled={visiblePos === visibleSimulations.length - 1}
+                                disabled={visiblePos === groupSize - 1}
                                 onClick={() => handleMoveSlide(index, "down")}
                               >
                                 <ChevronDown className="size-3.5" />
                               </Button>
                             </ActionTooltip>
-                            <ActionTooltip content="Duplicate this slide" side="top">
-                              <Button
-                                variant="secondary"
-                                size="icon-xs"
-                                aria-label="Duplicate this slide"
-                                onClick={() => handleDuplicateSlide(index)}
-                              >
-                                <Copy className="size-3.5" />
-                              </Button>
-                            </ActionTooltip>
+                            {!isJourneyMessagesMode && (
+                              <ActionTooltip content="Duplicate this slide" side="top">
+                                <Button
+                                  variant="secondary"
+                                  size="icon-xs"
+                                  aria-label="Duplicate this slide"
+                                  onClick={() => handleDuplicateSlide(index)}
+                                >
+                                  <Copy className="size-3.5" />
+                                </Button>
+                              </ActionTooltip>
+                            )}
                             <ActionTooltip content="Delete this slide from loop" side="top">
                               <Button
                                 variant="destructive"
@@ -5492,7 +5598,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                           <div className="flex flex-col gap-2">
                             <div className="flex flex-col gap-2 rounded-xl border border-border bg-background p-3">
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Destination Text Zone
+                                {isJourneyMessagesMode ? "Message Text" : "Destination Text Zone"}
                               </span>
                               <span className="truncate text-sm font-semibold text-foreground">
                                 {singleText || "—"}
@@ -5605,10 +5711,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               value={chainedStage}
                               items={CHAIN_STAGE_OPTIONS as unknown as { value: string; label: string }[]}
                               onValueChange={(val) => {
-                                const nextStage =
-                                  val === "current" || val === "next" || val === "arriving"
-                                    ? val
-                                    : undefined;
+                                const nextStage = val === "current" ? val : undefined;
                                 setValue(
                                   `internal.${index}.chainAfterStopStage` as any,
                                   nextStage,

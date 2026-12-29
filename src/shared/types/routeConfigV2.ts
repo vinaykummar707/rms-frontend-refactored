@@ -9,7 +9,8 @@ export type BoardKey = (typeof BOARD_KEYS)[number];
 export const stopStates = ["current", "next", "coming"] as const;
 export type StopState = (typeof stopStates)[number];
 
-export type ChainedStopStage = "current" | "next" | "arriving";
+/** The PAS plays chained slides after the current stop announcement only. */
+export type ChainedStopStage = "current";
 
 export const SCROLL_TYPES = ["Left To Right", "Right To Left", "Fixed"] as const;
 export type ScrollType = (typeof SCROLL_TYPES)[number];
@@ -25,6 +26,8 @@ export const SIMULATION_TYPES = [
   "special message",
   "slogan",
   "stop",
+  "welcome",
+  "journey end",
 ] as const;
 export type SimulationType = (typeof SIMULATION_TYPES)[number];
 

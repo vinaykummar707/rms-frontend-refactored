@@ -57,7 +57,7 @@ const CHAINABLE_SLIDE_TYPES = new Set([
   "special_message",
   "special_messages",
 ]);
-const VALID_CHAIN_STAGES = new Set(["current", "next", "arriving"]);
+const VALID_CHAIN_STAGES = new Set(["current"]);
 
 /**
  * Strips unnecessary keys from a slide's `texts` based on format and split route mode.

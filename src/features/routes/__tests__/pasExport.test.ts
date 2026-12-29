@@ -42,6 +42,16 @@ function makeRoute(overrides: Partial<IRoute> = {}): IRoute {
   };
 }
 
+function makeMessage(type: string, text: string, language = "en") {
+  return { type, format: "single", height: 16, width: 160, texts: { text: { text, language } } };
+}
+
+const JOURNEY_MESSAGES = [
+  makeMessage("welcome", "Welcome to route 500CB"),
+  makeMessage("welcome", "\u0938\u094d\u0935\u093e\u0917\u0924", "hi"),
+  makeMessage("journey end", "Last stop of route 500CB"),
+];
+
 describe("validateRoutesForPasExport", () => {
   it("accepts PIS-only and PIS+PAS V2 routes together", () => {
     const pisOnly = makeRoute({ id: "r1", route_number: "500CA", stops: "[]" });
@@ -52,9 +62,32 @@ describe("validateRoutesForPasExport", () => {
         { stopId: "s1", stopName: "A" },
         { stopId: "s2", stopName: "B" },
       ]),
+      internal: JSON.stringify(JOURNEY_MESSAGES),
     });
 
     expect(validateRoutesForPasExport([pisOnly, pisPlusPas])).toEqual([]);
+  });
+
+  it("requires one welcome and one journey end text per language on routes with stops", () => {
+    const stops = JSON.stringify([
+      { stopId: "s1", stopName: "A" },
+      { stopId: "s2", stopName: "B" },
+    ]);
+    const check = (internal: unknown[]) =>
+      validateRoutesForPasExport([
+        makeRoute({ route_number: "500CB", stops, internal: JSON.stringify(internal) }),
+      ]);
+
+    expect(check([])).toEqual([
+      'Route "500CB" has no Welcome message.',
+      'Route "500CB" has no Journey End message.',
+    ]);
+    expect(check([...JOURNEY_MESSAGES, makeMessage("welcome", "Hello")])).toEqual([
+      'Route "500CB" has more than one Welcome message in language "en".',
+    ]);
+    expect(check([...JOURNEY_MESSAGES, makeMessage("journey end", "  ", "te")])).toEqual([
+      'Route "500CB" has a Journey End message without text.',
+    ]);
   });
 
   it("rejects V1 routes, invalid route IDs, duplicate route IDs, and 1-stop routes", () => {
@@ -66,6 +99,7 @@ describe("validateRoutesForPasExport", () => {
       id: "r5",
       route_number: "300A",
       stops: JSON.stringify([{ stopId: "s1", stopName: "Only One" }]),
+      internal: JSON.stringify(JOURNEY_MESSAGES),
     });
 
     const errors = validateRoutesForPasExport([
@@ -117,6 +151,23 @@ describe("exportRoutes (pas)", () => {
     expect(exportedRoutes[0].side_b).toEqual([]);
     expect(result.filename).toContain("_export_pas_");
     expect(result.warningCount).toBe(3);
+  });
+
+  it("sends the welcome and journey end slides only in the PAS package", async () => {
+    const slogan = makeMessage("slogan", "Keep the bus clean");
+    const route = makeRoute({ internal: JSON.stringify([...JOURNEY_MESSAGES, slogan]) });
+    const mockedPost = vi.mocked(axios.post).mockResolvedValue({
+      data: new Uint8Array([80, 75, 3, 4]),
+      headers: {},
+    } as never);
+    const sentInternal = async (format: "pas" | "v2") => {
+      mockedPost.mockClear();
+      await exportRoutes([route], format, { depotId: "depot-42", saveToIndexedDb: false });
+      return (mockedPost.mock.calls[0][1] as Array<Record<string, unknown>>)[0].internal;
+    };
+
+    expect(await sentInternal("pas")).toEqual([...JOURNEY_MESSAGES, slogan]);
+    expect(await sentInternal("v2")).toEqual([slogan]);
   });
 
   it("parses independent side (Side A) and side_b (Side B) arrays in exported JSON", async () => {

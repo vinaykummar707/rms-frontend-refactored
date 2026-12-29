@@ -1,6 +1,12 @@
 import type { Simulation } from "@/shared/types/routeConfigV2";
+import { getJourneyMessageType } from "@/shared/utils/journeyMessages";
 
-export type InternalSubTab = "route" | "stops" | "announcements" | "special_messages";
+export type InternalSubTab =
+  | "route"
+  | "stops"
+  | "journey_messages"
+  | "announcements"
+  | "special_messages";
 
 const ANNOUNCEMENT_TYPES = new Set(["slogan", "slogans", "announcement", "announcements"]);
 const SPECIAL_MESSAGE_TYPES = new Set([
@@ -17,6 +23,7 @@ const SPECIAL_MESSAGE_TYPES = new Set([
 export function matchesInternalSubTab(sim: Simulation, subTab: InternalSubTab): boolean {
   const normalizedType = (sim?.type || "route").trim().toLowerCase();
   if (subTab === "route") return normalizedType === "route";
+  if (subTab === "journey_messages") return getJourneyMessageType(sim) !== null;
   if (subTab === "announcements") return ANNOUNCEMENT_TYPES.has(normalizedType);
   if (subTab === "special_messages") return SPECIAL_MESSAGE_TYPES.has(normalizedType);
   return false;
@@ -28,11 +35,12 @@ export function matchesInternalSubTab(sim: Simulation, subTab: InternalSubTab): 
 export function getInternalSubTabCounts(
   slides: Simulation[]
 ): Record<Exclude<InternalSubTab, "stops">, number> {
-  const counts = { route: 0, announcements: 0, special_messages: 0 };
+  const counts = { route: 0, journey_messages: 0, announcements: 0, special_messages: 0 };
   if (!Array.isArray(slides)) return counts;
 
   for (const sim of slides) {
     if (matchesInternalSubTab(sim, "route")) counts.route++;
+    else if (matchesInternalSubTab(sim, "journey_messages")) counts.journey_messages++;
     else if (matchesInternalSubTab(sim, "announcements")) counts.announcements++;
     else if (matchesInternalSubTab(sim, "special_messages")) counts.special_messages++;
   }

@@ -11,6 +11,7 @@ import type {
   IWifiSettingsResponse,
 } from "../types/wifiTransfer";
 import {
+  appendHardwareTokenQuery,
   buildHardwareHeaders,
   extractHardwareError,
   formatBaseUrl,
@@ -27,10 +28,12 @@ export async function pingHardware(
 ): Promise<IMicrocontrollerStatus> {
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
-    const response = await axios.get<Record<string, unknown>>(`${baseUrl}/api/ping`, {
-      timeout: 3000,
-      headers: buildHardwareHeaders(token),
-    });
+    const response = await axios.get<Record<string, unknown>>(
+      appendHardwareTokenQuery(`${baseUrl}/api/ping`, token),
+      {
+        timeout: 3000,
+      }
+    );
     const data = response.data || {};
     return {
       ...data,
@@ -56,10 +59,10 @@ export async function getStmImageInfo(
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
     const response = await axios.get<IStmImageSummary & { success: boolean }>(
-      `${baseUrl}/api/stm/image`,
+      appendHardwareTokenQuery(`${baseUrl}/api/stm/image`, token),
       {
         timeout: STATUS_POLL_TIMEOUT_MS,
-        headers: buildHardwareHeaders(token, { Accept: "application/json" }),
+        headers: { Accept: "application/json" },
       }
     );
     return response.data;
@@ -170,10 +173,10 @@ export async function getStmFlashStatus(
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
     const response = await axios.get<IStmFlashStatusResponse>(
-      `${baseUrl}/api/stm/flash/status`,
+      appendHardwareTokenQuery(`${baseUrl}/api/stm/flash/status`, token),
       {
         timeout: STATUS_POLL_TIMEOUT_MS,
-        headers: buildHardwareHeaders(token, { Accept: "application/json" }),
+        headers: { Accept: "application/json" },
       }
     );
     return response.data;
@@ -316,10 +319,13 @@ export async function getWifiSettings(
 ): Promise<IWifiSettingsResponse> {
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
-    const response = await axios.get<IWifiSettingsResponse>(`${baseUrl}/api/wifi`, {
-      timeout: STATUS_POLL_TIMEOUT_MS,
-      headers: buildHardwareHeaders(token, { Accept: "application/json" }),
-    });
+    const response = await axios.get<IWifiSettingsResponse>(
+      appendHardwareTokenQuery(`${baseUrl}/api/wifi`, token),
+      {
+        timeout: STATUS_POLL_TIMEOUT_MS,
+        headers: { Accept: "application/json" },
+      }
+    );
     return response.data;
   } catch (err: unknown) {
     throw extractHardwareError(err, "Failed to load Wi-Fi AP settings.");

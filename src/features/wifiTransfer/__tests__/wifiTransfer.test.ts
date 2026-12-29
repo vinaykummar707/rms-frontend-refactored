@@ -127,9 +127,9 @@ describe("Wi-Fi Transfer Service, Device Service & Store (ESP v3.11)", () => {
 
       const status = await checkHardwareStatus("192.168.4.1", token);
       expect(axios.get).toHaveBeenCalledWith(
-        "http://192.168.4.1/api/status",
+        `http://192.168.4.1/api/status?token=${token}`,
         expect.objectContaining({
-          headers: { Accept: "application/json", "X-NTX-Token": token },
+          headers: { Accept: "application/json" },
         })
       );
       expect(status.device_id).toBe("PAS-1A2B");
@@ -137,6 +137,12 @@ describe("Wi-Fi Transfer Service, Device Service & Store (ESP v3.11)", () => {
       expect(status.storage_type).toBe("SD card (STM32)");
 
       const routes = await getHardwareRoutes("192.168.4.1", token);
+      expect(axios.get).toHaveBeenCalledWith(
+        `http://192.168.4.1/api/routes?token=${token}`,
+        expect.objectContaining({
+          headers: { Accept: "application/json" },
+        })
+      );
       expect(routes.routes).toEqual(["300", "500"]);
 
       await logoutFromHardware("192.168.4.1", token);
@@ -450,9 +456,9 @@ describe("Wi-Fi Transfer Service, Device Service & Store (ESP v3.11)", () => {
 
       await getStmImageInfo("192.168.4.1", token);
       expect(getSpy).toHaveBeenCalledWith(
-        "http://192.168.4.1/api/stm/image",
+        `http://192.168.4.1/api/stm/image?token=${token}`,
         expect.objectContaining({
-          headers: expect.objectContaining({ "X-NTX-Token": token }),
+          headers: { Accept: "application/json" },
         })
       );
 

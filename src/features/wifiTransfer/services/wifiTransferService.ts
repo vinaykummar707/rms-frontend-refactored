@@ -105,6 +105,19 @@ export function buildHardwareHeaders(
   return headers;
 }
 
+/**
+ * Appends `?token=...` for GET requests so they remain CORS simple requests without
+ * triggering an `OPTIONS` preflight for the custom `X-NTX-Token` header.
+ */
+export function appendHardwareTokenQuery(
+  url: string,
+  token?: string | null
+): string {
+  if (!token) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}token=${encodeURIComponent(token)}`;
+}
+
 export function extractHardwareError(
   err: unknown,
   fallbackMessage: string
@@ -284,11 +297,11 @@ export async function getHardwareRoutes(
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
     const response = await axios.get<IHardwareRoutesResponse>(
-      `${baseUrl}/api/routes`,
+      appendHardwareTokenQuery(`${baseUrl}/api/routes`, token),
       {
         timeout: 15000,
         signal,
-        headers: buildHardwareHeaders(token, { Accept: "application/json" }),
+        headers: { Accept: "application/json" },
       }
     );
     return response.data;
@@ -308,10 +321,15 @@ export async function checkHardwareStatus(
 ): Promise<IMicrocontrollerStatus> {
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
-    const response = await axios.get<Record<string, unknown>>(`${baseUrl}/api/status`, {
-      timeout: STATUS_TIMEOUT_MS,
-      headers: buildHardwareHeaders(token, { Accept: "application/json" }),
-    });
+    const response = await axios.get<Record<string, unknown>>(
+      appendHardwareTokenQuery(`${baseUrl}/api/status`, token),
+      {
+        timeout: STATUS_TIMEOUT_MS,
+        headers: {
+          Accept: "application/json",
+        },
+      }
+    );
 
     const data = (response.data || {}) as Record<string, unknown>;
     const firmware = String(
@@ -376,10 +394,12 @@ export async function checkHardwareStatus(
     }
 
     if (errObj?.response?.status === 404) {
-      const pingResponse = await axios.get<Record<string, unknown>>(`${baseUrl}/api/ping`, {
-        timeout: STATUS_TIMEOUT_MS,
-        headers: buildHardwareHeaders(token),
-      });
+      const pingResponse = await axios.get<Record<string, unknown>>(
+        appendHardwareTokenQuery(`${baseUrl}/api/ping`, token),
+        {
+          timeout: STATUS_TIMEOUT_MS,
+        }
+      );
       const data = (pingResponse.data || {}) as Record<string, unknown>;
       if (data.login_required === true) {
         throw new HardwareApiError("Log in with the PAS admin PIN.", {
@@ -884,11 +904,11 @@ export async function getTransferStatus(
   const baseUrl = formatBaseUrl(ipOrUrl);
   try {
     const response = await axios.get<ITransferStatusResponse>(
-      `${baseUrl}/api/transfer/status`,
+      appendHardwareTokenQuery(`${baseUrl}/api/transfer/status`, token),
       {
         timeout: STATUS_TIMEOUT_MS,
         signal,
-        headers: buildHardwareHeaders(token, { Accept: "application/json" }),
+        headers: { Accept: "application/json" },
       }
     );
     return response.data;

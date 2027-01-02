@@ -132,12 +132,14 @@ import { PremadeAudioPickerDialog } from "./components/PremadeAudioPickerDialog"
 import { SloganAudioStudioPanel } from "./components/SloganAudioStudioPanel";
 import { JourneyMessageHeader } from "./components/JourneyMessageHeader";
 import {
+  getDoorMessagePosition,
   getJourneyMessageLanguages,
   getJourneyMessageType,
   hasJourneyMessage,
   JOURNEY_MESSAGE_LABELS,
   JOURNEY_MESSAGE_TYPES,
   type JourneyMessageType,
+  withDoorMessagePosition,
 } from "@/shared/utils/journeyMessages";
 import { createInternalSlideFromPremadeAudio } from "./utils/premadeAudioSlide";
 import {
@@ -277,7 +279,7 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
 }> = [
   { id: "route", label: "Route Info", icon: GitBranch },
   { id: "stops", label: "Stops", icon: MapPin },
-  { id: "journey_messages", label: "Welcome / Journey End", icon: Flag },
+  { id: "journey_messages", label: "Welcome / Journey End / Door", icon: Flag },
   { id: "announcements", label: "Slogans", icon: Mic },
   { id: "special_messages", label: "Special Messages", icon: MessageSquare },
 ];
@@ -285,6 +287,8 @@ const INTERNAL_SUB_TABS: ReadonlyArray<{
 const CHAIN_STAGE_OPTIONS = [
   { value: "none", label: "None (Rotation)" },
   { value: "current", label: "Current stop" },
+  { value: "next", label: "Next stop" },
+  { value: "arriving", label: "Arriving stop" },
 ] as const;
 
 const isBoardSlidesTab = (tab: TabType) => tab !== Tab.ROUTE_INFO;
@@ -2550,6 +2554,9 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
           scrollType: "Right To Left",
         },
       } as Simulation["texts"];
+      if (type === "door side") {
+        slide.doorMessagePosition = getDoorMessagePosition(curList);
+      }
       const updatedList = [...curList, fitSimulationToHeight(slide, slide.height)];
       setValue(Tab.INTERNAL as any, updatedList, { shouldDirty: true });
       setSelectedSimulationIndex(updatedList.length - 1);
@@ -2672,7 +2679,7 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
       }
     };
 
-    // Welcome / Journey End shows its slides under one header per message
+    // Welcome / Journey End / Door shows its slides under one header per message
     const renderSlideGroups = (
       renderSlide: (
         row: { sim: Simulation; index: number },
@@ -2696,6 +2703,17 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
               hasMessage={hasJourneyMessage(simulations, type)}
               freeLanguages={languages.filter((l) => !used.includes(l.value.toLowerCase()))}
               onAddLanguage={(language) => handleAddJourneyMessage(type, language)}
+              doorPosition={
+                type === "door side" && rows.length > 0
+                  ? getDoorMessagePosition(simulations)
+                  : undefined
+              }
+              onDoorPositionChange={(position) => {
+                const curList: Simulation[] = getValues(Tab.INTERNAL as any) || [];
+                setValue(Tab.INTERNAL as any, withDoorMessagePosition(curList, position), {
+                  shouldDirty: true,
+                });
+              }}
             />
             {rows.map((row, pos) => renderSlide(row, pos, rows.length))}
           </React.Fragment>
@@ -5443,7 +5461,12 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                       (matchesInternalSubTab(sim, "announcements") ||
                         matchesInternalSubTab(sim, "special_messages"));
                     const chainedStage =
-                      canChainToStop && sim.chainAfterStopStage === "current" ? "current" : "none";
+                      canChainToStop &&
+                      (sim.chainAfterStopStage === "current" ||
+                        sim.chainAfterStopStage === "next" ||
+                        sim.chainAfterStopStage === "arriving")
+                        ? sim.chainAfterStopStage
+                        : "none";
 
                     return (
                       <div
@@ -5714,7 +5737,10 @@ export const RouteCreationLayout = React.forwardRef<HTMLDivElement, RouteCreatio
                               value={chainedStage}
                               items={CHAIN_STAGE_OPTIONS as unknown as { value: string; label: string }[]}
                               onValueChange={(val) => {
-                                const nextStage = val === "current" ? val : undefined;
+                                const nextStage =
+                                  val === "current" || val === "next" || val === "arriving"
+                                    ? val
+                                    : undefined;
                                 setValue(
                                   `internal.${index}.chainAfterStopStage` as any,
                                   nextStage,

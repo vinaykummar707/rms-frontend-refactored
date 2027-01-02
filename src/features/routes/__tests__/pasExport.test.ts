@@ -92,6 +92,31 @@ describe("validateRoutesForPasExport", () => {
     ]);
   });
 
+  it("does without a door side message, but refuses an empty or repeated one", () => {
+    const stops = JSON.stringify([
+      { stopId: "s1", stopName: "A" },
+      { stopId: "s2", stopName: "B" },
+    ]);
+    const check = (...door: unknown[]) =>
+      validateRoutesForPasExport([
+        makeRoute({
+          route_number: "500CB",
+          stops,
+          internal: JSON.stringify([...JOURNEY_MESSAGES, ...door]),
+        }),
+      ]);
+    const door = makeMessage("door side", "Doors open on the left");
+
+    expect(check()).toEqual([]);
+    expect(check(door)).toEqual([]);
+    expect(check(makeMessage("door side", " "))).toEqual([
+      'Route "500CB" has no Door Side message.',
+    ]);
+    expect(check(door, door)).toEqual([
+      'Route "500CB" has more than one Door Side message in language "en".',
+    ]);
+  });
+
   it("rejects V1 routes, invalid route IDs, duplicate route IDs, and 1-stop routes", () => {
     const v1Route = makeRoute({ id: "r1", route_number: "100", version: "1.0" });
     const badId = makeRoute({ id: "r2", route_number: "500CA-R" });
@@ -173,9 +198,13 @@ describe("exportRoutes (pas)", () => {
     expect(result.warningCount).toBe(3);
   });
 
-  it("sends the welcome and journey end slides only in the PAS package", async () => {
+  it("sends the welcome, journey end and door side slides only in the PAS package", async () => {
     const slogan = makeMessage("slogan", "Keep the bus clean");
-    const route = makeRoute({ internal: JSON.stringify([...JOURNEY_MESSAGES, slogan]) });
+    const door = {
+      ...makeMessage("door side", "Doors open on the left"),
+      doorMessagePosition: "before",
+    };
+    const route = makeRoute({ internal: JSON.stringify([...JOURNEY_MESSAGES, door, slogan]) });
     const mockedPost = vi.mocked(axios.post).mockResolvedValue({
       data: new Uint8Array([80, 75, 3, 4]),
       headers: {},
@@ -186,7 +215,7 @@ describe("exportRoutes (pas)", () => {
       return (mockedPost.mock.calls[0][1] as Array<Record<string, unknown>>)[0].internal;
     };
 
-    expect(await sentInternal("pas")).toEqual([...JOURNEY_MESSAGES, slogan]);
+    expect(await sentInternal("pas")).toEqual([...JOURNEY_MESSAGES, door, slogan]);
     expect(await sentInternal("v2")).toEqual([slogan]);
   });
 

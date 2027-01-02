@@ -343,27 +343,19 @@ describe("simulation media resolution", () => {
     const rotationSlogan = getDefaultSingleSimulation("Wear mask", "slogan");
     const chainedSlogan = {
       ...getDefaultSingleSimulation("Keep clean", "slogan"),
-      chainAfterStopStage: "current" as const,
+      chainAfterStopStage: "arriving" as const,
     };
     const chainedSpecial = {
       ...getDefaultSingleSimulation("Mind the gap", "special message"),
-      chainAfterStopStage: "current" as const,
+      chainAfterStopStage: "arriving" as const,
     };
-    // Saved before only the current stop could be chosen: back in the rotation
-    const oldArriving = {
-      ...getDefaultSingleSimulation("Old arriving", "slogan"),
-      chainAfterStopStage: "arriving",
-    } as unknown as typeof rotationSlogan;
-    const allSlides = [routeSlide, rotationSlogan, chainedSlogan, chainedSpecial, oldArriving];
+    const allSlides = [routeSlide, rotationSlogan, chainedSlogan, chainedSpecial];
 
     const rotation = internalRotation(groupInternalSlides(allSlides), 0);
-    expect(rotation.map(({ slide }) => slide)).toEqual(
-      expect.arrayContaining([routeSlide, rotationSlogan, oldArriving])
-    );
-    expect(rotation).toHaveLength(3);
+    expect(rotation.map(({ slide }) => slide)).toEqual([routeSlide, rotationSlogan]);
 
-    expect(getChainedSlidesForStage(allSlides, "current")).toEqual([chainedSlogan, chainedSpecial]);
-    expect(getChainedSlidesForStage(allSlides, "arriving")).toEqual([]);
+    expect(getChainedSlidesForStage(allSlides, "current")).toEqual([]);
+    expect(getChainedSlidesForStage(allSlides, "arriving")).toEqual([chainedSlogan, chainedSpecial]);
   });
 
   it("triggers manual stop announcements from idle and during an active trip", () => {

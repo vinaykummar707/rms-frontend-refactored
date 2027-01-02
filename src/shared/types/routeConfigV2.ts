@@ -9,8 +9,10 @@ export type BoardKey = (typeof BOARD_KEYS)[number];
 export const stopStates = ["current", "next", "coming"] as const;
 export type StopState = (typeof stopStates)[number];
 
-/** The PAS plays chained slides after the current stop announcement only. */
-export type ChainedStopStage = "current";
+export type ChainedStopStage = "current" | "next" | "arriving";
+
+/** The door side message plays before or after each current stop announcement. */
+export type DoorMessagePosition = "before" | "after";
 
 export const SCROLL_TYPES = ["Left To Right", "Right To Left", "Fixed"] as const;
 export type ScrollType = (typeof SCROLL_TYPES)[number];
@@ -28,6 +30,7 @@ export const SIMULATION_TYPES = [
   "stop",
   "welcome",
   "journey end",
+  "door side",
 ] as const;
 export type SimulationType = (typeof SIMULATION_TYPES)[number];
 
@@ -125,6 +128,7 @@ export interface Simulation {
   stopTypeAudioFileUrl?: string | null;
   stopTypeAudioFileName?: string | null;
   chainAfterStopStage?: ChainedStopStage | null;
+  doorMessagePosition?: DoorMessagePosition | null;
 }
 
 export type Screen = Simulation;

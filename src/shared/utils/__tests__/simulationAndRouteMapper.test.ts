@@ -161,19 +161,18 @@ describe("Simulation Utilities & Route Config Mapper", () => {
     expect(dbPayload.created_by).toBe("user-1");
   });
 
-  it("preserves the current stop chain only on internal slogan/special message slides", () => {
+  it("preserves chainAfterStopStage only on internal slogan/special message slides", () => {
     const slogan: Simulation = {
       ...sampleSlide,
       type: "slogan",
       format: "single",
-      chainAfterStopStage: "current",
+      chainAfterStopStage: "arriving",
     };
-    const oldArriving = { ...slogan, chainAfterStopStage: "arriving" } as unknown as Simulation;
     const specialMsg: Simulation = {
       ...sampleSlide,
       type: "special message",
       format: "single",
-      chainAfterStopStage: "current",
+      chainAfterStopStage: "next",
     };
     const routeSlide: Simulation = {
       ...sampleSlide,
@@ -186,15 +185,14 @@ describe("Simulation Utilities & Route Config Mapper", () => {
       front: [slogan],
       side: [slogan],
       side_b: [slogan],
-      internal: [routeSlide, slogan, specialMsg, oldArriving],
+      internal: [routeSlide, slogan, specialMsg],
     });
 
     expect(sanitized.front[0].chainAfterStopStage).toBeUndefined();
     expect(sanitized.side[0].chainAfterStopStage).toBeUndefined();
     expect(sanitized.side_b[0].chainAfterStopStage).toBeUndefined();
     expect(sanitized.internal[0].chainAfterStopStage).toBeUndefined();
-    expect(sanitized.internal[1].chainAfterStopStage).toBe("current");
-    expect(sanitized.internal[2].chainAfterStopStage).toBe("current");
-    expect(sanitized.internal[3].chainAfterStopStage).toBeUndefined();
+    expect(sanitized.internal[1].chainAfterStopStage).toBe("arriving");
+    expect(sanitized.internal[2].chainAfterStopStage).toBe("next");
   });
 });
